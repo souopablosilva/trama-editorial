@@ -149,6 +149,7 @@ export type ContentInput = {
   slug: string;
   summary: string;
   body: string;
+  richContent: string;
   category: string;
   tools: string;
   level: string;

@@ -74,3 +74,8 @@
 - [x] Pesquisar e adaptar o modelo funcional do Ghost para páginas, posts, status de publicação e navegação.
 - [x] Separar páginas publicáveis do portal de posts editoriais e vincular a navegação ao status de publicação da página.
 - [x] Impedir o acesso público às rotas de páginas despublicadas e gerir esse estado no backoffice.
+- [x] Pesquisar os recursos editoriais do Ghost e definir o recorte aplicável ao portal.
+- [x] Criar um editor por blocos rico, compatível com os conteúdos existentes e os artefatos de workflow.
+- [x] Adicionar controles de estrutura, citações, mídia por URL, embeds e preview no fluxo editorial.
+- [x] Garantir que o conteúdo rico seja renderizado com segurança nas páginas públicas e nas prévias.
+- [ ] Validar criação, edição, persistência, acessibilidade e responsividade do novo editor.

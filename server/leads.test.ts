@@ -120,7 +120,7 @@ describe("public lead capture", () => {
   it("allows an admin to create an editorial item", async () => {
     dbMocks.createContentItem.mockResolvedValueOnce({ success: true });
     const caller = appRouter.createCaller(adminCtx);
-    const content = { type: "guide" as const, status: "draft" as const, title: "Criar uma boa ata", slug: "criar-uma-boa-ata", summary: "Transforme uma conversa em decisões claras e compartilháveis.", body: "Etapa 1: reúna as notas. Etapa 2: organize decisões e próximos passos.", category: "Operações", tools: "ChatGPT", level: "Começando", duration: "12 min", artifact: "Template de ata", featured: false, ...workflowArtifacts };
+    const content = { type: "guide" as const, status: "draft" as const, title: "Criar uma boa ata", slug: "criar-uma-boa-ata", summary: "Transforme uma conversa em decisões claras e compartilháveis.", body: "Etapa 1: reúna as notas. Etapa 2: organize decisões e próximos passos.", richContent: "", category: "Operações", tools: "ChatGPT", level: "Começando", duration: "12 min", artifact: "Template de ata", featured: false, ...workflowArtifacts };
     await expect(caller.admin.content.create(content)).resolves.toEqual({ success: true });
     expect(dbMocks.createContentItem).toHaveBeenCalledWith(content);
   });
@@ -135,6 +135,7 @@ describe("public lead capture", () => {
       slug: "transformar-reuniao-em-plano-de-projeto",
       summary: "Converta uma reunião em marcos, riscos, donos e próximos passos verificáveis.",
       body: "Passo a passo para extrair decisões, validar responsáveis e produzir um plano que a equipe pode revisar.",
+      richContent: "",
       category: "Operações e Projetos",
       tools: "ChatGPT, Claude, Assistente interno da empresa",
       level: "Aplicando",
@@ -155,7 +156,7 @@ describe("public lead capture", () => {
     dbMocks.updateContentItem.mockResolvedValueOnce({ success: true });
     dbMocks.archiveContentItem.mockResolvedValueOnce({ success: true });
     const caller = appRouter.createCaller(adminCtx);
-    const content = { type: "news" as const, status: "published" as const, title: "Uma atualização útil", slug: "uma-atualizacao-util", summary: "Uma atualização explicada pelo impacto concreto no trabalho.", body: "Contexto, impacto e uma ação recomendada para colocar em prática.", category: "Atualizações", tools: "", level: "Começando", duration: "5 min", artifact: "Leitura", featured: true, ...workflowArtifacts };
+    const content = { type: "news" as const, status: "published" as const, title: "Uma atualização útil", slug: "uma-atualizacao-util", summary: "Uma atualização explicada pelo impacto concreto no trabalho.", body: "Contexto, impacto e uma ação recomendada para colocar em prática.", richContent: "", category: "Atualizações", tools: "", level: "Começando", duration: "5 min", artifact: "Leitura", featured: true, ...workflowArtifacts };
 
     await expect(caller.admin.content.update({ id: 8, content })).resolves.toEqual({ success: true });
     await expect(caller.admin.content.archive({ id: 8 })).resolves.toEqual({ success: true });
@@ -173,6 +174,7 @@ describe("public lead capture", () => {
       slug: "revisar-qualidade-operacional",
       summary: "Revise um processo com critérios claros, registro de evidências e ação corretiva.",
       body: "Siga as etapas do processo, registre evidências e encaminhe exceções para validação humana.",
+      richContent: "",
       category: "Operações e Projetos",
       tools: "ChatGPT, Claude, Gemini",
       level: "Aplicando",
@@ -199,6 +201,7 @@ describe("public lead capture", () => {
       slug: "atualizar-documentacao-operacional",
       summary: "Atualize uma documentação com critérios, decisões, evidências e uma revisão humana claramente atribuída.",
       body: "Revise as entradas, registre as mudanças e encaminhe as exceções para o responsável validar antes da publicação.",
+      richContent: "",
       category: "Operações e Projetos",
       tools: "ChatGPT",
       level: "Aplicando",
@@ -240,8 +243,8 @@ describe("public lead capture", () => {
   it("rejects invalid editorial data and non-admin publication attempts", async () => {
     const adminCaller = appRouter.createCaller(adminCtx);
     const memberCaller = appRouter.createCaller(memberCtx);
-    const invalid = { type: "news" as const, status: "draft" as const, title: "curto", slug: "slug invalido", summary: "curto", body: "curto", category: "x", tools: "", level: "x", duration: "x", artifact: "x", featured: false, ...workflowArtifacts };
-    const valid = { type: "news" as const, status: "draft" as const, title: "Uma News com título válido", slug: "uma-news-com-titulo-valido", summary: "Resumo editorial com contexto suficiente para publicação.", body: "Corpo editorial com conteúdo suficiente para atender a validação definida.", category: "Atualizações", tools: "", level: "Começando", duration: "5 min", artifact: "Leitura", featured: false, ...workflowArtifacts };
+    const invalid = { type: "news" as const, status: "draft" as const, title: "curto", slug: "slug invalido", summary: "curto", body: "curto", richContent: "", category: "x", tools: "", level: "x", duration: "x", artifact: "x", featured: false, ...workflowArtifacts };
+    const valid = { type: "news" as const, status: "draft" as const, title: "Uma News com título válido", slug: "uma-news-com-titulo-valido", summary: "Resumo editorial com contexto suficiente para publicação.", body: "Corpo editorial com conteúdo suficiente para atender a validação definida.", richContent: "", category: "Atualizações", tools: "", level: "Começando", duration: "5 min", artifact: "Leitura", featured: false, ...workflowArtifacts };
 
     await expect(adminCaller.admin.content.create(invalid)).rejects.toThrow();
     await expect(memberCaller.admin.content.create(valid)).rejects.toThrow();

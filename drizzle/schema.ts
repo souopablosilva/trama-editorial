@@ -58,6 +58,7 @@ export const contentItems = mysqlTable("contentItems", {
   slug: varchar("slug", { length: 255 }).notNull().unique(),
   summary: text("summary").notNull(),
   body: longtext("body").notNull(),
+  richContent: longtext("richContent"),
   category: varchar("category", { length: 100 }).notNull(),
   tools: varchar("tools", { length: 500 }).notNull().default(""),
   level: varchar("level", { length: 50 }).notNull().default("Começando"),

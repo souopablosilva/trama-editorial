@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   archive: vi.fn(),
   createTag: vi.fn(),
   updateNavigation: vi.fn(),
+  uploadImage: vi.fn().mockResolvedValue({ key: "editor/teste.png", url: "/manus-storage/editor/teste.png" }),
   invalidate: vi.fn(),
   refetchTags: vi.fn(),
   catalog: { data: [{ id: 1, name: "Reuniões", group: "Contexto de trabalho" }, { id: 2, name: "Automação", group: "Capacidades" }], isLoading: false, refetch: vi.fn() },
@@ -31,6 +32,7 @@ vi.mock("@/lib/trpc", () => ({
       },
       tags: { create: { useMutation: () => ({ mutate: mocks.createTag, isPending: false }) } },
       navigation: { list: { useQuery: () => mocks.navigation }, update: { useMutation: () => ({ mutate: mocks.updateNavigation, isPending: false }) } },
+      media: { upload: { useMutation: () => ({ mutateAsync: mocks.uploadImage, isPending: false }) } },
     },
     content: { tags: { useQuery: () => mocks.catalog } },
   },
@@ -93,7 +95,7 @@ describe("backoffice e editor", () => {
     await user.type(screen.getByPlaceholderText("Título do conteúdo"), "Meu novo workflow");
     expect(screen.getByDisplayValue("meu-novo-workflow")).toBeInTheDocument();
     await user.type(screen.getByPlaceholderText(/resumo: por que isso importa/i), "Resumo suficiente para publicar este conteúdo.");
-    await user.type(screen.getByPlaceholderText(/escreva aqui/i), "Conteúdo principal suficiente para validar o formulário e salvar a publicação.");
+    await user.type(screen.getByRole("textbox", { name: "Corpo do post" }), "Conteúdo principal suficiente para validar o formulário e salvar a publicação.");
     await user.click(screen.getByRole("button", { name: /publicar conteúdo/i }));
 
     expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({ type: "workflow", status: "published", slug: "meu-novo-workflow" }));

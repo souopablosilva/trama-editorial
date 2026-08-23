@@ -23,6 +23,7 @@ import {
 import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
 import { adminProcedure, publicProcedure, router } from "./_core/trpc";
+import { storagePut } from "./storage";
 
 const emailSchema = z.string().trim().toLowerCase().email("Informe um e-mail válido.");
 const contentTypeSchema = z.enum(["news", "guide", "workflow"]);
@@ -34,6 +35,7 @@ const contentInputSchema = z.object({
   slug: z.string().trim().toLowerCase().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Use apenas letras, números e hífens no slug.").max(255),
   summary: z.string().trim().min(12, "Escreva um resumo mais completo.").max(5000),
   body: z.string().trim().min(12, "Escreva o conteúdo principal.").max(50000),
+  richContent: z.string().max(300000).default(""),
   category: z.string().trim().min(2).max(100),
   tools: z.string().trim().max(500),
   level: z.string().trim().min(2).max(50),
@@ -54,6 +56,11 @@ const navigationUpdateSchema = z.array(z.object({
 })).length(NAVIGATION_ITEM_KEYS.length).superRefine((items, context) => {
   if (new Set(items.map((item) => item.key)).size !== NAVIGATION_ITEM_KEYS.length) context.addIssue({ code: "custom", message: "Cada item de navegação precisa aparecer uma única vez." });
   if (new Set(items.map((item) => item.sortOrder)).size !== items.length) context.addIssue({ code: "custom", message: "Cada item de navegação precisa ter uma posição única." });
+});
+const editorImageSchema = z.object({
+  fileName: z.string().trim().min(1).max(180),
+  mimeType: z.enum(["image/jpeg", "image/png", "image/webp", "image/gif"]),
+  dataBase64: z.string().min(1).max(16_000_000),
 });
 
 export const appRouter = router({
@@ -121,6 +128,14 @@ export const appRouter = router({
     navigation: router({
       list: adminProcedure.query(() => listNavigationItemsForAdmin()),
       update: adminProcedure.input(navigationUpdateSchema).mutation(({ input }) => updateNavigationItems(input)),
+    }),
+    media: router({
+      upload: adminProcedure.input(editorImageSchema).mutation(async ({ input, ctx }) => {
+        const bytes = Buffer.from(input.dataBase64, "base64");
+        if (!bytes.length || bytes.length > 10 * 1024 * 1024) throw new Error("A imagem deve ter no máximo 10 MB.");
+        const safeName = input.fileName.replace(/[^a-zA-Z0-9._-]/g, "-").replace(/-+/g, "-").slice(-160) || "imagem";
+        return storagePut(`editor/${ctx.user.id}/${safeName}`, bytes, input.mimeType);
+      }),
     }),
   }),
 });

@@ -1,0 +1,1 @@
+ALTER TABLE `contentItems` ADD `richContent` longtext;

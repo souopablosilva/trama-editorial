@@ -94,6 +94,36 @@
     background-image: linear-gradient(to right, oklch(1 0 0 / 7%) 1px, transparent 1px), linear-gradient(to bottom, oklch(1 0 0 / 7%) 1px, transparent 1px);
     background-size: 34px 34px;
   }
+  .rich-editor-content {
+    color: #23363B;
+    font-size: 1.02rem;
+    line-height: 1.8;
+  }
+  .rich-editor-content > *:first-child { margin-top: 0; }
+  .rich-editor-content h1, .rich-editor-content h2, .rich-editor-content h3 {
+    font-family: "Space Grotesk", sans-serif;
+    color: var(--ink);
+    font-weight: 700;
+    line-height: 1.02;
+    letter-spacing: -0.045em;
+  }
+  .rich-editor-content h1 { margin: 2.6rem 0 1.1rem; font-size: 2.15rem; }
+  .rich-editor-content h2 { margin: 2.2rem 0 0.9rem; font-size: 1.75rem; }
+  .rich-editor-content h3 { margin: 1.8rem 0 0.75rem; font-size: 1.35rem; }
+  .rich-editor-content p { margin: 0 0 1.25rem; }
+  .rich-editor-content ul, .rich-editor-content ol { margin: 0 0 1.4rem 1.25rem; padding-left: 1.1rem; }
+  .rich-editor-content ul { list-style: disc; }
+  .rich-editor-content ol { list-style: decimal; }
+  .rich-editor-content li { margin: 0.38rem 0; }
+  .rich-editor-content ul[data-type="taskList"] { margin-left: 0; padding-left: 0; list-style: none; }
+  .rich-editor-content li[data-type="taskItem"] { display: flex; gap: 0.55rem; align-items: flex-start; }
+  .rich-editor-content li[data-type="taskItem"] > label { margin-top: 0.38rem; }
+  .rich-editor-content blockquote { margin: 1.8rem 0; border-left: 4px solid var(--clay); background: color-mix(in srgb, var(--clay-soft) 48%, transparent); padding: 1rem 1.25rem; font-family: "Space Grotesk", sans-serif; font-size: 1.25rem; font-weight: 600; line-height: 1.45; }
+  .rich-editor-content pre { margin: 1.8rem 0; overflow: auto; border-radius: 1rem; background: var(--ink); padding: 1.2rem; color: #D5E5E2; font-family: "DM Mono", monospace; font-size: 0.84rem; line-height: 1.7; }
+  .rich-editor-content img { margin: 1.6rem 0; width: 100%; border-radius: 1rem; border: 1px solid color-mix(in srgb, var(--ink) 10%, transparent); }
+  .rich-editor-content hr { margin: 2.5rem 0; border: 0; border-top: 1px solid color-mix(in srgb, var(--ink) 15%, transparent); }
+  .rich-editor-content .is-editor-empty:first-child::before { color: #8B9497; content: attr(data-placeholder); float: left; height: 0; pointer-events: none; }
+  .rich-editor-content:focus-visible { outline: 3px solid var(--focus); outline-offset: 4px; border-radius: 0.75rem; }
 }
 
 @media (prefers-reduced-motion: no-preference) {

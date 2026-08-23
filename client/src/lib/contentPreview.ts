@@ -8,6 +8,7 @@ export type ContentPreview = {
   slug: string;
   summary: string;
   body: string;
+  richContent: string;
   category: string;
   tools: string;
   level: string;
@@ -48,7 +49,7 @@ export function parseContentPreview(value: string | null): ContentPreview | null
     if (typeof content.featured !== "boolean") return null;
     if (stringFields.some((field) => typeof content[field] !== "string")) return null;
 
-    return content as ContentPreview;
+    return { ...content, richContent: typeof content.richContent === "string" ? content.richContent : "" } as ContentPreview;
   } catch {
     return null;
   }

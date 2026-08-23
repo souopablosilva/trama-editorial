@@ -8,6 +8,7 @@ const preview: ContentPreview = {
   slug: "transforme-reunioes-em-plano-de-acao",
   summary: "Um roteiro prático para organizar decisões e próximos passos.",
   body: "Cole a transcrição e peça uma lista objetiva de decisões, responsáveis e próximos passos.",
+  richContent: "",
   category: "Operações",
   tools: "ChatGPT",
   level: "Começando",
