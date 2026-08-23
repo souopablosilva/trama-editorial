@@ -12,13 +12,12 @@ import {
   Copy,
   FileText,
   Layers3,
-  Menu,
   Send,
   Sparkles,
   WandSparkles,
-  X,
 } from "lucide-react";
-import { FormEvent, useMemo, useState } from "react";
+import PublicHeader from "@/components/PublicHeader";
+import { FormEvent, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { useLocation } from "wouter";
 
@@ -121,7 +120,6 @@ const proBenefits = [
 export default function Home() {
   const [, setLocation] = useLocation();
   const [activeCategory, setActiveCategory] = useState("Todos");
-  const [menuOpen, setMenuOpen] = useState(false);
   const [teamForm, setTeamForm] = useState({ name: "", email: "", company: "", teamSize: "", challenge: "" });
   const requestTeamContact = trpc.teams.requestContact.useMutation({
     onSuccess: () => {
@@ -136,9 +134,15 @@ export default function Home() {
     [activeCategory]
   );
 
+  useEffect(() => {
+    const target = window.location.hash.replace(/^#/, "");
+    if (!target) return;
+    const timer = window.setTimeout(() => document.getElementById(target)?.scrollIntoView({ behavior: "smooth", block: "start" }), 0);
+    return () => window.clearTimeout(timer);
+  }, []);
+
   const scrollTo = (id: string) => {
     document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
-    setMenuOpen(false);
   };
 
   const handleTeamLead = (event: FormEvent<HTMLFormElement>) => {
@@ -148,42 +152,7 @@ export default function Home() {
 
   return (
     <div className="min-h-screen overflow-x-hidden bg-[#FFF9ED] text-[#172126]">
-      <header className="sticky top-0 z-50 border-b border-[#172126]/10 bg-[#FFF9ED]/90 backdrop-blur-lg">
-        <div className="mx-auto flex h-[72px] max-w-[1280px] items-center justify-between px-5 lg:px-8">
-          <button onClick={() => scrollTo("inicio")} className="group flex items-center gap-3 text-left" aria-label="Ir para o início">
-            <span className="flex h-9 w-9 items-center justify-center rounded-[12px] bg-[#172126] text-sm font-bold text-white transition-transform duration-200 group-hover:-rotate-6">
-              IA
-            </span>
-            <span className="font-display text-lg font-bold tracking-[-0.055em]">Tutoriais de IA</span>
-          </button>
-          <nav className="hidden items-center gap-7 text-sm font-medium text-[#425057] lg:flex">
-            <button onClick={() => scrollTo("guias")} className="transition-colors hover:text-[#006D77]">Guias</button>
-            <button onClick={() => setLocation("/workflows")} className="transition-colors hover:text-[#006D77]">Workflows</button>
-            <button onClick={() => setLocation("/news")} className="transition-colors hover:text-[#006D77]">News</button>
-            <button onClick={() => scrollTo("pro")} className="transition-colors hover:text-[#006D77]">Trilhas Pro</button>
-            <button onClick={() => scrollTo("equipes")} className="transition-colors hover:text-[#006D77]">Para equipes</button>
-          </nav>
-          <div className="hidden items-center gap-3 lg:flex">
-            <button onClick={() => setLocation("/news")} className="rounded-full px-4 py-2 text-sm font-semibold text-[#23363B] transition-colors hover:bg-[#F2E9D8]">Ler News</button>
-            <button onClick={() => scrollTo("pro")} className="rounded-full bg-[#C64C31] px-5 py-2.5 text-sm font-semibold text-white shadow-[0_5px_0_#9E311F] transition-transform duration-200 hover:-translate-y-0.5 active:translate-y-0">Conhecer o Pro</button>
-          </div>
-          <button onClick={() => setMenuOpen(!menuOpen)} className="rounded-lg border border-[#172126]/10 p-2 lg:hidden" aria-label="Abrir menu">
-            {menuOpen ? <X size={20} /> : <Menu size={20} />}
-          </button>
-        </div>
-        {menuOpen && (
-          <div className="border-t border-[#172126]/10 bg-[#FFF9ED] px-5 py-5 lg:hidden">
-            <div className="flex flex-col gap-4 text-base font-medium">
-              <button onClick={() => scrollTo("guias")} className="text-left">Guias</button>
-              <button onClick={() => setLocation("/workflows")} className="text-left">Workflows</button>
-              <button onClick={() => setLocation("/news")} className="text-left">News</button>
-              <button onClick={() => scrollTo("pro")} className="text-left">Trilhas Pro</button>
-              <button onClick={() => scrollTo("equipes")} className="text-left">Para equipes</button>
-              <button onClick={() => setLocation("/news")} className="rounded-xl bg-[#172126] px-4 py-3 text-left text-white">Ler News</button>
-            </div>
-          </div>
-        )}
-      </header>
+      <PublicHeader onAnchor={scrollTo} showActions />
 
       <main>
         <section id="inicio" className="relative overflow-hidden bg-[#172126] pb-16 pt-16 text-white sm:pb-22 sm:pt-24">

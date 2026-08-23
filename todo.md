@@ -65,3 +65,12 @@
 - [x] Implementar e validar um comando seguro de sincronização para a branch principal do GitHub.
 - [x] Executar a sincronização fim a fim pelo novo comando e confirmar o commit no remoto GitHub.
 - [x] Documentar a validação fim a fim do comando de sincronização no projeto.
+- [x] Modelar uma configuração persistente de itens de navegação com visibilidade e ordem.
+- [x] Criar operações administrativas para editar e salvar o menu público.
+- [x] Adicionar ao backoffice um editor acessível para reordenar e ativar ou ocultar itens de menu.
+- [x] Conectar a navegação pública à configuração editorial e validar os estados de menu em desktop e celular.
+- [x] Corrigir a abertura de seções âncora ao navegar a partir de News, Workflows e outras páginas secundárias.
+- [ ] Validar de ponta a ponta no Preview autenticado a edição de ordem e visibilidade no backoffice e o reflexo no menu público.
+- [x] Pesquisar e adaptar o modelo funcional do Ghost para páginas, posts, status de publicação e navegação.
+- [x] Separar páginas publicáveis do portal de posts editoriais e vincular a navegação ao status de publicação da página.
+- [x] Impedir o acesso público às rotas de páginas despublicadas e gerir esse estado no backoffice.

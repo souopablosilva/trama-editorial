@@ -6,9 +6,11 @@ import {
   ContentItem,
   InsertUser,
   newsletterSubscribers,
+  siteNavigationItems,
   teamInterestLeads,
   users,
 } from "../drizzle/schema";
+import { DEFAULT_NAVIGATION_ITEMS, type NavigationItemKey } from "../shared/navigation";
 import { ENV } from './_core/env';
 
 let _db: ReturnType<typeof drizzle> | null = null;
@@ -335,4 +337,37 @@ export async function listNewsletterSubscribers() {
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível no momento.");
   return db.select().from(newsletterSubscribers).orderBy(desc(newsletterSubscribers.createdAt));
+}
+
+async function ensureSiteNavigationItems() {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+
+  const existing = await db.select().from(siteNavigationItems);
+  const existingKeys = new Set(existing.map((item) => item.key));
+  const missing = DEFAULT_NAVIGATION_ITEMS.filter((item) => !existingKeys.has(item.key));
+  const structuralUpdates = DEFAULT_NAVIGATION_ITEMS.filter((item) => {
+    const current = existing.find((existingItem) => existingItem.key === item.key);
+    return current && (current.label !== item.label || current.href !== item.href || current.targetType !== item.targetType);
+  });
+
+  if (missing.length) await db.insert(siteNavigationItems).values(missing);
+  if (structuralUpdates.length) await Promise.all(structuralUpdates.map((item) => db.update(siteNavigationItems).set({ label: item.label, href: item.href, targetType: item.targetType }).where(eq(siteNavigationItems.key, item.key))));
+  return db;
+}
+
+export async function listPublicNavigationItems() {
+  const db = await ensureSiteNavigationItems();
+  return db.select().from(siteNavigationItems).where(eq(siteNavigationItems.status, "published")).orderBy(asc(siteNavigationItems.sortOrder));
+}
+
+export async function listNavigationItemsForAdmin() {
+  const db = await ensureSiteNavigationItems();
+  return db.select().from(siteNavigationItems).orderBy(asc(siteNavigationItems.sortOrder));
+}
+
+export async function updateNavigationItems(input: Array<{ key: NavigationItemKey; status: "draft" | "published"; sortOrder: number }>) {
+  const db = await ensureSiteNavigationItems();
+  await Promise.all(input.map((item) => db.update(siteNavigationItems).set({ status: item.status, visible: item.status === "published", sortOrder: item.sortOrder }).where(eq(siteNavigationItems.key, item.key))));
+  return { success: true as const };
 }

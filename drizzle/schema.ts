@@ -86,4 +86,19 @@ export const contentTags = mysqlTable("contentTags", {
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
 });
 
+/** Configuração do menu público, controlada pelo backoffice. */
+export const siteNavigationItems = mysqlTable("siteNavigationItems", {
+  id: int("id").autoincrement().primaryKey(),
+  key: varchar("key", { length: 50 }).notNull().unique(),
+  label: varchar("label", { length: 80 }).notNull(),
+  href: varchar("href", { length: 255 }).notNull(),
+  targetType: mysqlEnum("targetType", ["anchor", "route"]).notNull(),
+  status: mysqlEnum("status", ["draft", "published"]).default("published").notNull(),
+  visible: boolean("visible").default(true).notNull(),
+  sortOrder: int("sortOrder").notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
 export type ContentTag = typeof contentTags.$inferSelect;
+export type SiteNavigationItem = typeof siteNavigationItems.$inferSelect;

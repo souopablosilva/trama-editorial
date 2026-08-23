@@ -6,12 +6,14 @@ import { persistContentPreview, type ContentPreview, type ContentStatus, type Co
 import { serializeTags } from "@/lib/contentTags";
 import { trpc } from "@/lib/trpc";
 import { serializeTools } from "@/lib/workflowTools";
-import { Archive, ArrowLeft, Check, Eye, FileText, LayoutDashboard, LogOut, Newspaper, PenLine, Plus, Tags, Users, Workflow } from "lucide-react";
+import { Archive, ArrowLeft, Check, ChevronDown, ChevronUp, Eye, EyeOff, FileText, LayoutDashboard, LogOut, Menu, Newspaper, PenLine, Plus, Tags, Users, Workflow } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
 import { useLocation } from "wouter";
+import type { NavigationItemKey } from "@shared/navigation";
 
 type Draft = ContentPreview;
+type NavigationDraft = { key: NavigationItemKey; label: string; href: string; targetType: "anchor" | "route"; status: "draft" | "published"; sortOrder: number };
 
 const emptyDraft: Draft = {
   type: "news", status: "draft", title: "", slug: "", summary: "", body: "", category: "Atualizações", tools: "", level: "Começando", duration: "5 min", artifact: "Leitura", promptContent: "", skillContent: "", toolOptions: "", tags: "", qaChecklist: "", featured: false,
@@ -28,11 +30,13 @@ export default function Admin() {
   const [, setLocation] = useLocation();
   const { user, loading, isAuthenticated, logout } = useAuth();
   const utils = trpc.useUtils();
-  const [view, setView] = useState<"content" | "editor" | "contacts" | "tags">("content");
+  const [view, setView] = useState<"content" | "editor" | "contacts" | "tags" | "navigation">("content");
   const [editingId, setEditingId] = useState<number | null>(null);
   const [draft, setDraft] = useState<Draft>(emptyDraft);
+  const [navigationDraft, setNavigationDraft] = useState<NavigationDraft[]>([]);
   const dashboard = trpc.admin.dashboard.useQuery(undefined, { enabled: Boolean(isAuthenticated && user?.role === "admin") });
   const catalog = trpc.content.tags.useQuery(undefined, { enabled: Boolean(isAuthenticated && user?.role === "admin") });
+  const navigation = trpc.admin.navigation.list.useQuery(undefined, { enabled: Boolean(isAuthenticated && user?.role === "admin") });
 
   const afterSave = () => {
     utils.admin.dashboard.invalidate();
@@ -49,6 +53,10 @@ export default function Admin() {
   });
   const createTag = trpc.admin.tags.create.useMutation({
     onSuccess: () => { catalog.refetch(); toast.success("Tag adicionada ao catálogo."); },
+    onError: (error) => toast.error(error.message),
+  });
+  const updateNavigation = trpc.admin.navigation.update.useMutation({
+    onSuccess: () => { utils.navigation.list.invalidate(); utils.admin.navigation.list.invalidate(); toast.success("Menu público atualizado."); setNavigationDraft([]); },
     onError: (error) => toast.error(error.message),
   });
   const openNew = (type: ContentType = "news") => {
@@ -72,6 +80,10 @@ export default function Admin() {
     const previewId = persistContentPreview({ ...draft, tools: serializeTools(draft.tools), tags: serializeTags(draft.tags) });
     window.open(`/preview/${previewId}`, "_blank", "noopener,noreferrer");
   };
+  const openNavigation = () => {
+    setNavigationDraft((navigation.data ?? []).map((item) => ({ ...item })).sort((a, b) => a.sortOrder - b.sortOrder) as NavigationDraft[]);
+    setView("navigation");
+  };
 
   if (loading) return <div className="min-h-screen bg-[#FFF9ED]" />;
   if (!isAuthenticated) return <Gate title="Seu espaço editorial" description="Entre para gerenciar News, guias e workflows do Tutoriais de IA." action="Entrar no backoffice" onClick={() => startLogin("/admin")} />;
@@ -80,6 +92,7 @@ export default function Admin() {
   const content = dashboard.data?.content ?? [];
   const teamLeads = dashboard.data?.teamLeads ?? [];
   const updates = dashboard.data?.subscribers ?? [];
+  const navigationItems = navigationDraft.length ? navigationDraft : (navigation.data ?? []) as NavigationDraft[];
 
   return (
     <div className="min-h-screen bg-[#FFF9ED] text-[#172126]">
@@ -95,6 +108,8 @@ export default function Admin() {
             <SideButton active={view === "editor"} icon={<PenLine size={17} />} onClick={() => openNew()}>Novo conteúdo</SideButton>
             <SideButton active={view === "contacts"} icon={<Users size={17} />} onClick={() => setView("contacts")}>Contatos</SideButton>
             <SideButton active={view === "tags"} icon={<Tags size={17} />} onClick={() => setView("tags")}>Catálogo de tags</SideButton>
+            <SideButton active={view === "navigation"} icon={<Menu size={17} />} onClick={openNavigation}>Navegação</SideButton>
+            <SideButton active={view === "tags"} icon={<Tags size={17} />} onClick={() => setView("tags")}>Catálogo de tags</SideButton>
           </nav>
           <div className="mt-9 font-mono-brand text-[10px] uppercase tracking-[0.14em] text-[#B7CCCA]">Atalhos</div>
           <nav className="mt-3 grid gap-1">
@@ -106,12 +121,14 @@ export default function Admin() {
         </aside>
         <main className="min-w-0">
           <header className="flex min-h-[76px] items-center justify-between border-b border-[#172126]/10 bg-white px-5 sm:px-8">
-            <div><div className="font-mono-brand text-[10px] uppercase tracking-[0.13em] text-[#006D77]">Backoffice</div><h1 className="font-display text-xl font-bold tracking-[-0.04em]">{view === "content" ? "Conteúdo" : view === "editor" ? editingId ? "Editar conteúdo" : "Novo conteúdo" : view === "tags" ? "Catálogo de tags" : "Contatos"}</h1></div>
+            <div><div className="font-mono-brand text-[10px] uppercase tracking-[0.13em] text-[#006D77]">Backoffice</div><h1 className="font-display text-xl font-bold tracking-[-0.04em]">{view === "content" ? "Conteúdo" : view === "editor" ? editingId ? "Editar conteúdo" : "Novo conteúdo" : view === "contacts" ? "Contatos" : view === "tags" ? "Catálogo de tags" : "Navegação"}</h1></div>
             <button onClick={() => setLocation("/")} className="inline-flex items-center gap-2 rounded-full border border-[#172126]/15 px-4 py-2 text-sm font-semibold hover:bg-[#F2E9D8]"><ArrowLeft size={15} /> Ver site</button>
           </header>
           {view === "content" && <ContentOverview content={content} publishedCount={content.filter((item: any) => item.status === "published").length} onNew={openNew} onEdit={openEdit} onArchive={(id) => archive.mutate({ id })} />}
           {view === "editor" && <Editor draft={draft} tagOptions={catalog.data ?? []} setDraft={setDraft} editing={Boolean(editingId)} pending={save.isPending || update.isPending} onPreview={openPreview} onCancel={() => { setView("content"); setEditingId(null); setDraft(emptyDraft); }} onSubmit={submit} />}
           {view === "contacts" && <Contacts teamLeads={teamLeads} updates={updates} />}
+          {view === "tags" && <TagCatalog tags={catalog.data ?? []} pending={createTag.isPending} onCreate={(input) => createTag.mutate(input)} />}
+          {view === "navigation" && <NavigationEditor items={navigationItems} loading={navigation.isLoading} pending={updateNavigation.isPending} onChange={setNavigationDraft} onSave={() => updateNavigation.mutate(navigationItems.map((item, index) => ({ key: item.key, status: item.status, sortOrder: (index + 1) * 10 })))} />}
           {view === "tags" && <TagCatalog tags={catalog.data ?? []} pending={createTag.isPending} onCreate={(input) => createTag.mutate(input)} />}
         </main>
       </div>
@@ -162,4 +179,17 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 
 function Contacts({ teamLeads, updates }: { teamLeads: any[]; updates: any[] }) {
   return <div className="p-5 sm:p-8"><div className="grid gap-6 xl:grid-cols-2"><section className="overflow-hidden rounded-[24px] border border-[#172126]/10 bg-white"><div className="border-b border-[#172126]/10 p-5"><h2 className="font-display text-2xl font-bold tracking-[-0.05em]">Interesse de equipes</h2><p className="mt-1 text-sm text-[#536168]">Solicitações de teste e contato.</p></div><div className="divide-y divide-[#172126]/8">{teamLeads.length === 0 ? <div className="p-7 text-sm text-[#68767B]">Ainda não há pedidos de equipes.</div> : teamLeads.map((lead) => <div key={lead.id} className="p-5"><div className="font-semibold">{lead.name} <span className="font-normal text-[#68767B]">· {lead.company}</span></div><div className="mt-1 text-sm text-[#536168]">{lead.email} · {lead.teamSize}</div>{lead.challenge && <p className="mt-3 text-sm leading-6 text-[#425057]">{lead.challenge}</p>}</div>)}</div></section><section className="overflow-hidden rounded-[24px] border border-[#172126]/10 bg-white"><div className="border-b border-[#172126]/10 p-5"><h2 className="font-display text-2xl font-bold tracking-[-0.05em]">Pessoas que pediram atualizações</h2><p className="mt-1 text-sm text-[#536168]">Registros do MVP; a News é a prioridade editorial atual.</p></div><div className="divide-y divide-[#172126]/8">{updates.length === 0 ? <div className="p-7 text-sm text-[#68767B]">Nenhum registro por enquanto.</div> : updates.map((contact) => <div key={contact.id} className="flex items-center justify-between gap-3 p-5"><div><div className="font-semibold">{contact.email}</div><div className="mt-1 text-xs text-[#68767B]">Origem: {contact.source}</div></div><Status status={contact.status === "active" ? "published" : "archived"} /></div>)}</div></section></div></div>;
+}
+
+function NavigationEditor({ items, loading, pending, onChange, onSave }: { items: NavigationDraft[]; loading: boolean; pending: boolean; onChange: (items: NavigationDraft[]) => void; onSave: () => void }) {
+  const move = (index: number, direction: -1 | 1) => {
+    const target = index + direction;
+    if (target < 0 || target >= items.length) return;
+    const next = [...items];
+    [next[index], next[target]] = [next[target]!, next[index]!];
+    onChange(next.map((item, itemIndex) => ({ ...item, sortOrder: (itemIndex + 1) * 10 })));
+  };
+  const toggle = (key: NavigationItemKey) => onChange(items.map((item) => item.key === key ? { ...item, status: item.status === "published" ? "draft" : "published" } : item));
+
+  return <section className="mx-auto max-w-4xl p-5 sm:p-8"><div className="rounded-[24px] border border-[#172126]/10 bg-white"><div className="border-b border-[#172126]/10 p-5 sm:p-7"><div className="font-mono-brand text-[10px] uppercase tracking-[0.14em] text-[#006D77]">Páginas e navegação</div><h2 className="font-display mt-2 text-3xl font-bold tracking-[-0.055em]">Publique as páginas do portal.</h2><p className="mt-2 max-w-2xl text-sm leading-6 text-[#536168]">Posts como News, guias e workflows são editoriais. Aqui você controla as páginas que organizam o portal: despublicar uma página também a retira do menu e do acesso público.</p></div>{loading ? <div className="space-y-3 p-6">{Array.from({ length: 5 }).map((_, index) => <div key={index} className="h-20 animate-pulse rounded-2xl bg-[#F2E9D8]" />)}</div> : <div className="divide-y divide-[#172126]/8">{items.map((item, index) => <article key={item.key} className={`flex flex-col gap-4 p-5 sm:flex-row sm:items-center ${item.status === "published" ? "" : "bg-[#FFF9ED]"}`}><div className="flex min-w-0 flex-1 items-center gap-3"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#CBE7E4] font-mono-brand text-xs font-bold text-[#006D77]">{index + 1}</span><div className="min-w-0"><div className="font-semibold">{item.label}</div><div className="truncate text-xs text-[#68767B]">{item.href}</div></div></div><div className="flex items-center gap-2"><button type="button" onClick={() => move(index, -1)} disabled={index === 0} className="rounded-lg border border-[#172126]/12 p-2 text-[#536168] disabled:opacity-30 hover:bg-[#F2E9D8]" aria-label={`Mover ${item.label} para cima`}><ChevronUp size={16} /></button><button type="button" onClick={() => move(index, 1)} disabled={index === items.length - 1} className="rounded-lg border border-[#172126]/12 p-2 text-[#536168] disabled:opacity-30 hover:bg-[#F2E9D8]" aria-label={`Mover ${item.label} para baixo`}><ChevronDown size={16} /></button><button type="button" onClick={() => toggle(item.key)} className={`inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold ${item.status === "published" ? "bg-[#CBE7E4] text-[#006D77]" : "bg-[#F2E9D8] text-[#68767B]"}`} aria-pressed={item.status === "published"}>{item.status === "published" ? <Eye size={15} /> : <EyeOff size={15} />}{item.status === "published" ? "Publicada" : "Despublicada"}</button></div></article>)}</div>}<div className="flex flex-col gap-3 border-t border-[#172126]/10 bg-[#F2E9D8] p-5 sm:flex-row sm:items-center sm:justify-between"><p className="text-xs leading-5 text-[#536168]">A ordem afeta o menu desktop e celular. Páginas despublicadas deixam de aparecer no menu e exibem estado de indisponibilidade na rota pública.</p><button type="button" disabled={loading || pending || !items.length} onClick={onSave} className="inline-flex shrink-0 items-center justify-center gap-2 rounded-full bg-[#C64C31] px-5 py-3 text-sm font-bold text-white hover:bg-[#9E311F] disabled:opacity-60"><Check size={16} />{pending ? "Salvando..." : "Salvar páginas"}</button></div></div></section>;
 }
