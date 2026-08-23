@@ -49,3 +49,5 @@
 - [x] Cobrir a normalização, seleção múltipla e inclusão personalizada de ferramentas com testes automatizados.
 - [ ] Validar no backoffice autenticado a edição, salvamento e reabertura de ferramentas curadas e personalizadas.
 - [x] Criar testes unitários da lógica de busca, seleção múltipla, remoção, inclusão personalizada e serialização do seletor de ferramentas.
+- [x] Pesquisar sistemas visuais e paletas adotadas por produtos de IA para diferenciar a identidade do portal.
+- [x] Definir uma direção cromática própria para o Tutoriais de IA, com papéis de cor e critérios de contraste.
