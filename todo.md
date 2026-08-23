@@ -51,3 +51,9 @@
 - [x] Criar testes unitários da lógica de busca, seleção múltipla, remoção, inclusão personalizada e serialização do seletor de ferramentas.
 - [x] Pesquisar sistemas visuais e paletas adotadas por produtos de IA para diferenciar a identidade do portal.
 - [x] Definir uma direção cromática própria para o Tutoriais de IA, com papéis de cor e critérios de contraste.
+- [x] Aplicar os tokens cromáticos Oficina Solar à interface pública e ao sistema de componentes.
+- [x] Substituir os principais acentos roxos das páginas públicas pela nova hierarquia de barro, petróleo e cítrico.
+- [x] Validar a identidade Oficina Solar no Preview em desktop e celular, incluindo contraste e legibilidade.
+- [x] Migrar os componentes reutilizáveis remanescentes, incluindo seletores de ferramentas e tags, para a Oficina Solar.
+- [x] Alinhar o backoffice editorial à paleta Oficina Solar, preservando seus estados e fluxos administrativos.
+- [x] Estender a proteção automatizada da paleta aos componentes editoriais e ao backoffice.

@@ -122,8 +122,8 @@ describe("telas públicas", () => {
 
   it("exibe a tela 404 com caminho de retorno", () => {
     render(<NotFound />);
-    expect(screen.getByRole("heading", { name: "Page Not Found" })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /go home/i }));
+    expect(screen.getByRole("heading", { name: "Página não encontrada" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /ir para o início/i }));
     expect(window.location.pathname).toBe("/");
   });
 });
