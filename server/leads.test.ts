@@ -12,6 +12,9 @@ const dbMocks = vi.hoisted(() => ({
   archiveContentItem: vi.fn(),
   listTeamInterestLeads: vi.fn(),
   listNewsletterSubscribers: vi.fn(),
+  listContentTags: vi.fn(),
+  createContentTag: vi.fn(),
+  serializeCatalogTags: vi.fn((value: string) => value),
 }));
 
 vi.mock("./db", () => dbMocks);
@@ -79,6 +82,17 @@ describe("public lead capture", () => {
     const caller = appRouter.createCaller(ctx);
     await expect(caller.content.workflows({ category: "Operações", query: "projeto" })).resolves.toEqual([{ id: 23, type: "workflow", title: "Plano de projeto" }]);
     expect(dbMocks.listPublishedWorkflows).toHaveBeenCalledWith({ category: "Operações", query: "projeto" });
+  });
+
+  it("expõe o catálogo de tags e permite que administradores adicionem novas opções", async () => {
+    dbMocks.listContentTags.mockResolvedValueOnce([{ id: 1, name: "Reuniões", group: "Contexto de trabalho" }]);
+    dbMocks.createContentTag.mockResolvedValueOnce({ success: true });
+    const publicCaller = appRouter.createCaller(ctx);
+    const adminCaller = appRouter.createCaller(adminCtx);
+
+    await expect(publicCaller.content.tags()).resolves.toEqual([{ id: 1, name: "Reuniões", group: "Contexto de trabalho" }]);
+    await expect(adminCaller.admin.tags.create({ name: "Gestão de projetos", group: "Contexto de trabalho" })).resolves.toEqual({ success: true });
+    expect(dbMocks.createContentTag).toHaveBeenCalledWith({ name: "Gestão de projetos", group: "Contexto de trabalho" });
   });
 
   it("allows an admin to create an editorial item", async () => {

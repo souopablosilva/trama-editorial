@@ -17,3 +17,9 @@
 - [x] Garantir que as verificações de interface sejam executadas junto da suíte de qualidade antes de cada publicação.
 - [x] Cobrir nos testes do editor a seleção de tipo e status, geração de slug, cancelamento e submissão do formulário.
 - [x] Executar a suíte completa, revisar resultados e publicar a atualização.
+- [x] Inspecionar o modelo atual de conteúdo e o seletor de tags.
+- [x] Criar um catálogo persistente de tags com listagem e cadastro administrativo.
+- [x] Fazer o editor selecionar apenas tags existentes do catálogo.
+- [x] Cobrir o catálogo e a seleção de tags com testes automatizados.
+- [x] Migrar automaticamente as tags já usadas no conteúdo para o catálogo reutilizável.
+- [x] Validar, publicar e registrar a evolução do catálogo de tags.

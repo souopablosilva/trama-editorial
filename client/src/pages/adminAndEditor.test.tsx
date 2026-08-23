@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -9,7 +9,10 @@ const mocks = vi.hoisted(() => ({
   create: vi.fn(),
   update: vi.fn(),
   archive: vi.fn(),
+  createTag: vi.fn(),
   invalidate: vi.fn(),
+  refetchTags: vi.fn(),
+  catalog: { data: [{ id: 1, name: "Reuniões", group: "Contexto de trabalho" }, { id: 2, name: "Automação", group: "Capacidades" }], isLoading: false, refetch: vi.fn() },
 }));
 
 vi.mock("@/_core/hooks/useAuth", () => ({ useAuth: () => mocks.auth }));
@@ -24,7 +27,9 @@ vi.mock("@/lib/trpc", () => ({
         update: { useMutation: () => ({ mutate: mocks.update, isPending: false }) },
         archive: { useMutation: () => ({ mutate: mocks.archive, isPending: false }) },
       },
+      tags: { create: { useMutation: () => ({ mutate: mocks.createTag, isPending: false }) } },
     },
+    content: { tags: { useQuery: () => mocks.catalog } },
   },
 }));
 
@@ -35,6 +40,7 @@ describe("backoffice e editor", () => {
     vi.clearAllMocks();
     mocks.auth = { user: null, loading: false, isAuthenticated: false, logout: vi.fn() };
     mocks.dashboard = { data: { content: [], teamLeads: [], subscribers: [] }, isLoading: false };
+    mocks.catalog = { data: [{ id: 1, name: "Reuniões", group: "Contexto de trabalho" }, { id: 2, name: "Automação", group: "Capacidades" }], isLoading: false, refetch: vi.fn() };
     window.history.pushState({}, "", "/admin");
     window.localStorage.clear();
   });
@@ -48,7 +54,7 @@ describe("backoffice e editor", () => {
     expect(screen.getByRole("heading", { name: /acesso restrito/i })).toBeInTheDocument();
   });
 
-  it("permite configurar ferramentas e tags, criar valores personalizados e abrir a prévia", async () => {
+  it("permite configurar ferramentas, selecionar tags do catálogo e abrir a prévia", async () => {
     const user = userEvent.setup();
     mocks.auth = { user: { role: "admin", name: "Editora" }, loading: false, isAuthenticated: true, logout: vi.fn() };
     const openPreview = vi.spyOn(window, "open").mockImplementation(() => null);
@@ -61,12 +67,10 @@ describe("backoffice e editor", () => {
     await user.click(screen.getByRole("button", { name: "ChatGPT" }));
     expect(screen.getAllByText("ChatGPT").length).toBeGreaterThan(0);
 
-    await user.click(screen.getByRole("button", { name: /selecione ou crie tags/i }));
+    await user.click(screen.getByRole("button", { name: /selecione tags do catálogo/i }));
     await user.click(screen.getByRole("button", { name: "Reuniões" }));
-    const tagInput = screen.getByLabelText("Criar tag personalizada");
-    await user.type(tagInput, "Meu processo");
-    await user.click(within(tagInput.parentElement as HTMLElement).getByRole("button", { name: "Adicionar" }));
-    expect(screen.getAllByText("Meu processo").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Reuniões").length).toBeGreaterThan(0);
+    expect(screen.queryByLabelText("Criar tag personalizada")).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: /ver preview/i }));
     expect(openPreview).toHaveBeenCalledWith(expect.stringMatching(/^\/preview\//), "_blank", "noopener,noreferrer");
@@ -102,5 +106,19 @@ describe("backoffice e editor", () => {
     expect(screen.getByRole("heading", { name: /biblioteca editorial/i })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Contatos" }));
     expect(screen.getByRole("heading", { name: /interesse de equipes/i })).toBeInTheDocument();
+  });
+
+  it("permite cadastrar uma tag no catálogo para disponibilizá-la aos autores", async () => {
+    const user = userEvent.setup();
+    mocks.auth = { user: { role: "admin", name: "Editora" }, loading: false, isAuthenticated: true, logout: vi.fn() };
+    render(<Admin />);
+
+    await user.click(screen.getByRole("button", { name: "Catálogo de tags" }));
+    expect(screen.getByRole("heading", { name: /tags para selecionar, não digitar/i })).toBeInTheDocument();
+    await user.type(screen.getByPlaceholderText("Ex.: Gestão de projetos"), "Gestão de projetos");
+    await user.selectOptions(screen.getByRole("combobox"), "Contexto de trabalho");
+    await user.click(screen.getByRole("button", { name: "Adicionar ao catálogo" }));
+
+    expect(mocks.createTag).toHaveBeenCalledWith({ name: "Gestão de projetos", group: "Contexto de trabalho" });
   });
 });

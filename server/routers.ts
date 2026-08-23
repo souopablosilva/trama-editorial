@@ -3,14 +3,17 @@ import { z } from "zod";
 import {
   archiveContentItem,
   createContentItem,
+  createContentTag,
   createNewsletterSubscriber,
   createTeamInterestLead,
   getPublishedContentBySlug,
   listContentForAdmin,
+  listContentTags,
   listNewsletterSubscribers,
   listPublishedContent,
   listPublishedWorkflows,
   listTeamInterestLeads,
+  serializeCatalogTags,
   updateContentItem,
 } from "./db";
 import { getSessionCookieOptions } from "./_core/cookies";
@@ -75,6 +78,7 @@ export const appRouter = router({
     list: publicProcedure.input(z.object({ type: contentTypeSchema.optional() }).optional()).query(({ input }) => listPublishedContent(input?.type)),
     getBySlug: publicProcedure.input(z.object({ slug: z.string().trim().min(1) })).query(({ input }) => getPublishedContentBySlug(input.slug)),
     workflows: publicProcedure.input(z.object({ category: z.string().trim().max(100).optional(), query: z.string().trim().max(100).optional() }).optional()).query(({ input }) => listPublishedWorkflows(input)),
+    tags: publicProcedure.query(() => listContentTags()),
   }),
   admin: router({
     dashboard: adminProcedure.query(async () => {
@@ -87,9 +91,12 @@ export const appRouter = router({
     }),
     content: router({
       list: adminProcedure.query(() => listContentForAdmin()),
-      create: adminProcedure.input(contentInputSchema).mutation(({ input }) => createContentItem(input)),
-      update: adminProcedure.input(z.object({ id: z.number().int().positive(), content: contentInputSchema })).mutation(({ input }) => updateContentItem(input.id, input.content)),
+      create: adminProcedure.input(contentInputSchema).mutation(async ({ input }) => createContentItem({ ...input, tags: await serializeCatalogTags(input.tags) })),
+      update: adminProcedure.input(z.object({ id: z.number().int().positive(), content: contentInputSchema })).mutation(async ({ input }) => updateContentItem(input.id, { ...input.content, tags: await serializeCatalogTags(input.content.tags) })),
       archive: adminProcedure.input(z.object({ id: z.number().int().positive() })).mutation(({ input }) => archiveContentItem(input.id)),
+    }),
+    tags: router({
+      create: adminProcedure.input(z.object({ name: z.string().trim().min(2).max(100), group: z.string().trim().min(2).max(80) })).mutation(({ input }) => createContentTag(input)),
     }),
     leads: router({
       teams: adminProcedure.query(() => listTeamInterestLeads()),

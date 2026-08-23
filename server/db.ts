@@ -1,7 +1,8 @@
-import { and, desc, eq, like, or } from "drizzle-orm";
+import { and, asc, desc, eq, like, or } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
 import {
   contentItems,
+  contentTags,
   ContentItem,
   InsertUser,
   newsletterSubscribers,
@@ -158,6 +159,79 @@ export type ContentInput = {
   qaChecklist: string;
   featured: boolean;
 };
+
+const defaultContentTags = [
+  ["Formato", "Guia prático"], ["Formato", "Passo a passo"], ["Formato", "Workflow"], ["Formato", "Template"], ["Formato", "Checklist"], ["Formato", "Estudo de caso"],
+  ["Contexto de trabalho", "Reuniões"], ["Contexto de trabalho", "Planejamento"], ["Contexto de trabalho", "Projetos"], ["Contexto de trabalho", "Operações"], ["Contexto de trabalho", "Escrita"], ["Contexto de trabalho", "Pesquisa"],
+  ["Capacidades", "Automação"], ["Capacidades", "Produtividade"], ["Capacidades", "IA generativa"], ["Capacidades", "Análise de dados"], ["Capacidades", "Criação de conteúdo"], ["Capacidades", "Atendimento"],
+  ["Público", "Iniciantes"], ["Público", "Times"], ["Público", "Gestores"], ["Público", "Freelancers"], ["Público", "Liderança"],
+] as const;
+
+function tagSlug(value: string) {
+  return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+}
+
+function parseContentTags(value: string) {
+  const seen = new Set<string>();
+  return value.split(",").map((tag) => tag.trim().replace(/\s+/g, " ")).filter((tag) => {
+    const key = tag.toLocaleLowerCase("pt-BR");
+    if (!tag || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+async function ensureDefaultContentTags() {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const [existing, contentWithTags] = await Promise.all([
+    db.select({ name: contentTags.name, slug: contentTags.slug }).from(contentTags),
+    db.select({ tags: contentItems.tags }).from(contentItems),
+  ]);
+  const known = new Set(existing.flatMap((tag) => [tag.name.toLocaleLowerCase("pt-BR"), tag.slug]));
+  const candidates = [
+    ...defaultContentTags.map(([group, name]) => ({ group, name })),
+    ...contentWithTags.flatMap((content) => parseContentTags(content.tags).map((name) => ({ group: "Tags existentes", name }))),
+  ];
+  const additions = candidates.reduce<{ group: string; name: string; slug: string }[]>((rows, candidate) => {
+    const slug = tagSlug(candidate.name);
+    const nameKey = candidate.name.toLocaleLowerCase("pt-BR");
+    if (!slug || candidate.name.length > 100 || known.has(nameKey) || known.has(slug)) return rows;
+    known.add(nameKey);
+    known.add(slug);
+    rows.push({ ...candidate, slug });
+    return rows;
+  }, []);
+  if (additions.length) await db.insert(contentTags).values(additions);
+}
+
+export async function listContentTags() {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  await ensureDefaultContentTags();
+  return db.select().from(contentTags).orderBy(asc(contentTags.group), asc(contentTags.name));
+}
+
+export async function createContentTag(input: { name: string; group: string }) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const name = input.name.trim().replace(/\s+/g, " ");
+  const slug = tagSlug(name);
+  const existing = await db.select({ id: contentTags.id }).from(contentTags).where(or(eq(contentTags.name, name), eq(contentTags.slug, slug))).limit(1);
+  if (existing.length) throw new Error("Esta tag já existe no catálogo.");
+  await db.insert(contentTags).values({ name, slug, group: input.group.trim() });
+  return { success: true as const };
+}
+
+export async function serializeCatalogTags(value: string) {
+  const requested = parseContentTags(value);
+  if (!requested.length) return "";
+  const catalog = await listContentTags();
+  const known = new Map(catalog.map((tag) => [tag.name.toLocaleLowerCase("pt-BR"), tag.name]));
+  const unknown = requested.find((tag) => !known.has(tag.toLocaleLowerCase("pt-BR")));
+  if (unknown) throw new Error(`A tag “${unknown}” não pertence ao catálogo.`);
+  return requested.map((tag) => known.get(tag.toLocaleLowerCase("pt-BR"))!).join(", ");
+}
 
 export async function listPublishedContent(type?: ContentInput["type"]) {
   const db = await getDb();

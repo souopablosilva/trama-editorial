@@ -75,3 +75,15 @@ export const contentItems = mysqlTable("contentItems", {
 });
 
 export type ContentItem = typeof contentItems.$inferSelect;
+
+/** Reusable editorial taxonomy used by authors when classifying content. */
+export const contentTags = mysqlTable("contentTags", {
+  id: int("id").autoincrement().primaryKey(),
+  name: varchar("name", { length: 100 }).notNull().unique(),
+  slug: varchar("slug", { length: 120 }).notNull().unique(),
+  group: varchar("group", { length: 80 }).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type ContentTag = typeof contentTags.$inferSelect;
