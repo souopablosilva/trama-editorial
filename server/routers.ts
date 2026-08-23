@@ -1,11 +1,44 @@
 import { COOKIE_NAME } from "@shared/const";
 import { z } from "zod";
-import { createNewsletterSubscriber, createTeamInterestLead } from "./db";
+import {
+  archiveContentItem,
+  createContentItem,
+  createNewsletterSubscriber,
+  createTeamInterestLead,
+  getPublishedContentBySlug,
+  listContentForAdmin,
+  listNewsletterSubscribers,
+  listPublishedContent,
+  listPublishedWorkflows,
+  listTeamInterestLeads,
+  updateContentItem,
+} from "./db";
 import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
-import { publicProcedure, router } from "./_core/trpc";
+import { adminProcedure, publicProcedure, router } from "./_core/trpc";
 
 const emailSchema = z.string().trim().toLowerCase().email("Informe um e-mail válido.");
+const contentTypeSchema = z.enum(["news", "guide", "workflow"]);
+const contentStatusSchema = z.enum(["draft", "published", "archived"]);
+const contentInputSchema = z.object({
+  type: contentTypeSchema,
+  status: contentStatusSchema,
+  title: z.string().trim().min(4, "Use um título com pelo menos 4 caracteres.").max(255),
+  slug: z.string().trim().toLowerCase().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Use apenas letras, números e hífens no slug.").max(255),
+  summary: z.string().trim().min(12, "Escreva um resumo mais completo.").max(5000),
+  body: z.string().trim().min(12, "Escreva o conteúdo principal.").max(50000),
+  category: z.string().trim().min(2).max(100),
+  tools: z.string().trim().max(500),
+  level: z.string().trim().min(2).max(50),
+  duration: z.string().trim().min(2).max(50),
+  artifact: z.string().trim().min(2).max(160),
+  promptContent: z.string().max(100000).default(""),
+  skillContent: z.string().max(100000).default(""),
+  toolOptions: z.string().max(50000).default(""),
+  tags: z.string().max(1000).default(""),
+  qaChecklist: z.string().max(50000).default(""),
+  featured: z.boolean(),
+});
 
 export const appRouter = router({
     // if you need to use socket.io, read and register route in server/_core/index.ts, all api should start with '/api/' so that the gateway can route correctly
@@ -37,6 +70,31 @@ export const appRouter = router({
         })
       )
       .mutation(({ input }) => createTeamInterestLead(input)),
+  }),
+  content: router({
+    list: publicProcedure.input(z.object({ type: contentTypeSchema.optional() }).optional()).query(({ input }) => listPublishedContent(input?.type)),
+    getBySlug: publicProcedure.input(z.object({ slug: z.string().trim().min(1) })).query(({ input }) => getPublishedContentBySlug(input.slug)),
+    workflows: publicProcedure.input(z.object({ category: z.string().trim().max(100).optional(), query: z.string().trim().max(100).optional() }).optional()).query(({ input }) => listPublishedWorkflows(input)),
+  }),
+  admin: router({
+    dashboard: adminProcedure.query(async () => {
+      const [content, teamLeads, subscribers] = await Promise.all([
+        listContentForAdmin(),
+        listTeamInterestLeads(),
+        listNewsletterSubscribers(),
+      ]);
+      return { content, teamLeads, subscribers };
+    }),
+    content: router({
+      list: adminProcedure.query(() => listContentForAdmin()),
+      create: adminProcedure.input(contentInputSchema).mutation(({ input }) => createContentItem(input)),
+      update: adminProcedure.input(z.object({ id: z.number().int().positive(), content: contentInputSchema })).mutation(({ input }) => updateContentItem(input.id, input.content)),
+      archive: adminProcedure.input(z.object({ id: z.number().int().positive() })).mutation(({ input }) => archiveContentItem(input.id)),
+    }),
+    leads: router({
+      teams: adminProcedure.query(() => listTeamInterestLeads()),
+      updates: adminProcedure.query(() => listNewsletterSubscribers()),
+    }),
   }),
 });
 

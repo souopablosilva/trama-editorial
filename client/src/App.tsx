@@ -4,13 +4,21 @@ import NotFound from "@/pages/NotFound";
 import { Route, Switch } from "wouter";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { ThemeProvider } from "./contexts/ThemeContext";
+import Admin from "./pages/Admin";
+import ContentDetail from "./pages/ContentDetail";
 import Home from "./pages/Home";
+import News from "./pages/News";
+import WorkflowLibrary from "./pages/WorkflowLibrary";
 
 function Router() {
   // make sure to consider if you need authentication for certain routes
   return (
     <Switch>
       <Route path={"/"} component={Home} />
+      <Route path={"/news"} component={News} />
+      <Route path={"/workflows"} component={WorkflowLibrary} />
+      <Route path={"/conteudo/:slug"} component={ContentDetail} />
+      <Route path={"/admin"} component={Admin} />
       <Route path={"/404"} component={NotFound} />
       {/* Final fallback route */}
       <Route component={NotFound} />

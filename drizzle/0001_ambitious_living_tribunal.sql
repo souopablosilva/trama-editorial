@@ -1,0 +1,20 @@
+CREATE TABLE `contentItems` (
+	`id` int AUTO_INCREMENT NOT NULL,
+	`type` enum('news','guide','workflow') NOT NULL,
+	`status` enum('draft','published','archived') NOT NULL DEFAULT 'draft',
+	`title` varchar(255) NOT NULL,
+	`slug` varchar(255) NOT NULL,
+	`summary` text NOT NULL,
+	`body` longtext NOT NULL,
+	`category` varchar(100) NOT NULL,
+	`tools` varchar(500) NOT NULL DEFAULT '',
+	`level` varchar(50) NOT NULL DEFAULT 'Começando',
+	`duration` varchar(50) NOT NULL DEFAULT '5 min',
+	`artifact` varchar(160) NOT NULL DEFAULT 'Leitura',
+	`featured` boolean NOT NULL DEFAULT false,
+	`publishedAt` timestamp,
+	`createdAt` timestamp NOT NULL DEFAULT (now()),
+	`updatedAt` timestamp NOT NULL DEFAULT (now()) ON UPDATE CURRENT_TIMESTAMP,
+	CONSTRAINT `contentItems_id` PRIMARY KEY(`id`),
+	CONSTRAINT `contentItems_slug_unique` UNIQUE(`slug`)
+);

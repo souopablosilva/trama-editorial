@@ -70,6 +70,16 @@
 @layer utilities {
   .font-display { font-family: "Space Grotesk", sans-serif; }
   .font-mono-brand { font-family: "DM Mono", monospace; }
+  .input {
+    width: 100%;
+    margin-top: 0.375rem;
+    border: 1px solid oklch(0.85 0.025 285);
+    border-radius: 0.5rem;
+    background: white;
+    padding: 0.6rem 0.7rem;
+    font-size: 0.875rem;
+    font-weight: 400;
+  }
   .grid-noise {
     background-image: linear-gradient(to right, oklch(1 0 0 / 7%) 1px, transparent 1px), linear-gradient(to bottom, oklch(1 0 0 / 7%) 1px, transparent 1px);
     background-size: 34px 34px;

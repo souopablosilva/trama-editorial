@@ -3,16 +3,37 @@ import { describe, expect, it, vi } from "vitest";
 const dbMocks = vi.hoisted(() => ({
   createNewsletterSubscriber: vi.fn(),
   createTeamInterestLead: vi.fn(),
+  listPublishedContent: vi.fn(),
+  listPublishedWorkflows: vi.fn(),
+  getPublishedContentBySlug: vi.fn(),
+  listContentForAdmin: vi.fn(),
+  createContentItem: vi.fn(),
+  updateContentItem: vi.fn(),
+  archiveContentItem: vi.fn(),
+  listTeamInterestLeads: vi.fn(),
+  listNewsletterSubscribers: vi.fn(),
 }));
 
 vi.mock("./db", () => dbMocks);
 
 import { appRouter } from "./routers";
 
+const workflowArtifacts = { promptContent: "", skillContent: "", toolOptions: "", tags: "", qaChecklist: "" };
+
 const ctx = {
   user: null,
   req: { protocol: "https", headers: {} },
   res: { clearCookie: vi.fn() },
+} as any;
+
+const adminCtx = {
+  ...ctx,
+  user: { id: 1, openId: "admin-user", name: "Admin", email: "admin@example.com", loginMethod: "manus", role: "admin", createdAt: new Date(), updatedAt: new Date(), lastSignedIn: new Date() },
+} as any;
+
+const memberCtx = {
+  ...ctx,
+  user: { id: 2, openId: "member-user", name: "Membro", email: "membro@example.com", loginMethod: "manus", role: "user", createdAt: new Date(), updatedAt: new Date(), lastSignedIn: new Date() },
 } as any;
 
 describe("public lead capture", () => {
@@ -36,5 +57,157 @@ describe("public lead capture", () => {
 
     await expect(caller.teams.requestContact(payload)).resolves.toEqual({ success: true });
     expect(dbMocks.createTeamInterestLead).toHaveBeenCalledWith(payload);
+  });
+
+  it("exposes only public editorial content by selected type", async () => {
+    dbMocks.listPublishedContent.mockResolvedValueOnce([{ id: 4, type: "news", title: "Atualização" }]);
+    const caller = appRouter.createCaller(ctx);
+    await expect(caller.content.list({ type: "news" })).resolves.toEqual([{ id: 4, type: "news", title: "Atualização" }]);
+    expect(dbMocks.listPublishedContent).toHaveBeenCalledWith("news");
+  });
+
+  it("retrieves a published editorial item by slug", async () => {
+    const workflowDetail = { id: 12, slug: "nota-editorial", status: "published", type: "workflow", promptContent: "Prompt copiável", skillContent: "# Skill", toolOptions: "Caminho mínimo", tags: "operações, reuniões", qaChecklist: "- [ ] Revisar" };
+    dbMocks.getPublishedContentBySlug.mockResolvedValueOnce(workflowDetail);
+    const caller = appRouter.createCaller(ctx);
+    await expect(caller.content.getBySlug({ slug: "nota-editorial" })).resolves.toEqual(workflowDetail);
+    expect(dbMocks.getPublishedContentBySlug).toHaveBeenCalledWith("nota-editorial");
+  });
+
+  it("lists published workflows with a category and search filter", async () => {
+    dbMocks.listPublishedWorkflows.mockResolvedValueOnce([{ id: 23, type: "workflow", title: "Plano de projeto" }]);
+    const caller = appRouter.createCaller(ctx);
+    await expect(caller.content.workflows({ category: "Operações", query: "projeto" })).resolves.toEqual([{ id: 23, type: "workflow", title: "Plano de projeto" }]);
+    expect(dbMocks.listPublishedWorkflows).toHaveBeenCalledWith({ category: "Operações", query: "projeto" });
+  });
+
+  it("allows an admin to create an editorial item", async () => {
+    dbMocks.createContentItem.mockResolvedValueOnce({ success: true });
+    const caller = appRouter.createCaller(adminCtx);
+    const content = { type: "guide" as const, status: "draft" as const, title: "Criar uma boa ata", slug: "criar-uma-boa-ata", summary: "Transforme uma conversa em decisões claras e compartilháveis.", body: "Etapa 1: reúna as notas. Etapa 2: organize decisões e próximos passos.", category: "Operações", tools: "ChatGPT", level: "Começando", duration: "12 min", artifact: "Template de ata", featured: false, ...workflowArtifacts };
+    await expect(caller.admin.content.create(content)).resolves.toEqual({ success: true });
+    expect(dbMocks.createContentItem).toHaveBeenCalledWith(content);
+  });
+
+  it("allows an admin to persist the complete operational package of a workflow", async () => {
+    dbMocks.createContentItem.mockResolvedValueOnce({ success: true });
+    const caller = appRouter.createCaller(adminCtx);
+    const workflow = {
+      type: "workflow" as const,
+      status: "published" as const,
+      title: "Transformar reunião em plano de projeto",
+      slug: "transformar-reuniao-em-plano-de-projeto",
+      summary: "Converta uma reunião em marcos, riscos, donos e próximos passos verificáveis.",
+      body: "Passo a passo para extrair decisões, validar responsáveis e produzir um plano que a equipe pode revisar.",
+      category: "Operações e Projetos",
+      tools: "ChatGPT, Claude, Gemini",
+      level: "Aplicando",
+      duration: "30 min",
+      artifact: "Plano de projeto",
+      promptContent: "Use as notas da reunião abaixo e separe fatos, hipóteses, riscos e pendências antes de criar o plano.",
+      skillContent: "# Skill\n\n## Revisão humana\nValide donos, datas e riscos antes de publicar o plano.",
+      toolOptions: "Caminho mínimo: IA e documento. Caminho integrado: IA, transcrição, workspace e automação.",
+      tags: "reuniões, projetos, operações",
+      qaChecklist: "- [ ] Donos confirmados\n- [ ] Riscos revisados",
+      featured: true,
+    };
+    await expect(caller.admin.content.create(workflow)).resolves.toEqual({ success: true });
+    expect(dbMocks.createContentItem).toHaveBeenCalledWith(workflow);
+  });
+
+  it("allows an admin to update and archive editorial content", async () => {
+    dbMocks.updateContentItem.mockResolvedValueOnce({ success: true });
+    dbMocks.archiveContentItem.mockResolvedValueOnce({ success: true });
+    const caller = appRouter.createCaller(adminCtx);
+    const content = { type: "news" as const, status: "published" as const, title: "Uma atualização útil", slug: "uma-atualizacao-util", summary: "Uma atualização explicada pelo impacto concreto no trabalho.", body: "Contexto, impacto e uma ação recomendada para colocar em prática.", category: "Atualizações", tools: "", level: "Começando", duration: "5 min", artifact: "Leitura", featured: true, ...workflowArtifacts };
+
+    await expect(caller.admin.content.update({ id: 8, content })).resolves.toEqual({ success: true });
+    await expect(caller.admin.content.archive({ id: 8 })).resolves.toEqual({ success: true });
+    expect(dbMocks.updateContentItem).toHaveBeenCalledWith(8, content);
+    expect(dbMocks.archiveContentItem).toHaveBeenCalledWith(8);
+  });
+
+  it("allows an admin to update every operational artifact of a workflow", async () => {
+    dbMocks.updateContentItem.mockResolvedValueOnce({ success: true });
+    const caller = appRouter.createCaller(adminCtx);
+    const workflow = {
+      type: "workflow" as const,
+      status: "draft" as const,
+      title: "Revisar qualidade operacional",
+      slug: "revisar-qualidade-operacional",
+      summary: "Revise um processo com critérios claros, registro de evidências e ação corretiva.",
+      body: "Siga as etapas do processo, registre evidências e encaminhe exceções para validação humana.",
+      category: "Operações e Projetos",
+      tools: "ChatGPT, Claude, Gemini",
+      level: "Aplicando",
+      duration: "20 min",
+      artifact: "Checklist revisado",
+      promptContent: "Organize as evidências e apresente lacunas antes de recomendar uma ação.",
+      skillContent: "# Skill\n\n## Critérios\nRegistre a versão, a evidência e o responsável pela revisão.",
+      toolOptions: "Caminho mínimo: IA e checklist. Caminho integrado: IA, base de processos e workspace.",
+      tags: "processos, qualidade, operações",
+      qaChecklist: "- [ ] Evidência registrada\n- [ ] Responsável confirmado",
+      featured: false,
+    };
+    await expect(caller.admin.content.update({ id: 91, content: workflow })).resolves.toEqual({ success: true });
+    expect(dbMocks.updateContentItem).toHaveBeenCalledWith(91, workflow);
+  });
+
+  it("rejects non-admin and invalid update or archive requests", async () => {
+    const adminCaller = appRouter.createCaller(adminCtx);
+    const memberCaller = appRouter.createCaller(memberCtx);
+    const valid = {
+      type: "workflow" as const,
+      status: "draft" as const,
+      title: "Atualizar documentação operacional",
+      slug: "atualizar-documentacao-operacional",
+      summary: "Atualize uma documentação com critérios, decisões, evidências e uma revisão humana claramente atribuída.",
+      body: "Revise as entradas, registre as mudanças e encaminhe as exceções para o responsável validar antes da publicação.",
+      category: "Operações e Projetos",
+      tools: "ChatGPT",
+      level: "Aplicando",
+      duration: "15 min",
+      artifact: "Documento revisado",
+      featured: false,
+      ...workflowArtifacts,
+    };
+    const invalid = { ...valid, title: "curto", slug: "slug invalido", summary: "curto", body: "curto" };
+
+    await expect(memberCaller.admin.content.update({ id: 18, content: valid })).rejects.toThrow();
+    await expect(memberCaller.admin.content.archive({ id: 18 })).rejects.toThrow();
+    await expect(adminCaller.admin.content.update({ id: 18, content: invalid })).rejects.toThrow();
+    await expect(adminCaller.admin.content.archive({ id: 0 })).rejects.toThrow();
+  });
+
+  it("returns editorial and contact context in the administrative dashboard", async () => {
+    dbMocks.listContentForAdmin.mockResolvedValueOnce([{ id: 1, title: "Nota" }]);
+    dbMocks.listTeamInterestLeads.mockResolvedValueOnce([{ id: 2, company: "Equipe exemplo" }]);
+    dbMocks.listNewsletterSubscribers.mockResolvedValueOnce([{ id: 3, email: "leitor@exemplo.com" }]);
+    const caller = appRouter.createCaller(adminCtx);
+
+    await expect(caller.admin.dashboard()).resolves.toEqual({
+      content: [{ id: 1, title: "Nota" }],
+      teamLeads: [{ id: 2, company: "Equipe exemplo" }],
+      subscribers: [{ id: 3, email: "leitor@exemplo.com" }],
+    });
+  });
+
+  it("returns each administrative contact list through a protected route", async () => {
+    dbMocks.listTeamInterestLeads.mockResolvedValueOnce([{ id: 14, company: "Time A" }]);
+    dbMocks.listNewsletterSubscribers.mockResolvedValueOnce([{ id: 15, email: "atualizacoes@exemplo.com" }]);
+    const caller = appRouter.createCaller(adminCtx);
+
+    await expect(caller.admin.leads.teams()).resolves.toEqual([{ id: 14, company: "Time A" }]);
+    await expect(caller.admin.leads.updates()).resolves.toEqual([{ id: 15, email: "atualizacoes@exemplo.com" }]);
+  });
+
+  it("rejects invalid editorial data and non-admin publication attempts", async () => {
+    const adminCaller = appRouter.createCaller(adminCtx);
+    const memberCaller = appRouter.createCaller(memberCtx);
+    const invalid = { type: "news" as const, status: "draft" as const, title: "curto", slug: "slug invalido", summary: "curto", body: "curto", category: "x", tools: "", level: "x", duration: "x", artifact: "x", featured: false, ...workflowArtifacts };
+    const valid = { type: "news" as const, status: "draft" as const, title: "Uma News com título válido", slug: "uma-news-com-titulo-valido", summary: "Resumo editorial com contexto suficiente para publicação.", body: "Corpo editorial com conteúdo suficiente para atender a validação definida.", category: "Atualizações", tools: "", level: "Começando", duration: "5 min", artifact: "Leitura", featured: false, ...workflowArtifacts };
+
+    await expect(adminCaller.admin.content.create(invalid)).rejects.toThrow();
+    await expect(memberCaller.admin.content.create(valid)).rejects.toThrow();
   });
 });

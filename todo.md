@@ -11,3 +11,34 @@
 - [x] Verificar responsividade, acessibilidade básica e aparência final em desktop e celular.
 - [x] Executar uma verificação explícita de acessibilidade básica, incluindo foco visível, labels, contraste e estados de formulário.
 - [x] Documentar a revisão final de desktop e celular e os ajustes aplicados após a inspeção visual.
+- [x] Criar uma área pública de News com atualizações editoriais de IA e links para guias e workflows relevantes.
+- [x] Substituir a dependência de newsletter no MVP por chamadas para a área de News e uma lista de leitura de atualizações.
+- [x] Modelar no banco conteúdos editoriais de News, guias e workflows com status de publicação e metadados de descoberta.
+- [x] Criar um backoffice protegido para criar, editar, publicar e arquivar News, guias e workflows.
+- [x] Exibir no backoffice os contatos capturados de equipes e os registros de interesse existentes.
+- [x] Cobrir os novos fluxos editoriais e administrativos com testes Vitest.
+- [x] Verificar os fluxos de publicação e a experiência pública atualizada em desktop e celular.
+- [x] Aplicar ao backoffice padrões inspirados no Ghost: lista editorial clara, editor sem distrações, status de publicação e ações de conteúdo contextualizadas.
+- [x] Publicar conteúdo editorial inicial, validar sua exibição em News e na página de detalhe, e conectar o conteúdo a guias ou workflows relevantes.
+- [x] Ampliar os testes das rotas editoriais para busca por slug, dashboard administrativo, contatos e cenários de validação.
+- [x] Executar e documentar uma verificação fim a fim do fluxo editorial de publicação, da criação no backoffice à exibição pública.
+- [x] Adicionar testes para endpoints de contatos administrativos e para validação e autorização das mutações editoriais.
+- [ ] Validar a publicação real pelo fluxo administrativo autenticado e confirmar a visibilidade pública do conteúdo resultante.
+- [x] Vincular uma News a recursos específicos do portal, em vez de apenas às seções gerais de guias e workflows.
+- [ ] Corrigir o redirecionamento de login do backoffice para preservar a sessão e retornar ao painel editorial.
+- [x] Definir a taxonomia de 10 categorias profissionais do Workflow Hub com base em tarefas recorrentes de trabalho.
+- [x] Criar 200 workflows detalhados, com 20 itens por categoria, etapas, ferramentas alternativas, prompts e skills em Markdown.
+- [x] Preparar um manifesto de importação e documentação para incorporar a biblioteca ao backoffice em uma etapa posterior.
+- [x] Aprofundar individualmente os 200 workflows com etapas, decisões, entradas, saídas e critérios próprios de cada caso de uso.
+- [x] Executar uma QA estrutural de todos os workflows, prompts, skills e checklists editoriais antes da entrega.
+- [x] Expandir o modelo editorial para armazenar instruções de workflow, prompt, skill, ferramentas alternativas e tags.
+- [x] Evoluir o backoffice para editar os artefatos completos de um workflow e gerir seu status de publicação.
+- [x] Criar uma biblioteca pública filtrável de workflows e uma página de detalhe com cópia de prompt e download de skill.
+- [x] Importar a coleção editorial inicial de workflows para o banco, com status de publicação controlado.
+- [x] Cobrir a leitura e a administração ampliadas de workflows com testes Vitest.
+- [x] Verificar a experiência pública e a gestão editorial atualizadas em desktop e celular.
+- [x] Permitir definir o status de importação dos workflows e validar a publicação controlada da coleção.
+- [x] Ampliar os testes para a leitura detalhada pública e a atualização administrativa dos artefatos completos de workflow.
+- [ ] Validar o editor do backoffice em desktop e celular, incluindo edição e salvamento de prompt, skill e status de workflow.
+- [x] Executar uma importação controlada em rascunho e confirmar no banco o status e a ausência de data de publicação antes de restaurar a coleção pública.
+- [x] Cobrir em testes a recusa de atualização e arquivamento editorial por usuários não administradores e entradas inválidas.

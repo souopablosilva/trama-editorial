@@ -1,6 +1,8 @@
-import { eq } from "drizzle-orm";
+import { and, desc, eq, like, or } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
 import {
+  contentItems,
+  ContentItem,
   InsertUser,
   newsletterSubscribers,
   teamInterestLeads,
@@ -135,4 +137,128 @@ export async function createTeamInterestLead(input: {
   });
 
   return { success: true as const };
+}
+
+export type ContentInput = {
+  type: "news" | "guide" | "workflow";
+  status: "draft" | "published" | "archived";
+  title: string;
+  slug: string;
+  summary: string;
+  body: string;
+  category: string;
+  tools: string;
+  level: string;
+  duration: string;
+  artifact: string;
+  promptContent: string;
+  skillContent: string;
+  toolOptions: string;
+  tags: string;
+  qaChecklist: string;
+  featured: boolean;
+};
+
+export async function listPublishedContent(type?: ContentInput["type"]) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+
+  const where = type
+    ? and(eq(contentItems.status, "published"), eq(contentItems.type, type))
+    : eq(contentItems.status, "published");
+  return db.select().from(contentItems).where(where).orderBy(desc(contentItems.featured), desc(contentItems.publishedAt));
+}
+
+export async function getPublishedContentBySlug(slug: string) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const result = await db
+    .select()
+    .from(contentItems)
+    .where(and(eq(contentItems.slug, slug), eq(contentItems.status, "published")))
+    .limit(1);
+  return result[0];
+}
+
+export async function listPublishedWorkflows(filters?: { category?: string; query?: string }) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+
+  const conditions = [eq(contentItems.status, "published"), eq(contentItems.type, "workflow")];
+  if (filters?.category) conditions.push(eq(contentItems.category, filters.category));
+  if (filters?.query) {
+    const search = `%${filters.query}%`;
+    conditions.push(or(like(contentItems.title, search), like(contentItems.summary, search), like(contentItems.tags, search))!);
+  }
+
+  return db
+    .select({
+      id: contentItems.id,
+      type: contentItems.type,
+      title: contentItems.title,
+      slug: contentItems.slug,
+      summary: contentItems.summary,
+      category: contentItems.category,
+      tools: contentItems.tools,
+      level: contentItems.level,
+      duration: contentItems.duration,
+      artifact: contentItems.artifact,
+      tags: contentItems.tags,
+      featured: contentItems.featured,
+      publishedAt: contentItems.publishedAt,
+    })
+    .from(contentItems)
+    .where(and(...conditions))
+    .orderBy(desc(contentItems.featured), desc(contentItems.publishedAt));
+}
+
+export async function listContentForAdmin() {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  return db.select().from(contentItems).orderBy(desc(contentItems.updatedAt));
+}
+
+export async function createContentItem(input: ContentInput) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  await db.insert(contentItems).values({
+    ...input,
+    publishedAt: input.status === "published" ? new Date() : null,
+  });
+  return { success: true as const };
+}
+
+export async function updateContentItem(id: number, input: ContentInput) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const current = await db.select().from(contentItems).where(eq(contentItems.id, id)).limit(1);
+  if (!current[0]) throw new Error("Conteúdo não encontrado.");
+
+  await db
+    .update(contentItems)
+    .set({
+      ...input,
+      publishedAt: input.status === "published" ? current[0].publishedAt ?? new Date() : current[0].publishedAt,
+    })
+    .where(eq(contentItems.id, id));
+  return { success: true as const };
+}
+
+export async function archiveContentItem(id: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  await db.update(contentItems).set({ status: "archived" }).where(eq(contentItems.id, id));
+  return { success: true as const };
+}
+
+export async function listTeamInterestLeads() {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  return db.select().from(teamInterestLeads).orderBy(desc(teamInterestLeads.createdAt));
+}
+
+export async function listNewsletterSubscribers() {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  return db.select().from(newsletterSubscribers).orderBy(desc(newsletterSubscribers.createdAt));
 }

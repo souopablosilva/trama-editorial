@@ -1,4 +1,4 @@
-import { int, mysqlEnum, mysqlTable, text, timestamp, varchar } from "drizzle-orm/mysql-core";
+import { boolean, int, longtext, mysqlEnum, mysqlTable, text, timestamp, varchar } from "drizzle-orm/mysql-core";
 
 /**
  * Core user table backing auth flow.
@@ -48,3 +48,30 @@ export const teamInterestLeads = mysqlTable("teamInterestLeads", {
 });
 
 export type TeamInterestLead = typeof teamInterestLeads.$inferSelect;
+
+/** Unified editorial content for public News, guides and workflows. */
+export const contentItems = mysqlTable("contentItems", {
+  id: int("id").autoincrement().primaryKey(),
+  type: mysqlEnum("type", ["news", "guide", "workflow"]).notNull(),
+  status: mysqlEnum("status", ["draft", "published", "archived"]).default("draft").notNull(),
+  title: varchar("title", { length: 255 }).notNull(),
+  slug: varchar("slug", { length: 255 }).notNull().unique(),
+  summary: text("summary").notNull(),
+  body: longtext("body").notNull(),
+  category: varchar("category", { length: 100 }).notNull(),
+  tools: varchar("tools", { length: 500 }).notNull().default(""),
+  level: varchar("level", { length: 50 }).notNull().default("Começando"),
+  duration: varchar("duration", { length: 50 }).notNull().default("5 min"),
+  artifact: varchar("artifact", { length: 160 }).notNull().default("Leitura"),
+  promptContent: longtext("promptContent"),
+  skillContent: longtext("skillContent"),
+  toolOptions: longtext("toolOptions"),
+  tags: varchar("tags", { length: 1000 }).notNull().default(""),
+  qaChecklist: longtext("qaChecklist"),
+  featured: boolean("featured").default(false).notNull(),
+  publishedAt: timestamp("publishedAt"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type ContentItem = typeof contentItems.$inferSelect;

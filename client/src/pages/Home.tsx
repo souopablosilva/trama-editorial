@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { FormEvent, useMemo, useState } from "react";
 import { toast } from "sonner";
+import { useLocation } from "wouter";
 
 const guideCategories = ["Todos", "Operações", "Marketing", "Vendas", "Pesquisa", "Produtividade"];
 
@@ -118,18 +119,10 @@ const proBenefits = [
 ];
 
 export default function Home() {
+  const [, setLocation] = useLocation();
   const [activeCategory, setActiveCategory] = useState("Todos");
-  const [email, setEmail] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
   const [teamForm, setTeamForm] = useState({ name: "", email: "", company: "", teamSize: "", challenge: "" });
-  const subscribe = trpc.newsletter.subscribe.useMutation({
-    onSuccess: (result) => {
-      setEmail("");
-      const message = result.status === "existing" ? "Este e-mail já está na lista. Bom ter você por aqui." : "Pronto — você entrou na lista de lançamento.";
-      toast.success(message);
-    },
-    onError: (error) => toast.error(error.message),
-  });
   const requestTeamContact = trpc.teams.requestContact.useMutation({
     onSuccess: () => {
       setTeamForm({ name: "", email: "", company: "", teamSize: "", challenge: "" });
@@ -146,11 +139,6 @@ export default function Home() {
   const scrollTo = (id: string) => {
     document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
     setMenuOpen(false);
-  };
-
-  const handleNewsletter = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    subscribe.mutate({ email, source: "homepage" });
   };
 
   const handleTeamLead = (event: FormEvent<HTMLFormElement>) => {
@@ -170,12 +158,13 @@ export default function Home() {
           </button>
           <nav className="hidden items-center gap-7 text-sm font-medium text-[#534B69] lg:flex">
             <button onClick={() => scrollTo("guias")} className="transition-colors hover:text-[#7F3DDB]">Guias</button>
-            <button onClick={() => scrollTo("workflows")} className="transition-colors hover:text-[#7F3DDB]">Workflows</button>
+            <button onClick={() => setLocation("/workflows")} className="transition-colors hover:text-[#7F3DDB]">Workflows</button>
+            <button onClick={() => setLocation("/news")} className="transition-colors hover:text-[#7F3DDB]">News</button>
             <button onClick={() => scrollTo("pro")} className="transition-colors hover:text-[#7F3DDB]">Trilhas Pro</button>
             <button onClick={() => scrollTo("equipes")} className="transition-colors hover:text-[#7F3DDB]">Para equipes</button>
           </nav>
           <div className="hidden items-center gap-3 lg:flex">
-            <button onClick={() => scrollTo("newsletter")} className="rounded-full px-4 py-2 text-sm font-semibold text-[#362A53] transition-colors hover:bg-[#EEE7F8]">Receber novidades</button>
+            <button onClick={() => setLocation("/news")} className="rounded-full px-4 py-2 text-sm font-semibold text-[#362A53] transition-colors hover:bg-[#EEE7F8]">Ler News</button>
             <button onClick={() => scrollTo("pro")} className="rounded-full bg-[#22183B] px-5 py-2.5 text-sm font-semibold text-white shadow-[0_5px_0_#7F3DDB] transition-transform duration-200 hover:-translate-y-0.5 active:translate-y-0">Conhecer o Pro</button>
           </div>
           <button onClick={() => setMenuOpen(!menuOpen)} className="rounded-lg border border-[#22183B]/10 p-2 lg:hidden" aria-label="Abrir menu">
@@ -186,10 +175,11 @@ export default function Home() {
           <div className="border-t border-[#22183B]/10 bg-[#FBF8F0] px-5 py-5 lg:hidden">
             <div className="flex flex-col gap-4 text-base font-medium">
               <button onClick={() => scrollTo("guias")} className="text-left">Guias</button>
-              <button onClick={() => scrollTo("workflows")} className="text-left">Workflows</button>
+              <button onClick={() => setLocation("/workflows")} className="text-left">Workflows</button>
+              <button onClick={() => setLocation("/news")} className="text-left">News</button>
               <button onClick={() => scrollTo("pro")} className="text-left">Trilhas Pro</button>
               <button onClick={() => scrollTo("equipes")} className="text-left">Para equipes</button>
-              <button onClick={() => scrollTo("newsletter")} className="rounded-xl bg-[#22183B] px-4 py-3 text-left text-white">Receber novidades</button>
+              <button onClick={() => setLocation("/news")} className="rounded-xl bg-[#22183B] px-4 py-3 text-left text-white">Ler News</button>
             </div>
           </div>
         )}
@@ -215,7 +205,7 @@ export default function Home() {
                 <button onClick={() => scrollTo("guias")} className="group inline-flex items-center justify-center gap-2 rounded-full bg-[#D9FF71] px-6 py-3.5 font-semibold text-[#201733] transition-transform duration-200 hover:-translate-y-0.5 active:translate-y-0">
                   Explorar guias gratuitos <ArrowRight size={18} className="transition-transform group-hover:translate-x-1" />
                 </button>
-                <button onClick={() => scrollTo("workflows")} className="inline-flex items-center justify-center gap-2 rounded-full border border-white/20 bg-white/5 px-6 py-3.5 font-semibold text-white transition-colors hover:bg-white/10">
+                <button onClick={() => setLocation("/workflows")} className="inline-flex items-center justify-center gap-2 rounded-full border border-white/20 bg-white/5 px-6 py-3.5 font-semibold text-white transition-colors hover:bg-white/10">
                   Ver workflows <Layers3 size={18} />
                 </button>
               </div>
@@ -302,7 +292,7 @@ export default function Home() {
           </div>
           <div className="mt-7 flex items-center justify-between rounded-2xl border border-dashed border-[#7F3DDB]/35 bg-[#F5F0FE] px-5 py-4 text-sm text-[#554A66]">
             <span className="flex items-center gap-2"><FileText size={16} className="text-[#7F3DDB]" /> Em cada guia: passos, ferramentas, tempo, artefato e revisão humana.</span>
-            <button onClick={() => scrollTo("newsletter")} className="hidden font-semibold text-[#6D26C5] hover:underline sm:block">Receber os próximos</button>
+            <button onClick={() => setLocation("/news")} className="hidden font-semibold text-[#6D26C5] hover:underline sm:block">Ler News</button>
           </div>
         </section>
 
@@ -350,7 +340,7 @@ export default function Home() {
                 <h3 className="font-display mt-3 text-3xl font-bold leading-[0.98] tracking-[-0.055em]">Sistema de reuniões que viram execução.</h3>
                 <p className="mt-4 text-sm leading-6 text-[#C9C1D8]">Pauta, decisões, follow-up, responsáveis e ritual semanal — para você nunca mais sair de uma reunião com “depois a gente vê”.</p>
                 <div className="mt-6 flex items-center gap-2 border-t border-white/15 pt-5 text-sm text-[#E4DDF0]"><Copy size={16} className="text-[#D9FF71]" /> 6 templates duplicáveis incluídos</div>
-                <button onClick={() => scrollTo("newsletter")} className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-full bg-white px-5 py-3 text-sm font-bold text-[#22183B] transition-transform hover:-translate-y-0.5">Entrar na lista Pro <ArrowRight size={16} /></button>
+                <button onClick={() => setLocation("/news")} className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-full bg-white px-5 py-3 text-sm font-bold text-[#22183B] transition-transform hover:-translate-y-0.5">Acompanhar as News <ArrowRight size={16} /></button>
               </div>
             </div>
           </div>
@@ -382,10 +372,10 @@ export default function Home() {
           </div>
         </section>
 
-        <section id="newsletter" className="bg-[#22183B] py-20 text-white lg:py-24">
+        <section className="bg-[#22183B] py-20 text-white lg:py-24">
           <div className="mx-auto grid max-w-[1280px] gap-8 px-5 lg:grid-cols-[1fr_.82fr] lg:items-center lg:px-8">
-            <div><div className="font-mono-brand text-[11px] uppercase tracking-[0.14em] text-[#D9FF71]">Newsletter de lançamento</div><h2 className="font-display mt-3 max-w-2xl text-4xl font-bold leading-[0.98] tracking-[-0.065em] sm:text-5xl">Um workflow útil para a sua semana.</h2><p className="mt-5 max-w-xl text-lg leading-7 text-[#C8C0D5]">Receba novos guias, ferramentas que valem atenção e os workflows que estamos testando para fazer o trabalho andar.</p></div>
-            <form onSubmit={handleNewsletter} className="rounded-[24px] border border-white/15 bg-white/[0.06] p-5 sm:p-6"><label className="font-display text-xl font-bold tracking-[-0.04em]">Entre na lista de lançamento</label><p className="mt-2 text-sm leading-6 text-[#C8C0D5]">Sem spam. Apenas material que você consegue usar no trabalho.</p><div className="mt-5 flex flex-col gap-3 sm:flex-row"><input value={email} onChange={(event) => setEmail(event.target.value)} required type="email" placeholder="seuemail@empresa.com" className="min-w-0 flex-1 rounded-full border border-white/20 bg-white px-4 py-3.5 text-sm text-[#22183B] outline-none ring-[#D9FF71] placeholder:text-[#7E748A] focus:ring-2" /><button disabled={subscribe.isPending} className="inline-flex items-center justify-center gap-2 rounded-full bg-[#D9FF71] px-5 py-3.5 text-sm font-bold text-[#22183B] transition-transform hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-60">{subscribe.isPending ? "Entrando..." : "Quero receber"} <ArrowRight size={16} /></button></div></form>
+            <div><div className="font-mono-brand text-[11px] uppercase tracking-[0.14em] text-[#D9FF71]">News do Tutoriais de IA</div><h2 className="font-display mt-3 max-w-2xl text-4xl font-bold leading-[0.98] tracking-[-0.065em] sm:text-5xl">O que muda, para você aplicar melhor.</h2><p className="mt-5 max-w-xl text-lg leading-7 text-[#C8C0D5]">Atualizações curtas e úteis sobre IA, sempre conectadas a uma decisão, guia ou workflow que faça sentido no trabalho.</p></div>
+            <div className="rounded-[24px] border border-white/15 bg-white/[0.06] p-5 sm:p-6"><span className="font-display text-xl font-bold tracking-[-0.04em]">Acompanhe a publicação diretamente no portal</span><p className="mt-2 text-sm leading-6 text-[#C8C0D5]">A News é o ponto de partida editorial. Sem uma newsletter obrigatória neste primeiro momento.</p><button onClick={() => setLocation("/news")} className="mt-5 inline-flex items-center justify-center gap-2 rounded-full bg-[#D9FF71] px-5 py-3.5 text-sm font-bold text-[#22183B] transition-transform hover:-translate-y-0.5">Abrir News <ArrowRight size={16} /></button></div>
           </div>
         </section>
       </main>
@@ -394,7 +384,7 @@ export default function Home() {
         <div className="mx-auto flex max-w-[1280px] flex-col gap-5 px-5 text-sm sm:flex-row sm:items-center sm:justify-between lg:px-8">
           <div className="flex items-center gap-2"><span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#D9FF71] text-[10px] font-bold text-[#22183B]">IA</span><span className="font-display font-bold text-white">Tutoriais de IA</span></div>
           <p>Construído para validar o que torna IA útil no trabalho.</p>
-          <button onClick={() => scrollTo("inicio")} className="font-semibold text-white hover:text-[#D9FF71]">Voltar ao topo ↑</button>
+          <div className="flex items-center gap-5"><button onClick={() => setLocation("/admin")} className="font-semibold text-[#AAA0BA] hover:text-[#D9FF71]">Backoffice</button><button onClick={() => scrollTo("inicio")} className="font-semibold text-white hover:text-[#D9FF71]">Voltar ao topo ↑</button></div>
         </div>
       </footer>
     </div>
