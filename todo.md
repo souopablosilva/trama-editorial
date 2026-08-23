@@ -57,4 +57,4 @@
 - [x] Migrar os componentes reutilizáveis remanescentes, incluindo seletores de ferramentas e tags, para a Oficina Solar.
 - [x] Alinhar o backoffice editorial à paleta Oficina Solar, preservando seus estados e fluxos administrativos.
 - [x] Estender a proteção automatizada da paleta aos componentes editoriais e ao backoffice.
-- [ ] Criar o repositório privado tutoriais-de-ia no GitHub e enviar a versão atual do projeto.
+- [x] Criar o repositório privado tutoriais-de-ia no GitHub e enviar a versão atual do projeto.
