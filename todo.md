@@ -42,3 +42,10 @@
 - [ ] Validar o editor do backoffice em desktop e celular, incluindo edição e salvamento de prompt, skill e status de workflow.
 - [x] Executar uma importação controlada em rascunho e confirmar no banco o status e a ausência de data de publicação antes de restaurar a coleção pública.
 - [x] Cobrir em testes a recusa de atualização e arquivamento editorial por usuários não administradores e entradas inválidas.
+- [ ] Corrigir o erro "OAuth callback failed" ao entrar no backoffice com a conta Manus proprietária.
+- [ ] Validar o login de proprietário no domínio de prévia e a abertura do painel editorial autenticado.
+- [x] Substituir o campo livre de ferramentas por um seletor pesquisável de múltipla escolha com opções curadas e inclusão personalizada.
+- [x] Validar a persistência e a edição das ferramentas selecionadas no backoffice.
+- [x] Cobrir a normalização, seleção múltipla e inclusão personalizada de ferramentas com testes automatizados.
+- [ ] Validar no backoffice autenticado a edição, salvamento e reabertura de ferramentas curadas e personalizadas.
+- [x] Criar testes unitários da lógica de busca, seleção múltipla, remoção, inclusão personalizada e serialização do seletor de ferramentas.

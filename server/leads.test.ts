@@ -100,7 +100,7 @@ describe("public lead capture", () => {
       summary: "Converta uma reunião em marcos, riscos, donos e próximos passos verificáveis.",
       body: "Passo a passo para extrair decisões, validar responsáveis e produzir um plano que a equipe pode revisar.",
       category: "Operações e Projetos",
-      tools: "ChatGPT, Claude, Gemini",
+      tools: "ChatGPT, Claude, Assistente interno da empresa",
       level: "Aplicando",
       duration: "30 min",
       artifact: "Plano de projeto",
