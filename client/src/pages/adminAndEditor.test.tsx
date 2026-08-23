@@ -98,7 +98,13 @@ describe("backoffice e editor", () => {
     await user.type(screen.getByRole("textbox", { name: "Corpo do post" }), "Conteúdo principal suficiente para validar o formulário e salvar a publicação.");
     await user.click(screen.getByRole("button", { name: /publicar conteúdo/i }));
 
-    expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({ type: "workflow", status: "published", slug: "meu-novo-workflow" }));
+    expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({
+      type: "workflow",
+      status: "published",
+      slug: "meu-novo-workflow",
+      body: expect.stringMatching(/.{12,}/),
+      richContent: expect.stringMatching(/"type":"doc"/),
+    }));
 
     await user.click(screen.getAllByRole("button", { name: "Novo conteúdo" })[0]);
     await user.click(screen.getByRole("button", { name: "Cancelar" }));

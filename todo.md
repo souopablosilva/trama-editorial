@@ -79,3 +79,6 @@
 - [x] Adicionar controles de estrutura, citações, mídia por URL, embeds e preview no fluxo editorial.
 - [x] Garantir que o conteúdo rico seja renderizado com segurança nas páginas públicas e nas prévias.
 - [ ] Validar criação, edição, persistência, acessibilidade e responsividade do novo editor.
+- [x] Auditar e documentar lacunas entre os testes unitários, de integração tRPC e a jornada editorial completa do editor rico.
+- [x] Criar testes integrados do documento rico entre o backoffice, a prévia e a renderização pública.
+- [x] Validar automaticamente a persistência e a segurança de mídia e embeds no fluxo editorial.

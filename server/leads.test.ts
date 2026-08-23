@@ -19,8 +19,10 @@ const dbMocks = vi.hoisted(() => ({
   createContentTag: vi.fn(),
   serializeCatalogTags: vi.fn((value: string) => value),
 }));
+const storageMocks = vi.hoisted(() => ({ storagePut: vi.fn() }));
 
 vi.mock("./db", () => dbMocks);
+vi.mock("./storage", () => storageMocks);
 
 import { appRouter } from "./routers";
 
@@ -85,6 +87,18 @@ describe("public lead capture", () => {
     const caller = appRouter.createCaller(ctx);
     await expect(caller.content.workflows({ category: "Operações", query: "projeto" })).resolves.toEqual([{ id: 23, type: "workflow", title: "Plano de projeto" }]);
     expect(dbMocks.listPublishedWorkflows).toHaveBeenCalledWith({ category: "Operações", query: "projeto" });
+  });
+
+  it("stores editor images only through the admin media route with accepted image types", async () => {
+    storageMocks.storagePut.mockResolvedValueOnce({ key: "editor/1/evidence_123.png", url: "/manus-storage/editor/1/evidence_123.png" });
+    const adminCaller = appRouter.createCaller(adminCtx);
+    const memberCaller = appRouter.createCaller(memberCtx);
+    const payload = { fileName: "evidence.png", mimeType: "image/png" as const, dataBase64: Buffer.from("imagem de teste").toString("base64") };
+
+    await expect(adminCaller.admin.media.upload(payload)).resolves.toEqual({ key: "editor/1/evidence_123.png", url: "/manus-storage/editor/1/evidence_123.png" });
+    expect(storageMocks.storagePut).toHaveBeenCalledWith("editor/1/evidence.png", expect.any(Buffer), "image/png");
+    await expect(memberCaller.admin.media.upload(payload)).rejects.toThrow();
+    await expect(adminCaller.admin.media.upload({ ...payload, mimeType: "image/svg+xml" as any })).rejects.toThrow();
   });
 
   it("exposes only visible navigation items publicly and lets admins persist visibility and order", async () => {
