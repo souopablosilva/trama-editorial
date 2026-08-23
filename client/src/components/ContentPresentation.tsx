@@ -1,0 +1,60 @@
+import type { ContentType } from "@/lib/contentPreview";
+import { ArrowLeft, Check, Clock3, Copy, Download, FileText, Wrench } from "lucide-react";
+import { useState } from "react";
+import { toast } from "sonner";
+import { useLocation } from "wouter";
+
+export type ContentViewItem = {
+  type: ContentType;
+  title: string;
+  slug: string;
+  summary: string;
+  body: string;
+  category: string;
+  tools: string;
+  duration: string;
+  artifact: string;
+  promptContent?: string | null;
+  skillContent?: string | null;
+  toolOptions?: string | null;
+  qaChecklist?: string | null;
+};
+
+export default function ContentPresentation({ item, preview = false }: { item: ContentViewItem; preview?: boolean }) {
+  const [, setLocation] = useLocation();
+  const [copied, setCopied] = useState(false);
+  const isWorkflow = item.type === "workflow";
+  const backTo = isWorkflow ? "/workflows" : "/news";
+  const backLabel = isWorkflow ? "Voltar para Workflows" : "Voltar para News";
+  const copyPrompt = async () => {
+    if (!item.promptContent) return;
+    await navigator.clipboard.writeText(item.promptContent);
+    setCopied(true);
+    toast.success("Prompt copiado. Adapte os campos entre colchetes antes de usar.");
+    window.setTimeout(() => setCopied(false), 2400);
+  };
+  const downloadSkill = () => {
+    if (!item.skillContent) return;
+    const blob = new Blob([item.skillContent], { type: "text/markdown;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `${item.slug}-skill.md`;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
+  return (
+    <div className="min-h-screen bg-[#FBF8F0] text-[#22183B]">
+      {preview && <div className="border-b border-[#7F3DDB]/15 bg-[#EEE8F8] px-5 py-2 text-center font-mono-brand text-[10px] font-bold uppercase tracking-[0.13em] text-[#7131BC]">Pré-visualização — alterações ainda não foram publicadas</div>}
+      <header className="border-b border-[#22183B]/10"><div className="mx-auto flex h-[74px] max-w-[1060px] items-center justify-between px-5"><button onClick={() => setLocation(backTo)} className="inline-flex items-center gap-2 text-sm font-semibold"><ArrowLeft size={16} /> {backLabel}</button><span className="font-mono-brand text-[11px] uppercase tracking-[0.13em] text-[#7F3DDB]">{item.type}</span></div></header>
+      <main className="mx-auto max-w-[1060px] px-5 py-14 lg:py-20">
+        <div className="max-w-3xl"><span className="font-mono-brand text-[11px] uppercase tracking-[0.13em] text-[#7F3DDB]">{item.category}</span><h1 className="font-display mt-4 text-5xl font-bold leading-[0.94] tracking-[-0.07em] sm:text-6xl">{item.title}</h1><p className="mt-6 text-xl leading-8 text-[#62596E]">{item.summary}</p></div>
+        <div className="mt-10 flex flex-wrap gap-3 border-y border-[#22183B]/10 py-4 text-sm text-[#655C70]"><span className="inline-flex items-center gap-1.5"><Clock3 size={15} /> {item.duration}</span><span className="inline-flex items-center gap-1.5"><Wrench size={15} /> {item.tools || "Sem ferramenta específica"}</span><span className="inline-flex items-center gap-1.5"><FileText size={15} /> {item.artifact}</span></div>
+        <article className="mt-12 max-w-3xl whitespace-pre-wrap text-[1.06rem] leading-8 text-[#352B46]">{item.body}</article>
+        {isWorkflow && <section className="mt-12 grid gap-5 lg:grid-cols-[1.1fr_.9fr]"><div className="rounded-[24px] bg-[#22183B] p-5 text-white sm:p-7"><div className="flex items-center justify-between gap-4"><div><div className="font-mono-brand text-[10px] uppercase tracking-[0.13em] text-[#D9FF71]">Prompt copiável</div><h2 className="font-display mt-2 text-2xl font-bold tracking-[-0.05em]">Leve o workflow para a sua ferramenta.</h2></div><button disabled={!item.promptContent} onClick={copyPrompt} className="inline-flex shrink-0 items-center gap-2 rounded-full bg-[#D9FF71] px-4 py-2.5 text-sm font-bold text-[#211A2D] disabled:opacity-50">{copied ? <Check size={16} /> : <Copy size={16} />}{copied ? "Copiado" : "Copiar"}</button></div><pre className="mt-5 max-h-[380px] overflow-auto whitespace-pre-wrap rounded-2xl border border-white/10 bg-black/15 p-4 font-mono-brand text-xs leading-6 text-[#DED6EA]">{item.promptContent || "O prompt será disponibilizado nesta versão do workflow."}</pre></div><div className="space-y-5"><div className="rounded-[24px] border border-[#22183B]/10 bg-white p-5 sm:p-6"><div className="font-mono-brand text-[10px] uppercase tracking-[0.13em] text-[#7F3DDB]">Ferramentas e caminhos</div><p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-[#5C5269]">{item.toolOptions || item.tools || "Escolha uma ferramenta de IA, uma fonte de contexto e um documento para revisão."}</p></div><div className="rounded-[24px] border border-[#22183B]/10 bg-[#F0ECF7] p-5 sm:p-6"><div className="flex items-center justify-between gap-3"><div><div className="font-mono-brand text-[10px] uppercase tracking-[0.13em] text-[#7F3DDB]">Skill de implementação</div><p className="mt-2 text-sm leading-6 text-[#5C5269]">Baixe a especificação operacional para adaptar, compartilhar ou versionar no seu time.</p></div><button disabled={!item.skillContent} onClick={downloadSkill} className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#22183B] text-white disabled:opacity-50" aria-label="Baixar skill"><Download size={17} /></button></div></div>{item.qaChecklist && <div className="rounded-[24px] border border-[#22183B]/10 bg-white p-5 sm:p-6"><div className="font-mono-brand text-[10px] uppercase tracking-[0.13em] text-[#7F3DDB]">Antes de executar</div><div className="mt-3 space-y-2 text-sm leading-6 text-[#5C5269]">{item.qaChecklist.split("\n").filter(Boolean).slice(0, 6).map((check, index) => <div key={index} className="flex gap-2"><Check size={15} className="mt-1 shrink-0 text-[#6D26C5]" />{check.replace(/^- \[ \] /, "").replace(/^- /, "")}</div>)}</div></div>}</div></section>}
+        {item.slug === "como-vamos-usar-as-news-do-tutoriais-de-ia" && <aside className="mt-12 max-w-3xl rounded-[22px] border border-[#22183B]/10 bg-[#EEE8F8] p-5 sm:p-6"><span className="font-mono-brand text-[10px] uppercase tracking-[0.13em] text-[#7131BC]">Coloque em prática</span><h2 className="font-display mt-2 text-2xl font-bold tracking-[-0.05em]">Experimente um guia e um workflow para transformar reunião em execução.</h2><p className="mt-2 leading-6 text-[#62576D]">Os dois recursos publicados abaixo mostram como sair de uma conversa com decisões, responsáveis e próximos passos claros.</p><div className="mt-5 flex flex-wrap gap-3"><a href="/conteudo/transforme-reunioes-em-decisoes-responsaveis-e-follow-up" className="rounded-full bg-[#22183B] px-4 py-2.5 text-sm font-semibold text-white">Abrir o guia</a><a href="/conteudo/operacoes-e-projetos-02-transformar-reuniao-em-plano-de-projeto" className="rounded-full border border-[#22183B]/15 bg-white px-4 py-2.5 text-sm font-semibold">Abrir o workflow</a></div></aside>}
+      </main>
+    </div>
+  );
+}

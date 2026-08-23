@@ -6,6 +6,7 @@ import ErrorBoundary from "./components/ErrorBoundary";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import Admin from "./pages/Admin";
 import ContentDetail from "./pages/ContentDetail";
+import ContentPreview from "./pages/ContentPreview";
 import Home from "./pages/Home";
 import News from "./pages/News";
 import WorkflowLibrary from "./pages/WorkflowLibrary";
@@ -18,6 +19,7 @@ function Router() {
       <Route path={"/news"} component={News} />
       <Route path={"/workflows"} component={WorkflowLibrary} />
       <Route path={"/conteudo/:slug"} component={ContentDetail} />
+      <Route path={"/preview/:previewId"} component={ContentPreview} />
       <Route path={"/admin"} component={Admin} />
       <Route path={"/404"} component={NotFound} />
       {/* Final fallback route */}
