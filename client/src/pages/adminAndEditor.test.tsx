@@ -6,9 +6,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   auth: { user: null as any, loading: false, isAuthenticated: false, logout: vi.fn() },
   dashboard: { data: { content: [] as any[], teamLeads: [] as any[], subscribers: [] as any[] }, isLoading: false },
+  navigation: { data: [] as any[], isLoading: false },
   create: vi.fn(),
   update: vi.fn(),
   archive: vi.fn(),
+  updateNavigation: vi.fn(),
   invalidate: vi.fn(),
 }));
 
@@ -16,7 +18,7 @@ vi.mock("@/_core/hooks/useAuth", () => ({ useAuth: () => mocks.auth }));
 vi.mock("@/const", () => ({ startLogin: vi.fn() }));
 vi.mock("@/lib/trpc", () => ({
   trpc: {
-    useUtils: () => ({ admin: { dashboard: { invalidate: mocks.invalidate } } }),
+    useUtils: () => ({ navigation: { list: { invalidate: mocks.invalidate } }, admin: { dashboard: { invalidate: mocks.invalidate }, navigation: { list: { invalidate: mocks.invalidate } } } }),
     admin: {
       dashboard: { useQuery: () => mocks.dashboard },
       content: {
@@ -24,6 +26,7 @@ vi.mock("@/lib/trpc", () => ({
         update: { useMutation: () => ({ mutate: mocks.update, isPending: false }) },
         archive: { useMutation: () => ({ mutate: mocks.archive, isPending: false }) },
       },
+      navigation: { list: { useQuery: () => mocks.navigation }, update: { useMutation: () => ({ mutate: mocks.updateNavigation, isPending: false }) } },
     },
   },
 }));
@@ -35,6 +38,7 @@ describe("backoffice e editor", () => {
     vi.clearAllMocks();
     mocks.auth = { user: null, loading: false, isAuthenticated: false, logout: vi.fn() };
     mocks.dashboard = { data: { content: [], teamLeads: [], subscribers: [] }, isLoading: false };
+    mocks.navigation = { data: [], isLoading: false };
     window.history.pushState({}, "", "/admin");
     window.localStorage.clear();
   });
@@ -102,5 +106,29 @@ describe("backoffice e editor", () => {
     expect(screen.getByRole("heading", { name: /biblioteca editorial/i })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Contatos" }));
     expect(screen.getByRole("heading", { name: /interesse de equipes/i })).toBeInTheDocument();
+  });
+
+  it("permite ocultar, ordenar e salvar os itens da navegação pública", async () => {
+    const user = userEvent.setup();
+    mocks.auth = { user: { role: "admin", name: "Editora" }, loading: false, isAuthenticated: true, logout: vi.fn() };
+    mocks.navigation = { data: [
+      { key: "guides", label: "Guias", href: "/guias", targetType: "route", status: "published", sortOrder: 10 },
+      { key: "workflows", label: "Workflows", href: "/workflows", targetType: "route", status: "published", sortOrder: 20 },
+      { key: "news", label: "News", href: "/news", targetType: "route", status: "published", sortOrder: 30 },
+      { key: "pro", label: "Trilhas Pro", href: "/pro", targetType: "route", status: "published", sortOrder: 40 },
+      { key: "teams", label: "Para equipes", href: "/equipes", targetType: "route", status: "published", sortOrder: 50 },
+    ], isLoading: false };
+    render(<Admin />);
+
+    await user.click(screen.getByRole("button", { name: "Navegação" }));
+    expect(screen.getByRole("heading", { name: /publique as páginas do portal/i })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /mover workflows para cima/i }));
+    await user.click(screen.getAllByRole("button", { name: "Publicada" })[0]!);
+    await user.click(screen.getByRole("button", { name: /salvar páginas/i }));
+
+    expect(mocks.updateNavigation).toHaveBeenCalledWith(expect.arrayContaining([
+      expect.objectContaining({ key: "workflows", status: "draft", sortOrder: 10 }),
+      expect.objectContaining({ key: "guides", status: "published", sortOrder: 20 }),
+    ]));
   });
 });

@@ -8,6 +8,13 @@ const mocks = vi.hoisted(() => ({
   listResult: { data: [] as any[], isLoading: false },
   workflowResult: { data: [] as any[], isLoading: false },
   detailResult: { data: null as any, isLoading: false },
+  navigationResult: { data: [
+    { key: "guides", label: "Guias", href: "/guias", targetType: "route", status: "published", sortOrder: 10 },
+    { key: "workflows", label: "Workflows", href: "/workflows", targetType: "route", status: "published", sortOrder: 20 },
+    { key: "news", label: "News", href: "/news", targetType: "route", status: "published", sortOrder: 30 },
+    { key: "pro", label: "Trilhas Pro", href: "/pro", targetType: "route", status: "published", sortOrder: 40 },
+    { key: "teams", label: "Para equipes", href: "/equipes", targetType: "route", status: "published", sortOrder: 50 },
+  ] as any[], isLoading: false },
 }));
 
 vi.mock("@/lib/trpc", () => ({
@@ -18,6 +25,7 @@ vi.mock("@/lib/trpc", () => ({
       workflows: { useQuery: () => mocks.workflowResult },
       getBySlug: { useQuery: () => mocks.detailResult },
     },
+    navigation: { list: { useQuery: () => mocks.navigationResult } },
   },
 }));
 
@@ -26,6 +34,7 @@ import ContentPreview from "./ContentPreview";
 import Home from "./Home";
 import News from "./News";
 import NotFound from "./NotFound";
+import { TeamsPage } from "./SitePages";
 import WorkflowLibrary from "./WorkflowLibrary";
 
 const workflow = {
@@ -53,6 +62,13 @@ describe("telas públicas", () => {
     mocks.listResult = { data: [], isLoading: false };
     mocks.workflowResult = { data: [], isLoading: false };
     mocks.detailResult = { data: null, isLoading: false };
+    mocks.navigationResult = { data: [
+      { key: "guides", label: "Guias", href: "/guias", targetType: "route", status: "published", sortOrder: 10 },
+      { key: "workflows", label: "Workflows", href: "/workflows", targetType: "route", status: "published", sortOrder: 20 },
+      { key: "news", label: "News", href: "/news", targetType: "route", status: "published", sortOrder: 30 },
+      { key: "pro", label: "Trilhas Pro", href: "/pro", targetType: "route", status: "published", sortOrder: 40 },
+      { key: "teams", label: "Para equipes", href: "/equipes", targetType: "route", status: "published", sortOrder: 50 },
+    ], isLoading: false };
     window.history.pushState({}, "", "/");
     window.localStorage.clear();
   });
@@ -125,5 +141,12 @@ describe("telas públicas", () => {
     expect(screen.getByRole("heading", { name: "Página não encontrada" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /ir para o início/i }));
     expect(window.location.pathname).toBe("/");
+  });
+
+  it("retira páginas despublicadas do menu e bloqueia sua rota pública", () => {
+    mocks.navigationResult = { data: mocks.navigationResult.data.filter((item) => item.key !== "teams"), isLoading: false };
+    render(<TeamsPage />);
+    expect(screen.getByRole("heading", { name: /esta página não está publicada/i })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Para equipes" })).not.toBeInTheDocument();
   });
 });

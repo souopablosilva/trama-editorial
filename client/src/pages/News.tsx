@@ -1,5 +1,7 @@
 import { trpc } from "@/lib/trpc";
-import { ArrowLeft, ArrowUpRight, Clock3, Newspaper, Sparkles } from "lucide-react";
+import { ArrowUpRight, Clock3, Newspaper, Sparkles } from "lucide-react";
+import PublicHeader from "@/components/PublicHeader";
+import { UnavailablePage, usePageAvailability } from "@/components/PageAvailability";
 import { useMemo } from "react";
 import { useLocation } from "wouter";
 
@@ -11,16 +13,13 @@ function formatDate(value: Date | string | null) {
 export default function News() {
   const [, setLocation] = useLocation();
   const query = useMemo(() => ({ type: "news" as const }), []);
+  const access = usePageAvailability("news");
   const { data: news, isLoading } = trpc.content.list.useQuery(query);
 
+  if (!access.isLoading && !access.isPublished) return <UnavailablePage pageKey="news" />;
   return (
     <div className="min-h-screen bg-[#FFF9ED] text-[#172126]">
-      <header className="border-b border-[#172126]/10 bg-[#FFF9ED]">
-        <div className="mx-auto flex h-[74px] max-w-[1180px] items-center justify-between px-5 lg:px-8">
-          <button onClick={() => setLocation("/")} className="flex items-center gap-3 font-display text-lg font-bold tracking-[-0.05em]"><span className="flex h-9 w-9 items-center justify-center rounded-[12px] bg-[#172126] text-sm font-bold text-white">IA</span> Tutoriais de IA</button>
-          <button onClick={() => setLocation("/")} className="inline-flex items-center gap-2 rounded-full border border-[#172126]/15 px-4 py-2 text-sm font-semibold hover:bg-white"><ArrowLeft size={16} /> Início</button>
-        </div>
-      </header>
+      <PublicHeader />
       <main className="mx-auto max-w-[1180px] px-5 py-14 lg:px-8 lg:py-20">
         <div className="max-w-3xl">
           <div className="font-mono-brand text-[11px] uppercase tracking-[0.14em] text-[#006D77]">News</div>

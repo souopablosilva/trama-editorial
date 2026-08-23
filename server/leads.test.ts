@@ -7,11 +7,14 @@ const dbMocks = vi.hoisted(() => ({
   listPublishedWorkflows: vi.fn(),
   getPublishedContentBySlug: vi.fn(),
   listContentForAdmin: vi.fn(),
+  listNavigationItemsForAdmin: vi.fn(),
   createContentItem: vi.fn(),
   updateContentItem: vi.fn(),
   archiveContentItem: vi.fn(),
   listTeamInterestLeads: vi.fn(),
   listNewsletterSubscribers: vi.fn(),
+  listPublicNavigationItems: vi.fn(),
+  updateNavigationItems: vi.fn(),
 }));
 
 vi.mock("./db", () => dbMocks);
@@ -79,6 +82,36 @@ describe("public lead capture", () => {
     const caller = appRouter.createCaller(ctx);
     await expect(caller.content.workflows({ category: "Operações", query: "projeto" })).resolves.toEqual([{ id: 23, type: "workflow", title: "Plano de projeto" }]);
     expect(dbMocks.listPublishedWorkflows).toHaveBeenCalledWith({ category: "Operações", query: "projeto" });
+  });
+
+  it("exposes only visible navigation items publicly and lets admins persist visibility and order", async () => {
+    const publicMenu = [{ key: "guides", label: "Guias", href: "/guias", targetType: "route", status: "published", sortOrder: 10 }];
+    const nextMenu = [
+      { key: "news", status: "published", sortOrder: 10 },
+      { key: "guides", status: "draft", sortOrder: 20 },
+      { key: "workflows", status: "published", sortOrder: 30 },
+      { key: "pro", status: "published", sortOrder: 40 },
+      { key: "teams", status: "published", sortOrder: 50 },
+    ];
+    dbMocks.listPublicNavigationItems.mockResolvedValueOnce(publicMenu);
+    dbMocks.updateNavigationItems.mockResolvedValueOnce({ success: true });
+
+    await expect(appRouter.createCaller(ctx).navigation.list()).resolves.toEqual(publicMenu);
+    await expect(appRouter.createCaller(adminCtx).admin.navigation.update(nextMenu)).resolves.toEqual({ success: true });
+    expect(dbMocks.listPublicNavigationItems).toHaveBeenCalledOnce();
+    expect(dbMocks.updateNavigationItems).toHaveBeenCalledWith(nextMenu);
+  });
+
+  it("protects navigation edits and rejects duplicated menu positions", async () => {
+    const duplicatedOrder = [
+      { key: "guides", status: "published", sortOrder: 10 },
+      { key: "workflows", status: "published", sortOrder: 10 },
+      { key: "news", status: "published", sortOrder: 30 },
+      { key: "pro", status: "published", sortOrder: 40 },
+      { key: "teams", status: "published", sortOrder: 50 },
+    ];
+    await expect(appRouter.createCaller(memberCtx).admin.navigation.update(duplicatedOrder)).rejects.toThrow();
+    await expect(appRouter.createCaller(adminCtx).admin.navigation.update(duplicatedOrder)).rejects.toThrow();
   });
 
   it("allows an admin to create an editorial item", async () => {

@@ -9,6 +9,7 @@ import ContentDetail from "./pages/ContentDetail";
 import ContentPreview from "./pages/ContentPreview";
 import Home from "./pages/Home";
 import News from "./pages/News";
+import { GuidesPage, ProPage, TeamsPage } from "./pages/SitePages";
 import WorkflowLibrary from "./pages/WorkflowLibrary";
 
 function Router() {
@@ -17,7 +18,10 @@ function Router() {
     <Switch>
       <Route path={"/"} component={Home} />
       <Route path={"/news"} component={News} />
+      <Route path={"/guias"} component={GuidesPage} />
       <Route path={"/workflows"} component={WorkflowLibrary} />
+      <Route path={"/pro"} component={ProPage} />
+      <Route path={"/equipes"} component={TeamsPage} />
       <Route path={"/conteudo/:slug"} component={ContentDetail} />
       <Route path={"/preview/:previewId"} component={ContentPreview} />
       <Route path={"/admin"} component={Admin} />

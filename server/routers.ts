@@ -1,5 +1,6 @@
 import { COOKIE_NAME } from "@shared/const";
 import { z } from "zod";
+import { NAVIGATION_ITEM_KEYS } from "../shared/navigation";
 import {
   archiveContentItem,
   createContentItem,
@@ -7,11 +8,14 @@ import {
   createTeamInterestLead,
   getPublishedContentBySlug,
   listContentForAdmin,
+  listNavigationItemsForAdmin,
   listNewsletterSubscribers,
+  listPublicNavigationItems,
   listPublishedContent,
   listPublishedWorkflows,
   listTeamInterestLeads,
   updateContentItem,
+  updateNavigationItems,
 } from "./db";
 import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
@@ -38,6 +42,15 @@ const contentInputSchema = z.object({
   tags: z.string().max(1000).default(""),
   qaChecklist: z.string().max(50000).default(""),
   featured: z.boolean(),
+});
+const navigationItemKeySchema = z.enum(NAVIGATION_ITEM_KEYS);
+const navigationUpdateSchema = z.array(z.object({
+  key: navigationItemKeySchema,
+  status: z.enum(["draft", "published"]),
+  sortOrder: z.number().int().min(0).max(999),
+})).length(NAVIGATION_ITEM_KEYS.length).superRefine((items, context) => {
+  if (new Set(items.map((item) => item.key)).size !== NAVIGATION_ITEM_KEYS.length) context.addIssue({ code: "custom", message: "Cada item de navegação precisa aparecer uma única vez." });
+  if (new Set(items.map((item) => item.sortOrder)).size !== items.length) context.addIssue({ code: "custom", message: "Cada item de navegação precisa ter uma posição única." });
 });
 
 export const appRouter = router({
@@ -76,6 +89,9 @@ export const appRouter = router({
     getBySlug: publicProcedure.input(z.object({ slug: z.string().trim().min(1) })).query(({ input }) => getPublishedContentBySlug(input.slug)),
     workflows: publicProcedure.input(z.object({ category: z.string().trim().max(100).optional(), query: z.string().trim().max(100).optional() }).optional()).query(({ input }) => listPublishedWorkflows(input)),
   }),
+  navigation: router({
+    list: publicProcedure.query(() => listPublicNavigationItems()),
+  }),
   admin: router({
     dashboard: adminProcedure.query(async () => {
       const [content, teamLeads, subscribers] = await Promise.all([
@@ -94,6 +110,10 @@ export const appRouter = router({
     leads: router({
       teams: adminProcedure.query(() => listTeamInterestLeads()),
       updates: adminProcedure.query(() => listNewsletterSubscribers()),
+    }),
+    navigation: router({
+      list: adminProcedure.query(() => listNavigationItemsForAdmin()),
+      update: adminProcedure.input(navigationUpdateSchema).mutation(({ input }) => updateNavigationItems(input)),
     }),
   }),
 });
