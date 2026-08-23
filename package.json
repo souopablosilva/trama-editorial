@@ -11,6 +11,8 @@
     "format": "prettier --write .",
     "test": "vitest run",
     "test:quality": "pnpm check && pnpm test",
+    "sync:github": "node scripts/sync-github.mjs",
+    "sync:github:check": "node scripts/check-github-sync.mjs",
     "prebuild": "pnpm test:quality",
     "db:push": "drizzle-kit generate && drizzle-kit migrate"
   },

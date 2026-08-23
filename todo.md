@@ -58,6 +58,10 @@
 - [x] Alinhar o backoffice editorial à paleta Oficina Solar, preservando seus estados e fluxos administrativos.
 - [x] Estender a proteção automatizada da paleta aos componentes editoriais e ao backoffice.
 - [x] Criar o repositório privado tutoriais-de-ia no GitHub e enviar a versão atual do projeto.
-- [ ] Definir a modalidade de sincronização automática entre novas versões do portal e o repositório GitHub.
-- [ ] Configurar e validar a sincronização automática do código com o repositório privado no GitHub.
-- [ ] Registrar commit e enviar ao GitHub cada mudança concluída no portal.
+- [x] Definir a modalidade de sincronização por mudança concluída entre novas versões do portal e o repositório GitHub.
+- [x] Configurar e validar a sincronização do código por commit e push com o repositório privado no GitHub.
+- [x] Registrar commit e enviar ao GitHub cada mudança concluída no portal.
+- [x] Criar um procedimento operacional versionado para commit e push ao GitHub após cada mudança concluída.
+- [x] Implementar e validar um comando seguro de sincronização para a branch principal do GitHub.
+- [ ] Executar a sincronização fim a fim pelo novo comando e confirmar o commit no remoto GitHub.
+- [ ] Documentar a validação fim a fim do comando de sincronização no projeto.
