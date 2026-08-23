@@ -1,6 +1,11 @@
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
-import { InsertUser, users } from "../drizzle/schema";
+import {
+  InsertUser,
+  newsletterSubscribers,
+  teamInterestLeads,
+  users,
+} from "../drizzle/schema";
 import { ENV } from './_core/env';
 
 let _db: ReturnType<typeof drizzle> | null = null;
@@ -89,4 +94,45 @@ export async function getUserByOpenId(openId: string) {
   return result.length > 0 ? result[0] : undefined;
 }
 
-// TODO: add feature queries here as your schema grows.
+export async function createNewsletterSubscriber(input: { email: string; source: string }) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+
+  const existing = await db
+    .select({ id: newsletterSubscribers.id, status: newsletterSubscribers.status })
+    .from(newsletterSubscribers)
+    .where(eq(newsletterSubscribers.email, input.email))
+    .limit(1);
+
+  if (existing.length > 0) {
+    if (existing[0]?.status === "unsubscribed") {
+      await db
+        .update(newsletterSubscribers)
+        .set({ status: "active", source: input.source })
+        .where(eq(newsletterSubscribers.id, existing[0].id));
+      return { status: "reactivated" as const };
+    }
+    return { status: "existing" as const };
+  }
+
+  await db.insert(newsletterSubscribers).values(input);
+  return { status: "created" as const };
+}
+
+export async function createTeamInterestLead(input: {
+  name: string;
+  email: string;
+  company: string;
+  teamSize: string;
+  challenge?: string;
+}) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+
+  await db.insert(teamInterestLeads).values({
+    ...input,
+    challenge: input.challenge || null,
+  });
+
+  return { success: true as const };
+}

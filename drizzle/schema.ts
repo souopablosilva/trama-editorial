@@ -25,4 +25,26 @@ export const users = mysqlTable("users", {
 export type User = typeof users.$inferSelect;
 export type InsertUser = typeof users.$inferInsert;
 
-// TODO: Add your tables here
+/** Newsletter contacts captured from the public portal. */
+export const newsletterSubscribers = mysqlTable("newsletterSubscribers", {
+  id: int("id").autoincrement().primaryKey(),
+  email: varchar("email", { length: 320 }).notNull().unique(),
+  source: varchar("source", { length: 100 }).default("homepage").notNull(),
+  status: mysqlEnum("status", ["active", "unsubscribed"]).default("active").notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export type NewsletterSubscriber = typeof newsletterSubscribers.$inferSelect;
+
+/** Contact requests from companies interested in a team offering. */
+export const teamInterestLeads = mysqlTable("teamInterestLeads", {
+  id: int("id").autoincrement().primaryKey(),
+  name: varchar("name", { length: 160 }).notNull(),
+  email: varchar("email", { length: 320 }).notNull(),
+  company: varchar("company", { length: 180 }).notNull(),
+  teamSize: varchar("teamSize", { length: 40 }).notNull(),
+  challenge: text("challenge"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export type TeamInterestLead = typeof teamInterestLeads.$inferSelect;
