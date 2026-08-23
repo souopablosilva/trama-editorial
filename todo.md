@@ -63,5 +63,5 @@
 - [x] Registrar commit e enviar ao GitHub cada mudança concluída no portal.
 - [x] Criar um procedimento operacional versionado para commit e push ao GitHub após cada mudança concluída.
 - [x] Implementar e validar um comando seguro de sincronização para a branch principal do GitHub.
-- [ ] Executar a sincronização fim a fim pelo novo comando e confirmar o commit no remoto GitHub.
-- [ ] Documentar a validação fim a fim do comando de sincronização no projeto.
+- [x] Executar a sincronização fim a fim pelo novo comando e confirmar o commit no remoto GitHub.
+- [x] Documentar a validação fim a fim do comando de sincronização no projeto.
