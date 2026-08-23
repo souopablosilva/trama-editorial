@@ -1,0 +1,106 @@
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import React from "react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({
+  auth: { user: null as any, loading: false, isAuthenticated: false, logout: vi.fn() },
+  dashboard: { data: { content: [] as any[], teamLeads: [] as any[], subscribers: [] as any[] }, isLoading: false },
+  create: vi.fn(),
+  update: vi.fn(),
+  archive: vi.fn(),
+  invalidate: vi.fn(),
+}));
+
+vi.mock("@/_core/hooks/useAuth", () => ({ useAuth: () => mocks.auth }));
+vi.mock("@/const", () => ({ startLogin: vi.fn() }));
+vi.mock("@/lib/trpc", () => ({
+  trpc: {
+    useUtils: () => ({ admin: { dashboard: { invalidate: mocks.invalidate } } }),
+    admin: {
+      dashboard: { useQuery: () => mocks.dashboard },
+      content: {
+        create: { useMutation: () => ({ mutate: mocks.create, isPending: false }) },
+        update: { useMutation: () => ({ mutate: mocks.update, isPending: false }) },
+        archive: { useMutation: () => ({ mutate: mocks.archive, isPending: false }) },
+      },
+    },
+  },
+}));
+
+import Admin from "./Admin";
+
+describe("backoffice e editor", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.auth = { user: null, loading: false, isAuthenticated: false, logout: vi.fn() };
+    mocks.dashboard = { data: { content: [], teamLeads: [], subscribers: [] }, isLoading: false };
+    window.history.pushState({}, "", "/admin");
+    window.localStorage.clear();
+  });
+
+  it("apresenta os estados de acesso não autenticado e acesso restrito", () => {
+    const { rerender } = render(<Admin />);
+    expect(screen.getByRole("heading", { name: /seu espaço editorial/i })).toBeInTheDocument();
+
+    mocks.auth = { user: { role: "user", name: "Leitora" }, loading: false, isAuthenticated: true, logout: vi.fn() };
+    rerender(<Admin />);
+    expect(screen.getByRole("heading", { name: /acesso restrito/i })).toBeInTheDocument();
+  });
+
+  it("permite configurar ferramentas e tags, criar valores personalizados e abrir a prévia", async () => {
+    const user = userEvent.setup();
+    mocks.auth = { user: { role: "admin", name: "Editora" }, loading: false, isAuthenticated: true, logout: vi.fn() };
+    const openPreview = vi.spyOn(window, "open").mockImplementation(() => null);
+    render(<Admin />);
+
+    await user.click(screen.getAllByRole("button", { name: "Novo conteúdo" })[0]);
+    expect(screen.getByPlaceholderText("Título do conteúdo")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /selecione as ferramentas usadas/i }));
+    await user.click(screen.getByRole("button", { name: "ChatGPT" }));
+    expect(screen.getAllByText("ChatGPT").length).toBeGreaterThan(0);
+
+    await user.click(screen.getByRole("button", { name: /selecione ou crie tags/i }));
+    await user.click(screen.getByRole("button", { name: "Reuniões" }));
+    const tagInput = screen.getByLabelText("Criar tag personalizada");
+    await user.type(tagInput, "Meu processo");
+    await user.click(within(tagInput.parentElement as HTMLElement).getByRole("button", { name: "Adicionar" }));
+    expect(screen.getAllByText("Meu processo").length).toBeGreaterThan(0);
+
+    await user.click(screen.getByRole("button", { name: /ver preview/i }));
+    expect(openPreview).toHaveBeenCalledWith(expect.stringMatching(/^\/preview\//), "_blank", "noopener,noreferrer");
+    expect(Array.from({ length: window.localStorage.length }, (_, index) => window.localStorage.key(index)).some((key) => key?.startsWith("tutoriais-de-ia:content-preview:"))).toBe(true);
+  });
+
+  it("controla tipo, status, slug, cancelamento e salvamento no editor", async () => {
+    const user = userEvent.setup();
+    mocks.auth = { user: { role: "admin", name: "Editora" }, loading: false, isAuthenticated: true, logout: vi.fn() };
+    render(<Admin />);
+
+    await user.click(screen.getAllByRole("button", { name: "Novo conteúdo" })[0]);
+    await user.selectOptions(screen.getAllByRole("combobox")[0], "workflow");
+    await user.selectOptions(screen.getAllByRole("combobox")[1], "published");
+    await user.type(screen.getByPlaceholderText("Título do conteúdo"), "Meu novo workflow");
+    expect(screen.getByDisplayValue("meu-novo-workflow")).toBeInTheDocument();
+    await user.type(screen.getByPlaceholderText(/resumo: por que isso importa/i), "Resumo suficiente para publicar este conteúdo.");
+    await user.type(screen.getByPlaceholderText(/escreva aqui/i), "Conteúdo principal suficiente para validar o formulário e salvar a publicação.");
+    await user.click(screen.getByRole("button", { name: /publicar conteúdo/i }));
+
+    expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({ type: "workflow", status: "published", slug: "meu-novo-workflow" }));
+
+    await user.click(screen.getAllByRole("button", { name: "Novo conteúdo" })[0]);
+    await user.click(screen.getByRole("button", { name: "Cancelar" }));
+    expect(screen.getByRole("heading", { name: /biblioteca editorial/i })).toBeInTheDocument();
+  });
+
+  it("navega entre biblioteca editorial e contatos", async () => {
+    const user = userEvent.setup();
+    mocks.auth = { user: { role: "admin", name: "Editora" }, loading: false, isAuthenticated: true, logout: vi.fn() };
+    render(<Admin />);
+
+    expect(screen.getByRole("heading", { name: /biblioteca editorial/i })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Contatos" }));
+    expect(screen.getByRole("heading", { name: /interesse de equipes/i })).toBeInTheDocument();
+  });
+});
