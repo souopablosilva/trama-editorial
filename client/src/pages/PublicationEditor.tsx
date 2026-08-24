@@ -22,6 +22,7 @@ export default function PublicationEditor() {
   const publicationSlug = params?.publicationSlug ?? "";
   const publication = trpc.publications.getBySlug.useQuery({ slug: publicationSlug }, { enabled: !!publicationSlug });
   const catalog = trpc.publications.tags.useQuery({ publicationSlug }, { enabled: !!publicationSlug });
+  const templates = trpc.publications.templates.useQuery({ publicationSlug }, { enabled: !!publicationSlug });
   const utils = trpc.useUtils();
   const [editingId, setEditingId] = useState<number | null>(null);
   const editingQuery = trpc.publications.contentForAdmin.useQuery({ publicationSlug, contentId: editingId ?? 0 }, { enabled: !!editingId && !!publicationSlug });
@@ -53,6 +54,7 @@ export default function PublicationEditor() {
   const [noIndex, setNoIndex] = useState(false);
   const [templateTitle, setTemplateTitle] = useState("");
   const [templateDescription, setTemplateDescription] = useState("");
+  const [appliedTemplateId, setAppliedTemplateId] = useState<number | null>(null);
 
   useEffect(() => {
     const contentId = Number(new URLSearchParams(search).get("contentId"));
@@ -71,6 +73,18 @@ export default function PublicationEditor() {
     setCanonicalUrl(content.canonicalUrl ?? ""); setSocialTitle(content.socialTitle ?? ""); setSocialDescription(content.socialDescription ?? "");
     setSocialImageUrl(content.socialImageUrl ?? ""); setNoIndex(content.noIndex ?? false);
   }, [editingQuery.data]);
+
+  useEffect(() => {
+    const templateId = Number(new URLSearchParams(search).get("templateId"));
+    if (!templateId || editingId || appliedTemplateId === templateId) return;
+    const template = templates.data?.find(item => item.id === templateId);
+    if (!template) return;
+    try {
+      const snapshot = JSON.parse(template.snapshot) as Record<string, unknown>;
+      if (!["news", "guide", "workflow"].includes(String(snapshot.type))) throw new Error("tipo inválido");
+      setType(snapshot.type as ContentType); setStatus("draft"); setTitle(typeof snapshot.title === "string" ? snapshot.title : ""); setSlug(typeof snapshot.slug === "string" ? snapshot.slug : ""); setSummary(typeof snapshot.summary === "string" ? snapshot.summary : ""); setBody(typeof snapshot.body === "string" ? snapshot.body : ""); setRichContent(typeof snapshot.richContent === "string" ? snapshot.richContent : ""); setCategory(typeof snapshot.category === "string" ? snapshot.category : "Geral"); setTools(typeof snapshot.tools === "string" ? snapshot.tools : ""); setTags(typeof snapshot.tags === "string" ? snapshot.tags : ""); setLevel(typeof snapshot.level === "string" ? snapshot.level : "Iniciante"); setDuration(typeof snapshot.duration === "string" ? snapshot.duration : "5 min"); setArtifact(typeof snapshot.artifact === "string" ? snapshot.artifact : "Artigo"); setPromptContent(typeof snapshot.promptContent === "string" ? snapshot.promptContent : ""); setSkillContent(typeof snapshot.skillContent === "string" ? snapshot.skillContent : ""); setToolOptions(typeof snapshot.toolOptions === "string" ? snapshot.toolOptions : ""); setQaChecklist(typeof snapshot.qaChecklist === "string" ? snapshot.qaChecklist : ""); setFeatured(Boolean(snapshot.featured)); setScheduledFor(null); setSeoTitle(typeof snapshot.seoTitle === "string" ? snapshot.seoTitle : ""); setSeoDescription(typeof snapshot.seoDescription === "string" ? snapshot.seoDescription : ""); setCanonicalUrl(typeof snapshot.canonicalUrl === "string" ? snapshot.canonicalUrl : ""); setSocialTitle(typeof snapshot.socialTitle === "string" ? snapshot.socialTitle : ""); setSocialDescription(typeof snapshot.socialDescription === "string" ? snapshot.socialDescription : ""); setSocialImageUrl(typeof snapshot.socialImageUrl === "string" ? snapshot.socialImageUrl : ""); setNoIndex(Boolean(snapshot.noIndex)); setAppliedTemplateId(templateId); toast.success("Template aplicado a este rascunho.");
+    } catch { toast.error("Não foi possível aplicar este template."); }
+  }, [appliedTemplateId, editingId, search, templates.data]);
 
   const reset = () => {
     setEditingId(null); setType("guide"); setStatus("draft"); setTitle(""); setSlug(""); setSummary(""); setBody(""); setRichContent("");

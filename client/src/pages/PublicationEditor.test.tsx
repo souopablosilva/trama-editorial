@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   update: vi.fn(),
   createTemplate: vi.fn(),
   invalidate: vi.fn(),
+  templates: { data: [] as any[] },
 }));
 
 vi.mock("@/lib/trpc", () => ({
@@ -18,6 +19,7 @@ vi.mock("@/lib/trpc", () => ({
       getBySlug: { useQuery: () => ({ data: { id: 1, name: "Tutoriais de IA" } }) },
       tags: { useQuery: () => ({ data: [] }) },
       contentForAdmin: { useQuery: () => ({ data: undefined }) },
+      templates: { useQuery: () => mocks.templates },
       createContent: { useMutation: () => ({ mutate: mocks.create, isPending: false }) },
       updateContent: { useMutation: () => ({ mutate: mocks.update, isPending: false }) },
       createTemplate: { useMutation: () => ({ mutate: mocks.createTemplate, isPending: false }) },
@@ -37,6 +39,7 @@ describe("PublicationEditor", () => {
     vi.clearAllMocks();
     window.history.pushState({}, "", "/p/tutoriais-de-ia/admin/editor");
     window.localStorage.clear();
+    mocks.templates = { data: [] };
   });
 
   it("abre a prévia por ação declarativa e persiste o rascunho contextual", async () => {
@@ -65,5 +68,15 @@ describe("PublicationEditor", () => {
     await user.click(screen.getByRole("button", { name: "Salvar template" }));
 
     expect(mocks.createTemplate).toHaveBeenCalledWith(expect.objectContaining({ publicationSlug: "tutoriais-de-ia", title: "Guia de descoberta", contentType: "guide", snapshot: expect.stringContaining("Modelo de guia") }));
+  });
+
+  it("aplica apenas o template listado para a publicação contextual", async () => {
+    mocks.templates = { data: [{ id: 14, snapshot: JSON.stringify({ type: "workflow", title: "Modelo operacional", slug: "modelo-operacional", summary: "Resumo de template para um workflow operacional.", body: "Corpo inicial do template.", richContent: "", category: "Operações", tools: "", tags: "", level: "Intermediário", duration: "20 min", artifact: "Checklist", promptContent: "Prompt", skillContent: "# Skill", toolOptions: "", qaChecklist: "", featured: true, noIndex: false }) }] };
+    window.history.pushState({}, "", "/p/tutoriais-de-ia/admin/editor?templateId=14");
+    render(<PublicationEditor />);
+
+    expect(await screen.findByDisplayValue("Modelo operacional")).toBeInTheDocument();
+    expect(screen.getByDisplayValue("Resumo de template para um workflow operacional.")).toBeInTheDocument();
+    expect(screen.getByDisplayValue("Intermediário")).toBeInTheDocument();
   });
 });
