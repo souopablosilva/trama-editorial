@@ -15,19 +15,19 @@ export default function PublicationEditor() {
   const publication = trpc.publications.getBySlug.useQuery({ slug: publicationSlug }, { enabled: Boolean(publicationSlug) });
   const items = trpc.publications.adminContent.useQuery({ publicationSlug }, { enabled: Boolean(publicationSlug) });
   const utils = trpc.useUtils();
-  const [title, setTitle] = useState(""); const [slug, setSlug] = useState(""); const [summary, setSummary] = useState(""); const [body, setBody] = useState(""); const [richContent, setRichContent] = useState(""); const [status, setStatus] = useState<"draft" | "published">("draft"); const [editingId, setEditingId] = useState<number | null>(null);
+  const [title, setTitle] = useState(""); const [slug, setSlug] = useState(""); const [summary, setSummary] = useState(""); const [body, setBody] = useState(""); const [richContent, setRichContent] = useState(""); const [type, setType] = useState<"news" | "guide" | "workflow">("guide"); const [status, setStatus] = useState<"draft" | "published">("draft"); const [editingId, setEditingId] = useState<number | null>(null);
   const [seoTitle, setSeoTitle] = useState(""); const [seoDescription, setSeoDescription] = useState(""); const [canonicalUrl, setCanonicalUrl] = useState(""); const [socialTitle, setSocialTitle] = useState(""); const [socialDescription, setSocialDescription] = useState(""); const [socialImageUrl, setSocialImageUrl] = useState(""); const [noIndex, setNoIndex] = useState(false);
   const editing = trpc.publications.contentForAdmin.useQuery({ publicationSlug, contentId: editingId ?? 0 }, { enabled: Boolean(publicationSlug && editingId) });
 
   useEffect(() => {
     const item = editing.data;
     if (!item) return;
-    setTitle(item.title); setSlug(item.slug); setSummary(item.summary); setBody(item.body); setRichContent(item.richContent ?? ""); setStatus(item.status === "published" ? "published" : "draft");
+    setTitle(item.title); setSlug(item.slug); setSummary(item.summary); setBody(item.body); setRichContent(item.richContent ?? ""); setType(item.type); setStatus(item.status === "published" ? "published" : "draft");
     setSeoTitle(item.seoTitle ?? ""); setSeoDescription(item.seoDescription ?? ""); setCanonicalUrl(item.canonicalUrl ?? ""); setSocialTitle(item.socialTitle ?? ""); setSocialDescription(item.socialDescription ?? ""); setSocialImageUrl(item.socialImageUrl ?? ""); setNoIndex(item.noIndex ?? false);
   }, [editing.data]);
 
-  const reset = () => { setEditingId(null); setTitle(""); setSlug(""); setSummary(""); setBody(""); setRichContent(""); setStatus("draft"); setSeoTitle(""); setSeoDescription(""); setCanonicalUrl(""); setSocialTitle(""); setSocialDescription(""); setSocialImageUrl(""); setNoIndex(false); };
-  const payload = { type: "guide" as const, status, title, slug, summary, body: body || summary, richContent, category: "Geral", tools: "", level: "Iniciante", duration: "5 min", artifact: "Artigo", promptContent: "", skillContent: "", toolOptions: "", tags: "", qaChecklist: "", seoTitle: seoTitle || null, seoDescription: seoDescription || null, canonicalUrl: canonicalUrl || null, socialTitle: socialTitle || null, socialDescription: socialDescription || null, socialImageUrl: socialImageUrl || null, noIndex, featured: false, scheduledFor: null };
+  const reset = () => { setEditingId(null); setTitle(""); setSlug(""); setSummary(""); setBody(""); setRichContent(""); setType("guide"); setStatus("draft"); setSeoTitle(""); setSeoDescription(""); setCanonicalUrl(""); setSocialTitle(""); setSocialDescription(""); setSocialImageUrl(""); setNoIndex(false); };
+  const payload = { type, status, title, slug, summary, body: body || summary, richContent, category: "Geral", tools: "", level: "Iniciante", duration: "5 min", artifact: "Artigo", promptContent: "", skillContent: "", toolOptions: "", tags: "", qaChecklist: "", seoTitle: seoTitle || null, seoDescription: seoDescription || null, canonicalUrl: canonicalUrl || null, socialTitle: socialTitle || null, socialDescription: socialDescription || null, socialImageUrl: socialImageUrl || null, noIndex, featured: false, scheduledFor: null };
   const onSaved = () => { toast.success(status === "published" ? "Post publicado nesta publicação." : "Rascunho salvo nesta publicação."); utils.publications.adminContent.invalidate({ publicationSlug }); if (!editingId) reset(); };
   const create = trpc.publications.createContent.useMutation({ onSuccess: onSaved, onError: error => toast.error(error.message) });
   const update = trpc.publications.updateContent.useMutation({ onSuccess: onSaved, onError: error => toast.error(error.message) });
