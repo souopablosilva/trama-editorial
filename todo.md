@@ -95,3 +95,4 @@
 - [ ] Consolidar os aprimoramentos restantes do editor após a validação automatizada e interativa.
 - [ ] Preparar e executar uma validação operacional reversível do job de publicação agendada, após autorização explícita para publicação temporária.
 - [x] Pesquisar e priorizar mecanismos do Ghost que ampliem a operação editorial, distribuição e futura camada Pro do portal.
+- [x] Verificar e enviar ao GitHub todas as alterações locais ainda não presentes na branch principal.
