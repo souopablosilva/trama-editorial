@@ -598,6 +598,19 @@ export async function createContentRevision(input: { publicationId: number; cont
   return { success: true as const, version };
 }
 
+export async function restoreContentRevision(publicationId: number, contentItemId: number, revisionId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const revision = await db.select().from(contentRevisions).where(and(eq(contentRevisions.id, revisionId), eq(contentRevisions.publicationId, publicationId), eq(contentRevisions.contentItemId, contentItemId))).limit(1);
+  if (!revision[0]) throw new Error("Versão não encontrada nesta publicação.");
+  let snapshot: Record<string, unknown>;
+  try { snapshot = JSON.parse(revision[0].snapshot) as Record<string, unknown>; } catch { throw new Error("Esta versão não pode ser restaurada."); }
+  const allowed = ["type", "status", "title", "slug", "summary", "body", "richContent", "category", "tools", "level", "duration", "artifact", "promptContent", "skillContent", "toolOptions", "tags", "qaChecklist", "featured", "publishedAt", "scheduledFor"];
+  const updateSet = Object.fromEntries(allowed.filter(key => key in snapshot).map(key => [key, snapshot[key]]));
+  await db.update(contentItems).set(updateSet).where(and(eq(contentItems.id, contentItemId), eq(contentItems.publicationId, publicationId)));
+  return { success: true as const };
+}
+
 export async function listEditorialNotes(publicationId: number, contentItemId: number) {
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível no momento.");

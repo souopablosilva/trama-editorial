@@ -32,6 +32,7 @@ import {
   listPublicationContent,
   listPublicationContentForAdmin,
   listPublicationTemplates,
+  restoreContentRevision,
   listPublicationNavigationItems,
   listPublicationLearningPaths,
   listPublicationsForUser,
@@ -287,6 +288,12 @@ export const appRouter = router({
       await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor", "author"]);
       const publication = await getPublicationBySlug(input.publicationSlug);
       return publication ? listContentRevisions(publication.id, input.contentId) : [];
+    }),
+    restoreRevision: adminProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(120), contentId: z.number().int().positive(), revisionId: z.number().int().positive() })).mutation(async ({ ctx, input }) => {
+      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor"]);
+      const publication = await getPublicationBySlug(input.publicationSlug);
+      if (!publication) throw new Error("Publicação não encontrada.");
+      return restoreContentRevision(publication.id, input.contentId, input.revisionId);
     }),
     createNote: adminProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(120), contentId: z.number().int().positive(), message: z.string().trim().min(2).max(5000) })).mutation(async ({ ctx, input }) => {
       await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor", "author"]);
