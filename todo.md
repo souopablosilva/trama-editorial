@@ -161,6 +161,7 @@
 - [x] Criar biblioteca contextual de templates, com listagem, criação a partir do conteúdo atual e atalho no workspace da publicação.
 - [x] Permitir aplicar um template do próprio blog ao criar um novo conteúdo no editor contextual.
 - [x] Remover os últimos links e padrões de rota legados das telas de navegação, lista central e página pública contextual.
+- [x] Cobrir em teste automatizado que o painel central abre o workspace contextual da publicação selecionada.
 - [ ] Conectar o backoffice multiblog à biblioteca, edição de itens existentes, navegação, trilhas, tags e módulos administrativos da publicação selecionada.
 - [ ] Adicionar testes de interface e integração para seleção de blogs e backoffice contextual completo por publicação.
 - [ ] Validar no Preview autenticado a administração isolada de uma publicação, incluindo edição de conteúdo existente e configuração contextual.
