@@ -8,7 +8,9 @@ import { createExpressMiddleware } from "@trpc/server/adapters/express";
 import { registerOAuthRoutes } from "./oauth";
 import { registerStorageProxy } from "./storageProxy";
 import { appRouter } from "../routers";
+import { ensureOCafePublicationForOwner, getUserByOpenId } from "../db";
 import { createContext } from "./context";
+import { ENV } from "./env";
 import { sdk } from "./sdk";
 import { processScheduledPublication } from "../scheduledPublish";
 import { serveStatic, setupVite } from "./vite";
@@ -32,7 +34,19 @@ async function findAvailablePort(startPort: number = 3000): Promise<number> {
   throw new Error(`No available port found starting from ${startPort}`);
 }
 
+async function bootstrapManagedPublications() {
+  if (!ENV.ownerOpenId) return;
+  const owner = await getUserByOpenId(ENV.ownerOpenId);
+  if (!owner) return;
+  await ensureOCafePublicationForOwner(owner.id);
+}
+
 async function startServer() {
+  try {
+    await bootstrapManagedPublications();
+  } catch (error) {
+    console.error("[publications] Managed publication bootstrap failed", error);
+  }
   const app = express();
   const server = createServer(app);
   // Configure body parser with larger size limit for file uploads
