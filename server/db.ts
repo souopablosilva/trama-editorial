@@ -153,6 +153,14 @@ export async function createPublication(input: PublicationInput, ownerUserId: nu
   return publication;
 }
 
+export async function updatePublication(publicationId: number, input: PublicationInput) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  await db.update(publications).set({ name: input.name, description: input.description, logoUrl: input.logoUrl || null, coverImageUrl: input.coverImageUrl || null, theme: input.theme || null }).where(eq(publications.id, publicationId));
+  const updated = await db.select().from(publications).where(eq(publications.id, publicationId)).limit(1);
+  return updated[0];
+}
+
 export async function createNewsletterSubscriber(input: { email: string; source: string }) {
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível no momento.");

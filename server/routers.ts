@@ -41,6 +41,7 @@ import {
   replaceContentRelations,
   updateContentItem,
   updatePublicationNavigationItems,
+  updatePublication,
   updatePublicationContentItem,
   updateLearningPath,
   updateNavigationItems,
@@ -208,6 +209,11 @@ export const appRouter = router({
     }),
     mine: adminProcedure.query(({ ctx }) => listPublicationsForUser(ctx.user.id)),
     create: adminProcedure.input(publicationInputSchema).mutation(({ ctx, input }) => createPublication(input, ctx.user.id)),
+    update: adminProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(120), publication: publicationInputSchema.omit({ slug: true }) })).mutation(async ({ input }) => {
+      const publication = await getPublicationBySlug(input.publicationSlug);
+      if (!publication) throw new Error("Publicação não encontrada.");
+      return updatePublication(publication.id, { ...input.publication, slug: publication.slug });
+    }),
     adminContent: adminProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(120) })).query(async ({ input }) => {
       const publication = await getPublicationBySlug(input.publicationSlug);
       if (!publication) return [];
