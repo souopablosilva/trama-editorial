@@ -97,7 +97,7 @@ describe("public lead capture", () => {
     dbMocks.createPublication.mockResolvedValueOnce(publication);
     dbMocks.listPublicationsForUser.mockResolvedValueOnce([{ publication, role: "owner" }]);
     const caller = appRouter.createCaller(adminCtx);
-    const input = { name: "Blog de produto", slug: "blog-de-produto", description: "Notas de produto com pesquisa e decisões práticas.", logoUrl: null, coverImageUrl: null, theme: null };
+    const input = { name: "Blog de produto", slug: "blog-de-produto", description: "Notas de produto com pesquisa e decisões práticas.", logoUrl: null, coverImageUrl: null, customDomain: null, theme: null };
 
     await expect(caller.publications.create(input)).resolves.toEqual(publication);
     await expect(caller.publications.mine()).resolves.toEqual([{ publication, role: "owner" }]);

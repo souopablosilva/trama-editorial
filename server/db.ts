@@ -122,6 +122,7 @@ export type PublicationInput = {
   description: string;
   logoUrl?: string | null;
   coverImageUrl?: string | null;
+  customDomain?: string | null;
   theme?: string | null;
 };
 
@@ -129,6 +130,13 @@ export async function getPublicationBySlug(slug: string) {
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível no momento.");
   const result = await db.select().from(publications).where(eq(publications.slug, slug)).limit(1);
+  return result[0];
+}
+
+export async function getPublicationByCustomDomain(domain: string) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const result = await db.select().from(publications).where(eq(publications.customDomain, domain)).limit(1);
   return result[0];
 }
 
@@ -156,7 +164,7 @@ export async function getPublicationMembership(publicationSlug: string, userId: 
 export async function createPublication(input: PublicationInput, ownerUserId: number) {
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível no momento.");
-  await db.insert(publications).values({ ...input, logoUrl: input.logoUrl || null, coverImageUrl: input.coverImageUrl || null, theme: input.theme || null, ownerUserId });
+  await db.insert(publications).values({ ...input, logoUrl: input.logoUrl || null, coverImageUrl: input.coverImageUrl || null, customDomain: input.customDomain || null, theme: input.theme || null, ownerUserId });
   const publication = await getPublicationBySlug(input.slug);
   if (!publication) throw new Error("Não foi possível criar a publicação.");
   await db.insert(publicationMembers).values({ publicationId: publication.id, userId: ownerUserId, role: "owner" });
@@ -213,7 +221,7 @@ export async function ensureOCafePublicationForConfiguredOwner() {
 export async function updatePublication(publicationId: number, input: PublicationInput) {
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível no momento.");
-  await db.update(publications).set({ name: input.name, description: input.description, logoUrl: input.logoUrl || null, coverImageUrl: input.coverImageUrl || null, theme: input.theme || null }).where(eq(publications.id, publicationId));
+  await db.update(publications).set({ name: input.name, description: input.description, logoUrl: input.logoUrl || null, coverImageUrl: input.coverImageUrl || null, customDomain: input.customDomain || null, theme: input.theme || null }).where(eq(publications.id, publicationId));
   const updated = await db.select().from(publications).where(eq(publications.id, publicationId)).limit(1);
   return updated[0];
 }

@@ -16,6 +16,6 @@ Este documento compara o backoffice legado do Tutoriais de IA com as rotas conte
 | Relações editoriais | `/p/:publicationSlug/admin/trilhas` | Concluído | Listagem e substituição validam que origem e alvos pertencem à mesma publicação. |
 | Revisões, notas e revisão editorial | Editor contextual | Concluído | O painel de governança foi religado ao modo de edição. |
 | Templates | `/p/:publicationSlug/admin/templates` | Concluído | Templates são salvos a partir do editor, listados e aplicados exclusivamente no blog correspondente. |
-| Resolução por domínio personalizado | `{domínio}/admin` | Planejado | O fallback por slug segue sendo a rota operacional até haver resolução de host. |
+| Resolução por domínio personalizado | `{domínio}/admin` | Parcial | O modelo, a configuração e a resolução por host foram implementados; falta vincular um domínio real no hosting/DNS para validação externa. O fallback por slug segue operacional. |
 
 > As entradas globais legadas de editorial e trilhas agora redirecionam para `/admin`. Os caminhos administrativos com slug seguem redirecionando para o workspace correspondente, enquanto os links ativos do painel central, dos módulos contextuais e da página pública passam diretamente pelas rotas `/p/:publicationSlug/admin`.

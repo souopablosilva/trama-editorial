@@ -20,6 +20,7 @@ import {
   createNewsletterSubscriber,
   createTeamInterestLead,
   getContentSchedule,
+  getPublicationByCustomDomain,
   getPublicationBySlug,
   getPublicationMembership,
   getPublicationContentBySlug,
@@ -135,6 +136,7 @@ const publicationInputSchema = z.object({
   description: z.string().trim().min(12).max(5000),
   logoUrl: z.string().url().max(1200).nullable().default(null),
   coverImageUrl: z.string().url().max(1200).nullable().default(null),
+  customDomain: z.string().trim().toLowerCase().regex(/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/, "Informe um domínio válido sem protocolo.").max(255).nullable().default(null),
   theme: z.string().max(20_000).nullable().default(null),
 });
 const learningPathSchema = z.object({
@@ -234,6 +236,7 @@ export const appRouter = router({
   }),
   publications: router({
     getBySlug: publicProcedure.input(z.object({ slug: z.string().trim().min(1).max(120) })).query(({ input }) => getPublicationBySlug(input.slug)),
+    getByDomain: publicProcedure.input(z.object({ domain: z.string().trim().toLowerCase().regex(/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/).max(255) })).query(({ input }) => getPublicationByCustomDomain(input.domain)),
     content: publicProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(120), type: contentTypeSchema.optional(), category: z.string().trim().max(100).optional() })).query(async ({ input }) => {
       const publication = await getPublicationBySlug(input.publicationSlug);
       return publication ? listPublicationContent(publication.id, input.type, input.category) : [];

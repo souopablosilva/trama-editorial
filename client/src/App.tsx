@@ -21,6 +21,7 @@ import PublicationAudience from "./pages/PublicationAudience";
 import PublicationTags from "./pages/PublicationTags";
 import PublicationPathsAdmin from "./pages/PublicationPathsAdmin";
 import PublicationTemplates from "./pages/PublicationTemplates";
+import PublicationAdminEntry from "./pages/PublicationAdminEntry";
 import News from "./pages/News";
 import { GuidesPage, ProPage, TeamsPage } from "./pages/SitePages";
 import WorkflowLibrary from "./pages/WorkflowLibrary";
@@ -41,7 +42,7 @@ function Router() {
       <Route path={"/equipes"} component={TeamsPage} />
       <Route path={"/conteudo/:slug"} component={ContentDetail} />
       <Route path={"/preview/:previewId"} component={ContentPreview} />
-      <Route path={"/admin"} component={PublicationManager} />
+      <Route path={"/admin"} component={PublicationAdminEntry} />
       <Route path={"/admin/editorial-legado"}><Redirect to="/admin" /></Route>
       <Route path={"/admin/trilhas"}><Redirect to="/admin" /></Route>
       <Route path={"/p/:publicationSlug/admin"} component={PublicationWorkspace} />

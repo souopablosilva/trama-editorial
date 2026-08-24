@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const dbMocks = vi.hoisted(() => ({
   getPublicationMembership: vi.fn(),
   getPublicationBySlug: vi.fn(),
+  getPublicationByCustomDomain: vi.fn(),
   getPublicationContentForAdmin: vi.fn(),
   getContentSchedule: vi.fn(),
   setContentScheduleTask: vi.fn(),
@@ -27,6 +28,7 @@ describe("paridade administrativa contextual", () => {
     vi.clearAllMocks();
     dbMocks.getPublicationMembership.mockResolvedValue({ role: "owner" });
     dbMocks.getPublicationBySlug.mockResolvedValue({ id: 1, slug: "tutoriais-de-ia" });
+    dbMocks.getPublicationByCustomDomain.mockResolvedValue({ id: 30001, slug: "o-cafe-que-te-dei", customDomain: "cafe.exemplo.com.br" });
     dbMocks.getPublicationContentForAdmin.mockResolvedValue({ id: 21, publicationId: 1 });
     dbMocks.getContentSchedule.mockResolvedValue({ id: 21, scheduleCronTaskUid: "task-21" });
     dbMocks.archivePublicationContentItem.mockResolvedValue({ success: true });
@@ -55,5 +57,12 @@ describe("paridade administrativa contextual", () => {
     await expect(caller.publications.replaceRelations({ publicationSlug: "tutoriais-de-ia", relations: { sourceContentId: 21, targets: [{ targetContentId: 22, relationType: "next" }] } })).resolves.toEqual({ success: true });
 
     expect(dbMocks.replacePublicationContentRelations).toHaveBeenCalledWith(1, { sourceContentId: 21, targets: [{ targetContentId: 22, relationType: "next" }] });
+  });
+
+  it("resolve uma publicação pública pelo domínio personalizado normalizado", async () => {
+    const caller = appRouter.createCaller(context());
+    await expect(caller.publications.getByDomain({ domain: "cafe.exemplo.com.br" })).resolves.toMatchObject({ id: 30001, slug: "o-cafe-que-te-dei" });
+
+    expect(dbMocks.getPublicationByCustomDomain).toHaveBeenCalledWith("cafe.exemplo.com.br");
   });
 });

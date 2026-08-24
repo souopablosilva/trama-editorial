@@ -165,6 +165,7 @@
 - [x] Cobrir em teste automatizado que a página pública abre a administração contextual da própria publicação.
 - [x] Cobrir em teste automatizado o atalho de administração da home customizada de O café que te dei.
 - [x] Redirecionar as entradas legadas globais de editorial e trilhas para o painel central do Trama CMS.
+- [x] Adicionar domínio personalizado à publicação e resolver o workspace administrativo pelo host, mantendo `/p/{slug}/admin` como fallback.
 - [ ] Conectar o backoffice multiblog à biblioteca, edição de itens existentes, navegação, trilhas, tags e módulos administrativos da publicação selecionada.
 - [ ] Adicionar testes de interface e integração para seleção de blogs e backoffice contextual completo por publicação.
 - [ ] Validar no Preview autenticado a administração isolada de uma publicação, incluindo edição de conteúdo existente e configuração contextual.

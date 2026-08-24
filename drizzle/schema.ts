@@ -33,6 +33,7 @@ export const publications = mysqlTable("publications", {
   description: text("description").notNull(),
   logoUrl: varchar("logoUrl", { length: 1200 }),
   coverImageUrl: varchar("coverImageUrl", { length: 1200 }),
+  customDomain: varchar("customDomain", { length: 255 }).unique(),
   theme: longtext("theme"),
   ownerUserId: int("ownerUserId"),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
