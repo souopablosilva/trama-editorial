@@ -49,8 +49,10 @@ import {
   listPublishedLearningPaths,
   listPublishedWorkflows,
   listPublicationRelatedContent,
+  listReaderLibraryItems,
   listTeamInterestLeads,
   searchPublicationContent,
+  saveReaderLibraryItem,
   serializeCatalogTags,
   serializePublicationCatalogTags,
   setContentScheduleTask,
@@ -66,7 +68,7 @@ import {
 import { createHeartbeatJob, deleteHeartbeatJob } from "./_core/heartbeat";
 import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
-import { adminProcedure, publicProcedure, router } from "./_core/trpc";
+import { adminProcedure, protectedProcedure, publicProcedure, router } from "./_core/trpc";
 import { storagePut } from "./storage";
 
 const emailSchema = z.string().trim().toLowerCase().email("Informe um e-mail válido.");
@@ -241,6 +243,15 @@ export const appRouter = router({
     relatedContent: publicProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(120), contentId: z.number().int().positive() })).query(async ({ input }) => {
       const publication = await getPublicationBySlug(input.publicationSlug);
       return publication ? listPublicationRelatedContent(publication.id, input.contentId) : [];
+    }),
+    library: protectedProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(120) })).query(async ({ ctx, input }) => {
+      const publication = await getPublicationBySlug(input.publicationSlug);
+      return publication ? listReaderLibraryItems(publication.id, ctx.user.id) : [];
+    }),
+    saveToLibrary: protectedProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(120), contentId: z.number().int().positive() })).mutation(async ({ ctx, input }) => {
+      const publication = await getPublicationBySlug(input.publicationSlug);
+      if (!publication) throw new Error("Publicação não encontrada.");
+      return saveReaderLibraryItem(publication.id, ctx.user.id, input.contentId);
     }),
     learningPaths: publicProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(120) })).query(async ({ input }) => {
       const publication = await getPublicationBySlug(input.publicationSlug);

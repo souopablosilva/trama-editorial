@@ -15,6 +15,7 @@ import {
   newsletterSubscribers,
   publicationMembers,
   publications,
+  readerLibraryItems,
   siteNavigationItems,
   teamInterestLeads,
   users,
@@ -446,6 +447,21 @@ export async function listPublicationDiscoverableContent(publicationId: number) 
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível no momento.");
   return db.select().from(contentItems).where(and(eq(contentItems.publicationId, publicationId), eq(contentItems.status, "published"), eq(contentItems.noIndex, false))).orderBy(desc(contentItems.publishedAt));
+}
+
+export async function listReaderLibraryItems(publicationId: number, userId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  return db.select({ library: readerLibraryItems, content: contentItems }).from(readerLibraryItems).innerJoin(contentItems, eq(readerLibraryItems.contentItemId, contentItems.id)).where(and(eq(readerLibraryItems.publicationId, publicationId), eq(readerLibraryItems.userId, userId), eq(contentItems.publicationId, publicationId))).orderBy(desc(readerLibraryItems.updatedAt));
+}
+
+export async function saveReaderLibraryItem(publicationId: number, userId: number, contentItemId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const content = await db.select({ id: contentItems.id }).from(contentItems).where(and(eq(contentItems.id, contentItemId), eq(contentItems.publicationId, publicationId), eq(contentItems.status, "published"))).limit(1);
+  if (!content[0]) throw new Error("Este conteúdo não está disponível nesta publicação.");
+  await db.insert(readerLibraryItems).values({ publicationId, userId, contentItemId }).onDuplicateKeyUpdate({ set: { status: "saved" } });
+  return { success: true as const };
 }
 
 export async function searchPublicationContent(publicationId: number, query: string) {

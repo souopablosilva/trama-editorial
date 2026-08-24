@@ -136,6 +136,7 @@
 - [ ] Validar no Preview as rotas centrais e contextuais em ambas as publicações sem cruzamento de contexto.
 - [ ] Implementar a frente de Descoberta e SEO com metadados sociais, canônicos, sitemap, feeds, busca e recomendações por publicação.
 - [x] Persistir metadados SEO por conteúdo, atualizar metatags públicas no cliente e expor sitemap, RSS, busca e relações isoladas por publicação.
+- [ ] Implementar membros leitores e biblioteca pessoal isolada por publicação, com conteúdos salvos e preferências de leitura.
 - [ ] Corrigir a resolução da rota /p/{slug}/admin, que atualmente não carrega a publicação contextual.
 - [ ] Validar e documentar a migração multiblog completa, incluindo trilhas, assinantes, leads e configurações sem registros órfãos.
 - [ ] Adicionar testes e consultas de verificação da integridade do acervo e das configurações após a migração inicial.

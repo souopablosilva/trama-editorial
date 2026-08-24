@@ -113,6 +113,19 @@ export const contentItems = mysqlTable("contentItems", {
 
 export type ContentItem = typeof contentItems.$inferSelect;
 
+/** Private saved-reading library; every record is explicitly constrained to one publication context. */
+export const readerLibraryItems = mysqlTable("readerLibraryItems", {
+  id: int("id").autoincrement().primaryKey(),
+  publicationId: int("publicationId").notNull(),
+  userId: int("userId").notNull(),
+  contentItemId: int("contentItemId").notNull(),
+  status: mysqlEnum("status", ["saved", "completed"]).default("saved").notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, (table) => [uniqueIndex("reader_library_publication_user_content_unique").on(table.publicationId, table.userId, table.contentItemId), index("reader_library_user_publication_idx").on(table.userId, table.publicationId)]);
+
+export type ReaderLibraryItem = typeof readerLibraryItems.$inferSelect;
+
 /** Immutable snapshots created whenever a publication member saves editorial content. */
 export const contentRevisions = mysqlTable("contentRevisions", {
   id: int("id").autoincrement().primaryKey(),
