@@ -26,6 +26,7 @@ vi.mock("@/lib/trpc", () => ({
       getBySlug: { useQuery: () => mocks.detailResult },
     },
     navigation: { list: { useQuery: () => mocks.navigationResult } },
+    publications: { navigation: { useQuery: () => mocks.navigationResult } },
   },
 }));
 

@@ -7,12 +7,15 @@ import { DEFAULT_NAVIGATION_ITEMS } from "@shared/navigation";
 type PublicHeaderProps = {
   onAnchor?: (id: string) => void;
   showActions?: boolean;
+  publicationSlug?: string;
 };
 
-export default function PublicHeader({ onAnchor, showActions = false }: PublicHeaderProps) {
+export default function PublicHeader({ onAnchor, showActions = false, publicationSlug }: PublicHeaderProps) {
   const [, setLocation] = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
-  const { data } = trpc.navigation.list.useQuery();
+  const publicationNavigation = trpc.publications.navigation.useQuery({ publicationSlug: publicationSlug ?? "" }, { enabled: Boolean(publicationSlug) });
+  const legacyNavigation = trpc.navigation.list.useQuery(undefined, { enabled: !publicationSlug });
+  const data = publicationSlug ? publicationNavigation.data : legacyNavigation.data;
   const items = data ?? DEFAULT_NAVIGATION_ITEMS;
   const news = items.find((item) => item.key === "news");
   const pro = items.find((item) => item.key === "pro");

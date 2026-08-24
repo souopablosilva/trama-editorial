@@ -138,6 +138,7 @@
 - [x] Persistir metadados SEO por conteúdo, atualizar metatags públicas no cliente e expor sitemap, RSS, busca e relações isoladas por publicação.
 - [ ] Implementar membros leitores e biblioteca pessoal isolada por publicação, com conteúdos salvos e preferências de leitura.
 - [x] Integrar sem perda a experiência paralela da home de publicação com a fundação local da biblioteca pessoal.
+- [x] Corrigir a mistura de itens de navegação de publicações distintas na home raiz do Tutoriais de IA.
 - [ ] Corrigir a resolução da rota /p/{slug}/admin, que atualmente não carrega a publicação contextual.
 - [ ] Validar e documentar a migração multiblog completa, incluindo trilhas, assinantes, leads e configurações sem registros órfãos.
 - [ ] Adicionar testes e consultas de verificação da integridade do acervo e das configurações após a migração inicial.

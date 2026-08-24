@@ -152,7 +152,7 @@ export default function Home() {
 
   return (
     <div className="min-h-screen overflow-x-hidden bg-[#FFF9ED] text-[#172126]">
-      <PublicHeader onAnchor={scrollTo} showActions />
+      <PublicHeader onAnchor={scrollTo} showActions publicationSlug="tutoriais-de-ia" />
 
       <main>
         <section id="inicio" className="relative overflow-hidden bg-[#172126] pb-16 pt-16 text-white sm:pb-22 sm:pt-24">
