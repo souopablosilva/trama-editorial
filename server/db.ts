@@ -317,6 +317,37 @@ export async function serializeCatalogTags(value: string) {
   return requested.map((tag) => known.get(tag.toLocaleLowerCase("pt-BR"))!).join(", ");
 }
 
+export async function listPublicationContentTags(publicationId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const existing = await db.select({ name: contentTags.name, slug: contentTags.slug }).from(contentTags).where(eq(contentTags.publicationId, publicationId));
+  if (!existing.length) {
+    await db.insert(contentTags).values(defaultContentTags.map(([group, name]) => ({ publicationId, group, name, slug: tagSlug(name) })));
+  }
+  return db.select().from(contentTags).where(eq(contentTags.publicationId, publicationId)).orderBy(asc(contentTags.group), asc(contentTags.name));
+}
+
+export async function createPublicationContentTag(publicationId: number, input: { name: string; group: string }) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const name = input.name.trim().replace(/\s+/g, " ");
+  const slug = tagSlug(name);
+  const existing = await db.select({ id: contentTags.id }).from(contentTags).where(and(eq(contentTags.publicationId, publicationId), or(eq(contentTags.name, name), eq(contentTags.slug, slug)))).limit(1);
+  if (existing.length) throw new Error("Esta tag já existe no catálogo deste blog.");
+  await db.insert(contentTags).values({ publicationId, name, slug, group: input.group.trim() });
+  return { success: true as const };
+}
+
+export async function serializePublicationCatalogTags(publicationId: number, value: string) {
+  const requested = parseContentTags(value);
+  if (!requested.length) return "";
+  const catalog = await listPublicationContentTags(publicationId);
+  const known = new Map(catalog.map((tag) => [tag.name.toLocaleLowerCase("pt-BR"), tag.name]));
+  const unknown = requested.find((tag) => !known.has(tag.toLocaleLowerCase("pt-BR")));
+  if (unknown) throw new Error(`A tag “${unknown}” não pertence ao catálogo deste blog.`);
+  return requested.map((tag) => known.get(tag.toLocaleLowerCase("pt-BR"))!).join(", ");
+}
+
 export async function listPublishedContent(type?: ContentInput["type"], category?: string) {
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível no momento.");

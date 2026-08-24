@@ -8,6 +8,7 @@ import {
   createContentItem,
   createPublicationContentItem,
   createContentTag,
+  createPublicationContentTag,
   createPublication,
   createLearningPath,
   createNewsletterSubscriber,
@@ -28,6 +29,7 @@ import {
   listPublicationsForUser,
   listContentRelationsForAdmin,
   listContentTags,
+  listPublicationContentTags,
   listNavigationItemsForAdmin,
   listLearningPathsForAdmin,
   listNewsletterSubscribers,
@@ -38,6 +40,7 @@ import {
   listPublishedWorkflows,
   listTeamInterestLeads,
   serializeCatalogTags,
+  serializePublicationCatalogTags,
   setContentScheduleTask,
   replaceContentRelations,
   updateContentItem,
@@ -139,6 +142,11 @@ async function prepareEditorialInput(input: EditorialInput) {
   return { ...content, ...(scheduledFor ? { scheduledFor: new Date(scheduledFor) } : {}), tags: await serializeCatalogTags(input.tags) };
 }
 
+async function preparePublicationEditorialInput(publicationId: number, input: EditorialInput) {
+  const { scheduledFor, ...content } = input;
+  return { ...content, ...(scheduledFor ? { scheduledFor: new Date(scheduledFor) } : {}), tags: await serializePublicationCatalogTags(publicationId, input.tags) };
+}
+
 async function requirePublicationRole(userId: number, publicationSlug: string, allowed: Array<"owner" | "editor" | "author">) {
   const membership = await getPublicationMembership(publicationSlug, userId);
   if (!membership || !allowed.includes(membership.role)) throw new Error("Você não tem permissão para operar esta publicação.");
@@ -232,7 +240,7 @@ export const appRouter = router({
       await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor", "author"]);
       const publication = await getPublicationBySlug(input.publicationSlug);
       if (!publication) throw new Error("Publicação não encontrada.");
-      return createPublicationContentItem(publication.id, await prepareEditorialInput(input.content));
+      return createPublicationContentItem(publication.id, await preparePublicationEditorialInput(publication.id, input.content));
     }),
     contentForAdmin: adminProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(120), contentId: z.number().int().positive() })).query(async ({ ctx, input }) => {
       await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor", "author"]);
@@ -243,7 +251,17 @@ export const appRouter = router({
       await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor"]);
       const publication = await getPublicationBySlug(input.publicationSlug);
       if (!publication) throw new Error("Publicação não encontrada.");
-      return updatePublicationContentItem(publication.id, input.contentId, await prepareEditorialInput(input.content));
+      return updatePublicationContentItem(publication.id, input.contentId, await preparePublicationEditorialInput(publication.id, input.content));
+    }),
+    tags: publicProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(120) })).query(async ({ input }) => {
+      const publication = await getPublicationBySlug(input.publicationSlug);
+      return publication ? listPublicationContentTags(publication.id) : [];
+    }),
+    createTag: adminProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(120), name: z.string().trim().min(2).max(100), group: z.string().trim().min(2).max(80) })).mutation(async ({ ctx, input }) => {
+      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor"]);
+      const publication = await getPublicationBySlug(input.publicationSlug);
+      if (!publication) throw new Error("Publicação não encontrada.");
+      return createPublicationContentTag(publication.id, input);
     }),
     navigation: publicProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(120) })).query(async ({ input }) => {
       const publication = await getPublicationBySlug(input.publicationSlug);
