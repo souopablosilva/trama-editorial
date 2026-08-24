@@ -4,11 +4,13 @@ const dbMocks = vi.hoisted(() => ({
   createNewsletterSubscriber: vi.fn(),
   createTeamInterestLead: vi.fn(),
   createPublication: vi.fn(),
+  createPublicationLearningPath: vi.fn(),
   updatePublication: vi.fn(),
   getPublicationBySlug: vi.fn(),
   getPublicationMembership: vi.fn(),
   listPublicationContent: vi.fn(),
   listPublicationLearningPaths: vi.fn(),
+  listPublicationLearningPathsForAdmin: vi.fn(),
   getPublicationContentBySlug: vi.fn(),
   getPublicationLearningPathBySlug: vi.fn(),
   listPublicationsForUser: vi.fn(),
@@ -27,6 +29,7 @@ const dbMocks = vi.hoisted(() => ({
   updateContentItem: vi.fn(),
   archiveContentItem: vi.fn(),
   archiveLearningPath: vi.fn(),
+  archivePublicationLearningPath: vi.fn(),
   listTeamInterestLeads: vi.fn(),
   listNewsletterSubscribers: vi.fn(),
   listPublicNavigationItems: vi.fn(),
@@ -122,6 +125,15 @@ describe("public lead capture", () => {
 
     dbMocks.getPublicationMembership.mockResolvedValueOnce(undefined);
     await expect(appRouter.createCaller(adminCtx).publications.createContent({ publicationSlug: "blog-independente", content: { type: "guide", status: "draft", title: "Conteúdo isolado", slug: "conteudo-isolado", summary: "Resumo suficiente para o teste de autorização contextual.", body: "Texto para assegurar que a criação não ultrapasse a fronteira desta publicação.", richContent: "", category: "Operações", tools: "", level: "Aplicando", duration: "5 min", artifact: "Teste", ...workflowArtifacts, featured: false } })).rejects.toThrow("permissão");
+  });
+
+  it("keeps administrative learning paths inside the selected publication", async () => {
+    const publication = { id: 12, slug: "blog-de-produto", name: "Blog de produto", description: "Pesquisa e decisões de produto." };
+    dbMocks.getPublicationMembership.mockResolvedValueOnce({ publication, role: "editor" });
+    dbMocks.getPublicationBySlug.mockResolvedValueOnce(publication);
+    dbMocks.listPublicationLearningPathsForAdmin.mockResolvedValueOnce([{ id: 41, publicationId: 12, title: "Jornada de produto", items: [] }]);
+    await expect(appRouter.createCaller(adminCtx).publications.adminLearningPaths({ publicationSlug: "blog-de-produto" })).resolves.toHaveLength(1);
+    expect(dbMocks.listPublicationLearningPathsForAdmin).toHaveBeenCalledWith(12);
   });
 
   it("exposes only public editorial content by selected type", async () => {
