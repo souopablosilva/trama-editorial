@@ -5,6 +5,7 @@ export const O_CAFE_PUBLICATION = {
   logoUrl: null,
   coverImageUrl: null,
   theme: JSON.stringify({
+    home: "ocafe-notebook",
     design: "caderno-de-campo-brasileiro",
     accent: "#B8472E",
     background: "#F7F2E8",

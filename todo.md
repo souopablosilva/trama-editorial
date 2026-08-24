@@ -148,3 +148,10 @@
 - [ ] Verificar se a conta autenticada coincide com a identidade proprietária configurada no ambiente do projeto.
 - [ ] Distinguir ausência de dados de falha de interface consultando a lista de publicações autenticada.
 - [ ] Corrigir o bootstrap ou a associação de proprietária e validar o card no Backoffice.
+- [ ] Validar que o painel central do Trama CMS permanece em `/admin` e que O café que te dei possui área administrativa contextual própria.
+- [ ] Revisar e configurar a identidade, navegação, posts e páginas de O café que te dei de modo isolado.
+- [ ] Auditar os blocos e os ativos da home editorial já criada para O café que te dei.
+- [ ] Modelar uma configuração de home personalizada por publicação, sem impor um template único do CMS.
+- [ ] Implementar a home exclusiva de O café que te dei dentro da rota pública do Trama CMS.
+- [ ] Adicionar controles administrativos para selecionar e editar uma home própria por publicação.
+- [ ] Validar o isolamento visual e de conteúdo entre a home de café e os demais blogs.
