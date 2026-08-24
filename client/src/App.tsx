@@ -6,6 +6,7 @@ import ErrorBoundary from "./components/ErrorBoundary";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import Admin from "./pages/Admin";
 import ContentDetail from "./pages/ContentDetail";
+import PublicationContentDetail from "./pages/PublicationContentDetail";
 import ContentPreview from "./pages/ContentPreview";
 import Home from "./pages/Home";
 import { LearningPathDetailPage, LearningPathsPage, TopicDetailPage, TopicsPage } from "./pages/LearningPaths";
@@ -37,6 +38,7 @@ function Router() {
       <Route path={"/admin/publicacoes/:publicationSlug"} component={PublicationWorkspace} />
       <Route path={"/admin/trilhas"} component={LearningPathsAdmin} />
       <Route path={"/p/:publicationSlug"} component={PublicationPublic} />
+      <Route path={"/p/:publicationSlug/conteudo/:slug"} component={PublicationContentDetail} />
       <Route path={"/404"} component={NotFound} />
       {/* Final fallback route */}
       <Route component={NotFound} />

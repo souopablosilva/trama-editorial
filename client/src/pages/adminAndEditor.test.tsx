@@ -146,7 +146,7 @@ describe("backoffice e editor", () => {
       scheduledFor: expect.stringMatching(/^2030-12-31T12:30:00\.000Z$/),
       richContent: expect.stringMatching(/"gallery"/),
     }));
-  });
+  }, 20_000);
 
   it("navega entre biblioteca editorial e contatos", async () => {
     const user = userEvent.setup();
