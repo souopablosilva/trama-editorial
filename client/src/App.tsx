@@ -4,13 +4,11 @@ import NotFound from "@/pages/NotFound";
 import { Redirect, Route, Switch } from "wouter";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { ThemeProvider } from "./contexts/ThemeContext";
-import Admin from "./pages/Admin";
 import ContentDetail from "./pages/ContentDetail";
 import PublicationContentDetail from "./pages/PublicationContentDetail";
 import ContentPreview from "./pages/ContentPreview";
 import Home from "./pages/Home";
 import { LearningPathDetailPage, LearningPathsPage, TopicDetailPage, TopicsPage } from "./pages/LearningPaths";
-import LearningPathsAdmin from "./pages/LearningPathsAdmin";
 import PublicationPublic from "./pages/PublicationPublic";
 import { PublicationManager, PublicationWorkspace } from "./pages/PublicationManager";
 import PublicationEditor from "./pages/PublicationEditor";
@@ -44,8 +42,8 @@ function Router() {
       <Route path={"/conteudo/:slug"} component={ContentDetail} />
       <Route path={"/preview/:previewId"} component={ContentPreview} />
       <Route path={"/admin"} component={PublicationManager} />
-      <Route path={"/admin/editorial-legado"} component={Admin} />
-      <Route path={"/admin/trilhas"} component={LearningPathsAdmin} />
+      <Route path={"/admin/editorial-legado"}><Redirect to="/admin" /></Route>
+      <Route path={"/admin/trilhas"}><Redirect to="/admin" /></Route>
       <Route path={"/p/:publicationSlug/admin"} component={PublicationWorkspace} />
       <Route path={"/p/:publicationSlug/admin/conteudo"} component={PublicationContentManager} />
       <Route path={"/p/:publicationSlug/admin/editor"} component={PublicationEditor} />
