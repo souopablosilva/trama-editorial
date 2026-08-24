@@ -1,7 +1,7 @@
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import NotFound from "@/pages/NotFound";
-import { Route, Switch } from "wouter";
+import { Redirect, Route, Switch } from "wouter";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import Admin from "./pages/Admin";
@@ -38,17 +38,23 @@ function Router() {
       <Route path={"/equipes"} component={TeamsPage} />
       <Route path={"/conteudo/:slug"} component={ContentDetail} />
       <Route path={"/preview/:previewId"} component={ContentPreview} />
-      <Route path={"/admin"} component={Admin} />
-      <Route path={"/admin/publicacoes"} component={PublicationManager} />
-      <Route path={"/admin/publicacoes/:publicationSlug/editor"} component={PublicationEditor} />
-      <Route path={"/admin/publicacoes/:publicationSlug/navegacao"} component={PublicationNavigation} />
-      <Route path={"/admin/publicacoes/:publicationSlug/configuracoes"} component={PublicationSettings} />
-      <Route path={"/admin/publicacoes/:publicationSlug/trilhas"} component={PublicationPathsAdmin} />
-      <Route path={"/admin/publicacoes/:publicationSlug"} component={PublicationWorkspace} />
+      <Route path={"/admin"} component={PublicationManager} />
+      <Route path={"/admin/editorial-legado"} component={Admin} />
       <Route path={"/admin/trilhas"} component={LearningPathsAdmin} />
-      <Route path={"/p/:publicationSlug"} component={PublicationPublic} />
-      <Route path={"/p/:publicationSlug/trilhas"} component={PublicationLearningPaths} />
+      <Route path={"/p/:publicationSlug/admin"} component={PublicationWorkspace} />
+      <Route path={"/p/:publicationSlug/admin/editor"} component={PublicationEditor} />
+      <Route path={"/p/:publicationSlug/admin/navegacao"} component={PublicationNavigation} />
+      <Route path={"/p/:publicationSlug/admin/configuracoes"} component={PublicationSettings} />
+      <Route path={"/p/:publicationSlug/admin/trilhas"} component={PublicationPathsAdmin} />
       <Route path={"/p/:publicationSlug/conteudo/:slug"} component={PublicationContentDetail} />
+      <Route path={"/p/:publicationSlug/trilhas"} component={PublicationLearningPaths} />
+      <Route path={"/p/:publicationSlug"} component={PublicationPublic} />
+      <Route path={"/admin/publicacoes"}><Redirect to="/admin" /></Route>
+      <Route path={"/admin/publicacoes/:publicationSlug/editor"}>{({ publicationSlug }) => <Redirect to={`/p/${publicationSlug}/admin/editor`} />}</Route>
+      <Route path={"/admin/publicacoes/:publicationSlug/navegacao"}>{({ publicationSlug }) => <Redirect to={`/p/${publicationSlug}/admin/navegacao`} />}</Route>
+      <Route path={"/admin/publicacoes/:publicationSlug/configuracoes"}>{({ publicationSlug }) => <Redirect to={`/p/${publicationSlug}/admin/configuracoes`} />}</Route>
+      <Route path={"/admin/publicacoes/:publicationSlug/trilhas"}>{({ publicationSlug }) => <Redirect to={`/p/${publicationSlug}/admin/trilhas`} />}</Route>
+      <Route path={"/admin/publicacoes/:publicationSlug"}>{({ publicationSlug }) => <Redirect to={`/p/${publicationSlug}/admin`} />}</Route>
       <Route path={"/404"} component={NotFound} />
       {/* Final fallback route */}
       <Route component={NotFound} />

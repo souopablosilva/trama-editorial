@@ -130,6 +130,11 @@
 - [ ] Adicionar central de status, saúde da publicação e alertas operacionais.
 - [ ] Cobrir as vinte capacidades com testes e sincronizar cada incremento concluído ao GitHub.
 - [x] Validar a publicação o-cafe-que-te-dei, seu workspace e o isolamento administrativo e público em relação ao Tutoriais de IA.
+- [ ] Reestruturar /admin como painel central do Trama CMS e mover os painéis de publicação para /p/{slug}/admin.
+- [ ] Criar redirecionamentos compatíveis das rotas administrativas legadas por publicação.
+- [ ] Preparar a resolução de painel administrativo por domínio personalizado, com fallback por slug para a prévia.
+- [ ] Validar no Preview as rotas centrais e contextuais em ambas as publicações sem cruzamento de contexto.
+- [ ] Corrigir a resolução da rota /p/{slug}/admin, que atualmente não carrega a publicação contextual.
 - [ ] Validar e documentar a migração multiblog completa, incluindo trilhas, assinantes, leads e configurações sem registros órfãos.
 - [ ] Adicionar testes e consultas de verificação da integridade do acervo e das configurações após a migração inicial.
 - [ ] Conectar o backoffice multiblog à biblioteca, edição de itens existentes, navegação, trilhas, tags e módulos administrativos da publicação selecionada.
