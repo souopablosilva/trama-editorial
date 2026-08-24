@@ -129,7 +129,7 @@
 - [ ] Adicionar auditoria de ações administrativas, histórico de configuração e retenção de dados.
 - [ ] Adicionar central de status, saúde da publicação e alertas operacionais.
 - [ ] Cobrir as vinte capacidades com testes e sincronizar cada incremento concluído ao GitHub.
-- [ ] Validar a publicação o-cafe-que-te-dei, seu workspace e o isolamento administrativo e público em relação ao Tutoriais de IA.
+- [x] Validar a publicação o-cafe-que-te-dei, seu workspace e o isolamento administrativo e público em relação ao Tutoriais de IA.
 - [ ] Validar e documentar a migração multiblog completa, incluindo trilhas, assinantes, leads e configurações sem registros órfãos.
 - [ ] Adicionar testes e consultas de verificação da integridade do acervo e das configurações após a migração inicial.
 - [ ] Conectar o backoffice multiblog à biblioteca, edição de itens existentes, navegação, trilhas, tags e módulos administrativos da publicação selecionada.
