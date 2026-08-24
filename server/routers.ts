@@ -14,6 +14,7 @@ import {
   createTeamInterestLead,
   getContentSchedule,
   getPublicationBySlug,
+  getPublicationMembership,
   getPublicationContentBySlug,
   getPublicationContentForAdmin,
   getPublicationLearningPathBySlug,
@@ -138,6 +139,12 @@ async function prepareEditorialInput(input: EditorialInput) {
   return { ...content, ...(scheduledFor ? { scheduledFor: new Date(scheduledFor) } : {}), tags: await serializeCatalogTags(input.tags) };
 }
 
+async function requirePublicationRole(userId: number, publicationSlug: string, allowed: Array<"owner" | "editor" | "author">) {
+  const membership = await getPublicationMembership(publicationSlug, userId);
+  if (!membership || !allowed.includes(membership.role)) throw new Error("Você não tem permissão para operar esta publicação.");
+  return membership;
+}
+
 async function createPublicationSchedule(contentId: number, scheduledFor: Date, cookieHeader: string | undefined) {
   const sessionToken = parseCookie(cookieHeader ?? "")[COOKIE_NAME] ?? "";
   const job = await createHeartbeatJob({
@@ -209,26 +216,31 @@ export const appRouter = router({
     }),
     mine: adminProcedure.query(({ ctx }) => listPublicationsForUser(ctx.user.id)),
     create: adminProcedure.input(publicationInputSchema).mutation(({ ctx, input }) => createPublication(input, ctx.user.id)),
-    update: adminProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(120), publication: publicationInputSchema.omit({ slug: true }) })).mutation(async ({ input }) => {
+    update: adminProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(120), publication: publicationInputSchema.omit({ slug: true }) })).mutation(async ({ ctx, input }) => {
+      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner"]);
       const publication = await getPublicationBySlug(input.publicationSlug);
       if (!publication) throw new Error("Publicação não encontrada.");
       return updatePublication(publication.id, { ...input.publication, slug: publication.slug });
     }),
-    adminContent: adminProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(120) })).query(async ({ input }) => {
+    adminContent: adminProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(120) })).query(async ({ ctx, input }) => {
+      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor", "author"]);
       const publication = await getPublicationBySlug(input.publicationSlug);
       if (!publication) return [];
       return listPublicationContentForAdmin(publication.id);
     }),
-    createContent: adminProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(120), content: contentInputSchema })).mutation(async ({ input }) => {
+    createContent: adminProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(120), content: contentInputSchema })).mutation(async ({ ctx, input }) => {
+      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor", "author"]);
       const publication = await getPublicationBySlug(input.publicationSlug);
       if (!publication) throw new Error("Publicação não encontrada.");
       return createPublicationContentItem(publication.id, await prepareEditorialInput(input.content));
     }),
-    contentForAdmin: adminProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(120), contentId: z.number().int().positive() })).query(async ({ input }) => {
+    contentForAdmin: adminProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(120), contentId: z.number().int().positive() })).query(async ({ ctx, input }) => {
+      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor", "author"]);
       const publication = await getPublicationBySlug(input.publicationSlug);
       return publication ? getPublicationContentForAdmin(publication.id, input.contentId) : undefined;
     }),
-    updateContent: adminProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(120), contentId: z.number().int().positive(), content: contentInputSchema })).mutation(async ({ input }) => {
+    updateContent: adminProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(120), contentId: z.number().int().positive(), content: contentInputSchema })).mutation(async ({ ctx, input }) => {
+      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor"]);
       const publication = await getPublicationBySlug(input.publicationSlug);
       if (!publication) throw new Error("Publicação não encontrada.");
       return updatePublicationContentItem(publication.id, input.contentId, await prepareEditorialInput(input.content));
@@ -237,11 +249,13 @@ export const appRouter = router({
       const publication = await getPublicationBySlug(input.publicationSlug);
       return publication ? listPublicationNavigationItems(publication.id) : [];
     }),
-    adminNavigation: adminProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(120) })).query(async ({ input }) => {
+    adminNavigation: adminProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(120) })).query(async ({ ctx, input }) => {
+      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor"]);
       const publication = await getPublicationBySlug(input.publicationSlug);
       return publication ? listPublicationNavigationItems(publication.id, true) : [];
     }),
-    updateNavigation: adminProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(120), items: navigationUpdateSchema })).mutation(async ({ input }) => {
+    updateNavigation: adminProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(120), items: navigationUpdateSchema })).mutation(async ({ ctx, input }) => {
+      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor"]);
       const publication = await getPublicationBySlug(input.publicationSlug);
       if (!publication) throw new Error("Publicação não encontrada.");
       return updatePublicationNavigationItems(publication.id, input.items);

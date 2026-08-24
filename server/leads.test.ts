@@ -4,7 +4,9 @@ const dbMocks = vi.hoisted(() => ({
   createNewsletterSubscriber: vi.fn(),
   createTeamInterestLead: vi.fn(),
   createPublication: vi.fn(),
+  updatePublication: vi.fn(),
   getPublicationBySlug: vi.fn(),
+  getPublicationMembership: vi.fn(),
   listPublicationContent: vi.fn(),
   listPublicationLearningPaths: vi.fn(),
   getPublicationContentBySlug: vi.fn(),
@@ -108,6 +110,18 @@ describe("public lead capture", () => {
 
     await expect(appRouter.createCaller(ctx).publications.content({ publicationSlug: "blog-independente", type: "guide" })).resolves.toEqual(content);
     expect(dbMocks.listPublicationContent).toHaveBeenCalledWith(9, "guide", undefined);
+  });
+
+  it("enforces contextual publication roles before operating a blog", async () => {
+    const publication = { id: 9, slug: "blog-independente", name: "Blog independente", description: "Uma publicação com acervo editorial isolado e próprio." };
+    const menu = [
+      { key: "news", status: "published", sortOrder: 10 }, { key: "guides", status: "published", sortOrder: 20 }, { key: "workflows", status: "published", sortOrder: 30 }, { key: "paths", status: "published", sortOrder: 40 }, { key: "pro", status: "published", sortOrder: 50 }, { key: "teams", status: "published", sortOrder: 60 },
+    ];
+    dbMocks.getPublicationMembership.mockResolvedValueOnce({ publication, role: "author" });
+    await expect(appRouter.createCaller(adminCtx).publications.updateNavigation({ publicationSlug: "blog-independente", items: menu })).rejects.toThrow("permissão");
+
+    dbMocks.getPublicationMembership.mockResolvedValueOnce(undefined);
+    await expect(appRouter.createCaller(adminCtx).publications.createContent({ publicationSlug: "blog-independente", content: { type: "guide", status: "draft", title: "Conteúdo isolado", slug: "conteudo-isolado", summary: "Resumo suficiente para o teste de autorização contextual.", body: "Texto para assegurar que a criação não ultrapasse a fronteira desta publicação.", richContent: "", category: "Operações", tools: "", level: "Aplicando", duration: "5 min", artifact: "Teste", ...workflowArtifacts, featured: false } })).rejects.toThrow("permissão");
   });
 
   it("exposes only public editorial content by selected type", async () => {
