@@ -3,7 +3,10 @@ import { drizzle } from "drizzle-orm/mysql2";
 import {
   contentItems,
   contentRelations,
+  contentRevisions,
   contentTags,
+  editorialNotes,
+  editorialReviews,
   ContentItem,
   InsertUser,
   learningPathItems,
@@ -577,6 +580,43 @@ export async function getPublicationContentForAdmin(publicationId: number, conte
   if (!db) throw new Error("Banco de dados indisponível no momento.");
   const result = await db.select().from(contentItems).where(and(eq(contentItems.id, contentId), eq(contentItems.publicationId, publicationId))).limit(1);
   return result[0];
+}
+
+export async function listContentRevisions(publicationId: number, contentItemId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  return db.select().from(contentRevisions).where(and(eq(contentRevisions.publicationId, publicationId), eq(contentRevisions.contentItemId, contentItemId))).orderBy(desc(contentRevisions.version));
+}
+
+export async function createContentRevision(input: { publicationId: number; contentItemId: number; snapshot: string; authorUserId: number; changeNote?: string | null }) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const latest = await db.select({ version: contentRevisions.version }).from(contentRevisions).where(and(eq(contentRevisions.publicationId, input.publicationId), eq(contentRevisions.contentItemId, input.contentItemId))).orderBy(desc(contentRevisions.version)).limit(1);
+  const version = (latest[0]?.version ?? 0) + 1;
+  await db.insert(contentRevisions).values({ ...input, version, changeNote: input.changeNote || null });
+  return { success: true as const, version };
+}
+
+export async function listEditorialNotes(publicationId: number, contentItemId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  return db.select().from(editorialNotes).where(and(eq(editorialNotes.publicationId, publicationId), eq(editorialNotes.contentItemId, contentItemId))).orderBy(desc(editorialNotes.createdAt));
+}
+
+export async function createEditorialNote(input: { publicationId: number; contentItemId: number; authorUserId: number; message: string }) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  await db.insert(editorialNotes).values(input);
+  return { success: true as const };
+}
+
+export async function updateEditorialReview(input: { publicationId: number; contentItemId: number; status: "needs_review" | "changes_requested" | "approved"; requestedByUserId: number; reviewerUserId?: number | null; feedback?: string | null; reviewedAt?: Date | null }) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const existing = await db.select({ id: editorialReviews.id }).from(editorialReviews).where(eq(editorialReviews.contentItemId, input.contentItemId)).limit(1);
+  if (existing[0]) await db.update(editorialReviews).set({ status: input.status, reviewerUserId: input.reviewerUserId ?? null, feedback: input.feedback ?? null, reviewedAt: input.reviewedAt ?? null }).where(eq(editorialReviews.id, existing[0].id));
+  else await db.insert(editorialReviews).values(input);
+  return { success: true as const };
 }
 
 export async function updatePublicationContentItem(publicationId: number, contentId: number, input: ContentInput) {

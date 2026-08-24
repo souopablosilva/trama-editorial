@@ -106,6 +106,44 @@ export const contentItems = mysqlTable("contentItems", {
 
 export type ContentItem = typeof contentItems.$inferSelect;
 
+/** Immutable snapshots created whenever a publication member saves editorial content. */
+export const contentRevisions = mysqlTable("contentRevisions", {
+  id: int("id").autoincrement().primaryKey(),
+  publicationId: int("publicationId").notNull(),
+  contentItemId: int("contentItemId").notNull(),
+  version: int("version").notNull(),
+  snapshot: longtext("snapshot").notNull(),
+  changeNote: varchar("changeNote", { length: 500 }),
+  authorUserId: int("authorUserId"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, (table) => [uniqueIndex("content_revisions_content_version_unique").on(table.contentItemId, table.version), index("content_revisions_publication_content_idx").on(table.publicationId, table.contentItemId)]);
+
+/** Private editorial discussion that never enters the public content document. */
+export const editorialNotes = mysqlTable("editorialNotes", {
+  id: int("id").autoincrement().primaryKey(),
+  publicationId: int("publicationId").notNull(),
+  contentItemId: int("contentItemId").notNull(),
+  authorUserId: int("authorUserId").notNull(),
+  message: text("message").notNull(),
+  resolvedAt: timestamp("resolvedAt"),
+  resolvedByUserId: int("resolvedByUserId"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, (table) => [index("editorial_notes_publication_content_idx").on(table.publicationId, table.contentItemId), index("editorial_notes_open_idx").on(table.contentItemId, table.resolvedAt)]);
+
+/** Explicit handoff state between authors, editors and publication owners. */
+export const editorialReviews = mysqlTable("editorialReviews", {
+  id: int("id").autoincrement().primaryKey(),
+  publicationId: int("publicationId").notNull(),
+  contentItemId: int("contentItemId").notNull(),
+  status: mysqlEnum("status", ["needs_review", "changes_requested", "approved"]).default("needs_review").notNull(),
+  requestedByUserId: int("requestedByUserId").notNull(),
+  reviewerUserId: int("reviewerUserId"),
+  feedback: text("feedback"),
+  reviewedAt: timestamp("reviewedAt"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, (table) => [uniqueIndex("editorial_reviews_content_unique").on(table.contentItemId), index("editorial_reviews_publication_status_idx").on(table.publicationId, table.status)]);
+
 /** Curated learning journeys that connect News, guides and workflows by outcome. */
 export const learningPaths = mysqlTable("learningPaths", {
   id: int("id").autoincrement().primaryKey(),

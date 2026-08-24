@@ -8,6 +8,8 @@ import {
   archivePublicationLearningPath,
   createContentItem,
   createPublicationContentItem,
+  createContentRevision,
+  createEditorialNote,
   createContentTag,
   createPublicationContentTag,
   createPublication,
@@ -20,6 +22,8 @@ import {
   getPublicationMembership,
   getPublicationContentBySlug,
   getPublicationContentForAdmin,
+  listContentRevisions,
+  listEditorialNotes,
   getPublicationLearningPathBySlug,
   getPublishedLearningPathBySlug,
   getPublishedContentBySlug,
@@ -50,6 +54,7 @@ import {
   updatePublicationNavigationItems,
   updatePublication,
   updatePublicationContentItem,
+  updateEditorialReview,
   updateLearningPath,
   updateNavigationItems,
 } from "./db";
@@ -271,7 +276,32 @@ export const appRouter = router({
       await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor"]);
       const publication = await getPublicationBySlug(input.publicationSlug);
       if (!publication) throw new Error("Publicação não encontrada.");
-      return updatePublicationContentItem(publication.id, input.contentId, await preparePublicationEditorialInput(publication.id, input.content));
+      const updated = await updatePublicationContentItem(publication.id, input.contentId, await preparePublicationEditorialInput(publication.id, input.content));
+      const snapshot = await getPublicationContentForAdmin(publication.id, input.contentId);
+      if (snapshot) await createContentRevision({ publicationId: publication.id, contentItemId: input.contentId, snapshot: JSON.stringify(snapshot), authorUserId: ctx.user.id, changeNote: "Atualização editorial" });
+      return updated;
+    }),
+    revisions: adminProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(120), contentId: z.number().int().positive() })).query(async ({ ctx, input }) => {
+      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor", "author"]);
+      const publication = await getPublicationBySlug(input.publicationSlug);
+      return publication ? listContentRevisions(publication.id, input.contentId) : [];
+    }),
+    createNote: adminProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(120), contentId: z.number().int().positive(), message: z.string().trim().min(2).max(5000) })).mutation(async ({ ctx, input }) => {
+      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor", "author"]);
+      const publication = await getPublicationBySlug(input.publicationSlug);
+      if (!publication) throw new Error("Publicação não encontrada.");
+      return createEditorialNote({ publicationId: publication.id, contentItemId: input.contentId, authorUserId: ctx.user.id, message: input.message });
+    }),
+    notes: adminProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(120), contentId: z.number().int().positive() })).query(async ({ ctx, input }) => {
+      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor", "author"]);
+      const publication = await getPublicationBySlug(input.publicationSlug);
+      return publication ? listEditorialNotes(publication.id, input.contentId) : [];
+    }),
+    review: adminProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(120), contentId: z.number().int().positive(), status: z.enum(["needs_review", "changes_requested", "approved"]), feedback: z.string().trim().max(5000).optional() })).mutation(async ({ ctx, input }) => {
+      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor"]);
+      const publication = await getPublicationBySlug(input.publicationSlug);
+      if (!publication) throw new Error("Publicação não encontrada.");
+      return updateEditorialReview({ publicationId: publication.id, contentItemId: input.contentId, status: input.status, requestedByUserId: ctx.user.id, reviewerUserId: ctx.user.id, feedback: input.feedback ?? null, reviewedAt: input.status === "needs_review" ? null : new Date() });
     }),
     tags: publicProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(120) })).query(async ({ input }) => {
       const publication = await getPublicationBySlug(input.publicationSlug);
