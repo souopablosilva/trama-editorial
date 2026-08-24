@@ -111,4 +111,7 @@
 - [ ] Cobrir o isolamento multiblog com testes de autorização, dados e rotas antes da publicação.
 - [ ] Validar e documentar a migração multiblog completa, incluindo trilhas, assinantes, leads e configurações sem registros órfãos.
 - [ ] Adicionar testes e consultas de verificação da integridade do acervo e das configurações após a migração inicial.
+- [ ] Conectar o backoffice multiblog à biblioteca, edição de itens existentes, navegação, trilhas, tags e módulos administrativos da publicação selecionada.
+- [ ] Adicionar testes de interface e integração para seleção de blogs e backoffice contextual completo por publicação.
+- [ ] Validar no Preview autenticado a administração isolada de uma publicação, incluindo edição de conteúdo existente e configuração contextual.
 - [x] Verificar e enviar ao GitHub todas as alterações locais ainda não presentes na branch principal.

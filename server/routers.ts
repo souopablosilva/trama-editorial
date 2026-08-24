@@ -6,6 +6,7 @@ import {
   archiveContentItem,
   archiveLearningPath,
   createContentItem,
+  createPublicationContentItem,
   createContentTag,
   createPublication,
   createLearningPath,
@@ -14,11 +15,13 @@ import {
   getContentSchedule,
   getPublicationBySlug,
   getPublicationContentBySlug,
+  getPublicationContentForAdmin,
   getPublicationLearningPathBySlug,
   getPublishedLearningPathBySlug,
   getPublishedContentBySlug,
   listContentForAdmin,
   listPublicationContent,
+  listPublicationContentForAdmin,
   listPublicationLearningPaths,
   listPublicationsForUser,
   listContentRelationsForAdmin,
@@ -36,6 +39,7 @@ import {
   setContentScheduleTask,
   replaceContentRelations,
   updateContentItem,
+  updatePublicationContentItem,
   updateLearningPath,
   updateNavigationItems,
 } from "./db";
@@ -202,6 +206,25 @@ export const appRouter = router({
     }),
     mine: adminProcedure.query(({ ctx }) => listPublicationsForUser(ctx.user.id)),
     create: adminProcedure.input(publicationInputSchema).mutation(({ ctx, input }) => createPublication(input, ctx.user.id)),
+    adminContent: adminProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(120) })).query(async ({ input }) => {
+      const publication = await getPublicationBySlug(input.publicationSlug);
+      if (!publication) return [];
+      return listPublicationContentForAdmin(publication.id);
+    }),
+    createContent: adminProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(120), content: contentInputSchema })).mutation(async ({ input }) => {
+      const publication = await getPublicationBySlug(input.publicationSlug);
+      if (!publication) throw new Error("Publicação não encontrada.");
+      return createPublicationContentItem(publication.id, await prepareEditorialInput(input.content));
+    }),
+    contentForAdmin: adminProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(120), contentId: z.number().int().positive() })).query(async ({ input }) => {
+      const publication = await getPublicationBySlug(input.publicationSlug);
+      return publication ? getPublicationContentForAdmin(publication.id, input.contentId) : undefined;
+    }),
+    updateContent: adminProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(120), contentId: z.number().int().positive(), content: contentInputSchema })).mutation(async ({ input }) => {
+      const publication = await getPublicationBySlug(input.publicationSlug);
+      if (!publication) throw new Error("Publicação não encontrada.");
+      return updatePublicationContentItem(publication.id, input.contentId, await prepareEditorialInput(input.content));
+    }),
   }),
   content: router({
     list: publicProcedure.input(z.object({ type: contentTypeSchema.optional(), category: z.string().trim().max(100).optional() }).optional()).query(({ input }) => listPublishedContent(input?.type, input?.category)),

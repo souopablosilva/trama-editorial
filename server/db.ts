@@ -489,6 +489,46 @@ export async function listContentForAdmin() {
   return db.select().from(contentItems).orderBy(desc(contentItems.updatedAt));
 }
 
+export async function listPublicationContentForAdmin(publicationId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  return db.select().from(contentItems).where(eq(contentItems.publicationId, publicationId)).orderBy(desc(contentItems.updatedAt));
+}
+
+export async function createPublicationContentItem(publicationId: number, input: ContentInput) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  await db.insert(contentItems).values({
+    ...input,
+    publicationId,
+    publishedAt: input.status === "published" ? new Date() : null,
+    scheduledFor: input.status === "scheduled" ? input.scheduledFor ?? null : null,
+  });
+  const created = await db.select({ id: contentItems.id }).from(contentItems).where(and(eq(contentItems.publicationId, publicationId), eq(contentItems.slug, input.slug))).limit(1);
+  return { success: true as const, id: created[0]?.id };
+}
+
+export async function getPublicationContentForAdmin(publicationId: number, contentId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const result = await db.select().from(contentItems).where(and(eq(contentItems.id, contentId), eq(contentItems.publicationId, publicationId))).limit(1);
+  return result[0];
+}
+
+export async function updatePublicationContentItem(publicationId: number, contentId: number, input: ContentInput) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const current = await getPublicationContentForAdmin(publicationId, contentId);
+  if (!current) throw new Error("Conteúdo não encontrado nesta publicação.");
+  await db.update(contentItems).set({
+    ...input,
+    publishedAt: input.status === "published" ? current.publishedAt ?? new Date() : current.publishedAt,
+    scheduledFor: input.status === "scheduled" ? input.scheduledFor : null,
+    scheduleCronTaskUid: input.status === "scheduled" ? current.scheduleCronTaskUid : null,
+  }).where(and(eq(contentItems.id, contentId), eq(contentItems.publicationId, publicationId)));
+  return { success: true as const };
+}
+
 export async function createContentItem(input: ContentInput) {
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível no momento.");
