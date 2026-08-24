@@ -514,6 +514,31 @@ export async function archiveLearningPath(id: number) {
   return { success: true as const };
 }
 
+export async function listPublicationLearningPathsForAdmin(publicationId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const paths = await db.select().from(learningPaths).where(eq(learningPaths.publicationId, publicationId)).orderBy(desc(learningPaths.updatedAt));
+  return enrichLearningPaths(paths, false);
+}
+
+export async function createPublicationLearningPath(publicationId: number, input: LearningPathInput) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  await db.insert(learningPaths).values({ publicationId, title: input.title, slug: input.slug, summary: input.summary, category: input.category, level: input.level, estimatedDuration: input.estimatedDuration, coverImageUrl: input.coverImageUrl || null, status: input.status, featured: input.featured });
+  const created = await db.select({ id: learningPaths.id }).from(learningPaths).where(and(eq(learningPaths.publicationId, publicationId), eq(learningPaths.slug, input.slug))).limit(1);
+  const id = created[0]?.id;
+  if (!id) throw new Error("Não foi possível criar a trilha.");
+  if (input.items.length) await db.insert(learningPathItems).values(input.items.map((item, index) => ({ learningPathId: id, contentItemId: item.contentItemId, sortOrder: (index + 1) * 10, note: item.note || null })));
+  return { success: true as const, id };
+}
+
+export async function archivePublicationLearningPath(publicationId: number, id: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  await db.update(learningPaths).set({ status: "draft" }).where(and(eq(learningPaths.id, id), eq(learningPaths.publicationId, publicationId)));
+  return { success: true as const };
+}
+
 export async function replaceContentRelations(input: ContentRelationInput) {
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível no momento.");

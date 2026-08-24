@@ -5,12 +5,14 @@ import { NAVIGATION_ITEM_KEYS } from "../shared/navigation";
 import {
   archiveContentItem,
   archiveLearningPath,
+  archivePublicationLearningPath,
   createContentItem,
   createPublicationContentItem,
   createContentTag,
   createPublicationContentTag,
   createPublication,
   createLearningPath,
+  createPublicationLearningPath,
   createNewsletterSubscriber,
   createTeamInterestLead,
   getContentSchedule,
@@ -32,6 +34,7 @@ import {
   listPublicationContentTags,
   listNavigationItemsForAdmin,
   listLearningPathsForAdmin,
+  listPublicationLearningPathsForAdmin,
   listNewsletterSubscribers,
   listPublicNavigationItems,
   listPublishedContent,
@@ -221,6 +224,23 @@ export const appRouter = router({
     learningPathBySlug: publicProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(120), slug: z.string().trim().min(1).max(180) })).query(async ({ input }) => {
       const publication = await getPublicationBySlug(input.publicationSlug);
       return publication ? getPublicationLearningPathBySlug(publication.id, input.slug) : undefined;
+    }),
+    adminLearningPaths: adminProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(120) })).query(async ({ ctx, input }) => {
+      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor", "author"]);
+      const publication = await getPublicationBySlug(input.publicationSlug);
+      return publication ? listPublicationLearningPathsForAdmin(publication.id) : [];
+    }),
+    createLearningPath: adminProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(120), path: learningPathSchema })).mutation(async ({ ctx, input }) => {
+      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor"]);
+      const publication = await getPublicationBySlug(input.publicationSlug);
+      if (!publication) throw new Error("Publicação não encontrada.");
+      return createPublicationLearningPath(publication.id, input.path);
+    }),
+    archiveLearningPath: adminProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(120), id: z.number().int().positive() })).mutation(async ({ ctx, input }) => {
+      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor"]);
+      const publication = await getPublicationBySlug(input.publicationSlug);
+      if (!publication) throw new Error("Publicação não encontrada.");
+      return archivePublicationLearningPath(publication.id, input.id);
     }),
     mine: adminProcedure.query(({ ctx }) => listPublicationsForUser(ctx.user.id)),
     create: adminProcedure.input(publicationInputSchema).mutation(({ ctx, input }) => createPublication(input, ctx.user.id)),
