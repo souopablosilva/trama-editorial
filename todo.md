@@ -109,6 +109,26 @@
 - [ ] Criar uma lista de blogs e backoffice contextual para selecionar e administrar uma publicação independente.
 - [ ] Isolar rotas públicas, identidade visual e metadados de cada blog por slug de publicação.
 - [ ] Cobrir o isolamento multiblog com testes de autorização, dados e rotas antes da publicação.
+- [x] Formalizar a identidade Trama CMS e documentar a matriz priorizada de vinte capacidades inspiradas no Ghost.
+- [ ] Adicionar revisão versionada de conteúdo com restauração segura.
+- [ ] Adicionar notas internas, comentários editoriais e tarefas de revisão por publicação.
+- [ ] Adicionar autoria visível, perfis de autor e trilha de aprovação editorial.
+- [ ] Adicionar templates de conteúdo e duplicação de posts, páginas e trilhas.
+- [ ] Adicionar validação de links, checklist de publicação e alertas de qualidade editorial.
+- [ ] Adicionar SEO por conteúdo, canônico, metadados sociais e prévia de compartilhamento.
+- [ ] Adicionar sitemap, RSS/Atom, páginas de arquivo e feeds por tag e autora.
+- [ ] Adicionar busca pública contextual, conteúdos relacionados e recomendação de próxima leitura.
+- [ ] Adicionar página de membros, login de leitor e biblioteca pessoal por publicação.
+- [ ] Adicionar níveis e benefícios Pro, controle de acesso por conteúdo e permissões de equipe.
+- [ ] Adicionar coleta de interesses, opt-in e preferências de comunicação segmentadas.
+- [ ] Adicionar newsletter editorial por publicação com rascunho, segmentação e histórico de campanhas.
+- [ ] Adicionar webhooks, chaves de integração e log operacional por publicação.
+- [ ] Adicionar importação e exportação editorial portável por publicação.
+- [ ] Adicionar analytics de ação, funil editorial e relatório por conteúdo, trilha e campanha.
+- [ ] Adicionar relatórios de audiência, crescimento de membros e desempenho de newsletter.
+- [ ] Adicionar auditoria de ações administrativas, histórico de configuração e retenção de dados.
+- [ ] Adicionar central de status, saúde da publicação e alertas operacionais.
+- [ ] Cobrir as vinte capacidades com testes e sincronizar cada incremento concluído ao GitHub.
 - [ ] Validar e documentar a migração multiblog completa, incluindo trilhas, assinantes, leads e configurações sem registros órfãos.
 - [ ] Adicionar testes e consultas de verificação da integridade do acervo e das configurações após a migração inicial.
 - [ ] Conectar o backoffice multiblog à biblioteca, edição de itens existentes, navegação, trilhas, tags e módulos administrativos da publicação selecionada.
