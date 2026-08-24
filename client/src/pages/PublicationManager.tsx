@@ -37,7 +37,7 @@ export function PublicationWorkspace() {
   if (!detail.data) return <div className="grid min-h-screen place-items-center bg-[#FFF9ED] p-6"><div className="max-w-md rounded-[28px] bg-white p-8 text-center"><h1 className="font-display text-3xl font-bold">Publicação não encontrada</h1><button onClick={() => setLocation("/admin")} className="mt-6 rounded-full bg-[#006D77] px-5 py-3 text-white">Voltar aos blogs</button></div></div>;
   const publication = detail.data;
   const modules = [
-    { title: "Conteúdo", detail: `${content.data?.length ?? 0} itens editoriais`, icon: <FileText size={19} />, href: `/p/${publication.slug}/admin/editor`, action: "Gerenciar conteúdo" },
+    { title: "Conteúdo", detail: `${content.data?.length ?? 0} itens editoriais`, icon: <FileText size={19} />, href: `/p/${publication.slug}/admin/conteudo`, action: "Gerenciar conteúdo" },
     { title: "Novo conteúdo", detail: "News, guias e workflows", icon: <PenLine size={19} />, href: `/p/${publication.slug}/admin/editor`, action: "Abrir editor" },
     { title: "Navegação", detail: "Ordem e visibilidade do menu", icon: <Menu size={19} />, href: `/p/${publication.slug}/admin/navegacao`, action: "Editar menu" },
     { title: "Trilhas", detail: `${paths.data?.length ?? 0} jornadas editoriais`, icon: <Workflow size={19} />, href: `/p/${publication.slug}/admin/trilhas`, action: "Gerenciar trilhas" },

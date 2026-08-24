@@ -791,6 +791,13 @@ export async function archiveContentItem(id: number) {
   return { success: true as const };
 }
 
+export async function archivePublicationContentItem(publicationId: number, contentId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  await db.update(contentItems).set({ status: "archived", scheduledFor: null, scheduleCronTaskUid: null }).where(and(eq(contentItems.id, contentId), eq(contentItems.publicationId, publicationId)));
+  return { success: true as const };
+}
+
 export async function setContentScheduleTask(id: number, taskUid: string | null) {
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível no momento.");

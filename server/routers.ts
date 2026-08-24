@@ -6,6 +6,7 @@ import {
   archiveContentItem,
   archiveLearningPath,
   archivePublicationLearningPath,
+  archivePublicationContentItem,
   createContentItem,
   createPublicationContentItem,
   createPublicationTemplate,
@@ -320,6 +321,12 @@ export const appRouter = router({
       const snapshot = await getPublicationContentForAdmin(publication.id, input.contentId);
       if (snapshot) await createContentRevision({ publicationId: publication.id, contentItemId: input.contentId, snapshot: JSON.stringify(snapshot), authorUserId: ctx.user.id, changeNote: "Atualização editorial" });
       return updated;
+    }),
+    archiveContent: adminProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(120), contentId: z.number().int().positive() })).mutation(async ({ ctx, input }) => {
+      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor"]);
+      const publication = await getPublicationBySlug(input.publicationSlug);
+      if (!publication) throw new Error("Publicação não encontrada.");
+      return archivePublicationContentItem(publication.id, input.contentId);
     }),
     revisions: adminProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(120), contentId: z.number().int().positive() })).query(async ({ ctx, input }) => {
       await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor", "author"]);

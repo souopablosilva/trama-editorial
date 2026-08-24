@@ -14,6 +14,7 @@ import LearningPathsAdmin from "./pages/LearningPathsAdmin";
 import PublicationPublic from "./pages/PublicationPublic";
 import { PublicationManager, PublicationWorkspace } from "./pages/PublicationManager";
 import PublicationEditor from "./pages/PublicationEditor";
+import PublicationContentManager from "./pages/PublicationContentManager";
 import PublicationNavigation from "./pages/PublicationNavigation";
 import PublicationLearningPaths from "./pages/PublicationLearningPaths";
 import PublicationSettings from "./pages/PublicationSettings";
@@ -45,6 +46,7 @@ function Router() {
       <Route path={"/admin/editorial-legado"} component={Admin} />
       <Route path={"/admin/trilhas"} component={LearningPathsAdmin} />
       <Route path={"/p/:publicationSlug/admin"} component={PublicationWorkspace} />
+      <Route path={"/p/:publicationSlug/admin/conteudo"} component={PublicationContentManager} />
       <Route path={"/p/:publicationSlug/admin/editor"} component={PublicationEditor} />
       <Route path={"/p/:publicationSlug/admin/navegacao"} component={PublicationNavigation} />
       <Route path={"/p/:publicationSlug/admin/configuracoes"} component={PublicationSettings} />

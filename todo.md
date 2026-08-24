@@ -140,6 +140,11 @@
 - [x] Integrar sem perda a experiência paralela da home de publicação com a fundação local da biblioteca pessoal.
 - [x] Corrigir a mistura de itens de navegação de publicações distintas na home raiz do Tutoriais de IA.
 - [ ] Restaurar e generalizar o painel administrativo-base por publicação, incluindo conteúdo, agenda, contatos, assinantes, navegação, trilhas, tags, configuração e visão operacional.
+- [ ] Concluir auditoria de paridade entre o painel legado e cada painel contextual; só considerar a recuperação concluída após migrar e validar todos os módulos e controles nos dois blogs.
+- [ ] Implementar a biblioteca editorial contextual completa, com filtros por tipo e status, edição de itens existentes e arquivamento por publicação.
+- [ ] Restaurar no editor contextual todos os controles legados: status, agendamento, categoria, ferramentas, tags, destaque, preview e pacote de workflow.
+- [ ] Migrar os módulos administrativos restantes para rotas contextuais por publicação e retirar os fallbacks do painel legado.
+- [ ] Criar testes de paridade do backoffice e validar visualmente Tutoriais de IA e O café que te dei antes de declarar a recuperação integral concluída.
 - [x] Criar catálogo de tags contextual e corrigir o atalho de taxonomia de cada publicação.
 - [ ] Restaurar no editor contextual os controles de tipo, status, agendamento, categoria, ferramentas, tags, destaque e artefatos de workflow.
 - [ ] Criar visão contextual de conteúdo com filtros e arquivamento por publicação.

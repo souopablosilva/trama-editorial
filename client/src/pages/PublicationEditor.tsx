@@ -4,13 +4,14 @@ import { trpc } from "@/lib/trpc";
 import { ArrowLeft, Save, Send } from "lucide-react";
 import { FormEvent, useEffect, useState } from "react";
 import { toast } from "sonner";
-import { useLocation, useRoute } from "wouter";
+import { useLocation, useRoute, useSearch } from "wouter";
 
 const slugify = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
 export default function PublicationEditor() {
   const [, params] = useRoute("/p/:publicationSlug/admin/editor");
   const [, setLocation] = useLocation();
+  const search = useSearch();
   const publicationSlug = params?.publicationSlug ?? "";
   const publication = trpc.publications.getBySlug.useQuery({ slug: publicationSlug }, { enabled: Boolean(publicationSlug) });
   const items = trpc.publications.adminContent.useQuery({ publicationSlug }, { enabled: Boolean(publicationSlug) });
@@ -18,6 +19,11 @@ export default function PublicationEditor() {
   const [title, setTitle] = useState(""); const [slug, setSlug] = useState(""); const [summary, setSummary] = useState(""); const [body, setBody] = useState(""); const [richContent, setRichContent] = useState(""); const [type, setType] = useState<"news" | "guide" | "workflow">("guide"); const [status, setStatus] = useState<"draft" | "published">("draft"); const [editingId, setEditingId] = useState<number | null>(null);
   const [seoTitle, setSeoTitle] = useState(""); const [seoDescription, setSeoDescription] = useState(""); const [canonicalUrl, setCanonicalUrl] = useState(""); const [socialTitle, setSocialTitle] = useState(""); const [socialDescription, setSocialDescription] = useState(""); const [socialImageUrl, setSocialImageUrl] = useState(""); const [noIndex, setNoIndex] = useState(false);
   const editing = trpc.publications.contentForAdmin.useQuery({ publicationSlug, contentId: editingId ?? 0 }, { enabled: Boolean(publicationSlug && editingId) });
+
+  useEffect(() => {
+    const contentId = Number(new URLSearchParams(search).get("contentId"));
+    if (Number.isInteger(contentId) && contentId > 0) setEditingId(contentId);
+  }, [search]);
 
   useEffect(() => {
     const item = editing.data;
