@@ -142,17 +142,22 @@
 - [ ] Restaurar e generalizar o painel administrativo-base por publicação, incluindo conteúdo, agenda, contatos, assinantes, navegação, trilhas, tags, configuração e visão operacional.
 - [ ] Concluir auditoria de paridade entre o painel legado e cada painel contextual; só considerar a recuperação concluída após migrar e validar todos os módulos e controles nos dois blogs.
 - [ ] Implementar a biblioteca editorial contextual completa, com filtros por tipo e status, edição de itens existentes e arquivamento por publicação.
-- [ ] Restaurar no editor contextual todos os controles legados: status, agendamento, categoria, ferramentas, tags, destaque, preview e pacote de workflow.
-- [ ] Integrar um preview declarativo na UI React do editor contextual, com teste automatizado e validação ponta a ponta de `/preview/:id`.
+- [x] Restaurar no editor contextual todos os controles legados: status, agendamento, categoria, ferramentas, tags, destaque, preview e pacote de workflow.
+- [x] Integrar um preview declarativo na UI React do editor contextual, com teste automatizado e validação ponta a ponta de `/preview/:id`.
 - [ ] Migrar os módulos administrativos restantes para rotas contextuais por publicação e retirar os fallbacks do painel legado.
 - [ ] Criar testes de paridade do backoffice e validar visualmente Tutoriais de IA e O café que te dei antes de declarar a recuperação integral concluída.
 - [x] Criar catálogo de tags contextual e corrigir o atalho de taxonomia de cada publicação.
 - [x] Restaurar no editor contextual os controles de tipo, status, agendamento, categoria, ferramentas, tags, destaque e artefatos de workflow.
-- [ ] Criar visão contextual de conteúdo com filtros e arquivamento por publicação.
+- [x] Criar visão contextual de conteúdo com filtros e arquivamento por publicação.
 - [ ] Auditar as telas públicas e administrativas remanescentes para remover fallbacks globais que possam misturar publicação.
-- [ ] Corrigir a resolução da rota /p/{slug}/admin, que atualmente não carrega a publicação contextual.
+- [x] Corrigir a resolução da rota /p/{slug}/admin, que atualmente não carrega a publicação contextual.
 - [ ] Validar e documentar a migração multiblog completa, incluindo trilhas, assinantes, leads e configurações sem registros órfãos.
 - [ ] Adicionar testes e consultas de verificação da integridade do acervo e das configurações após a migração inicial.
+- [x] Cancelar a tarefa Heartbeat ao arquivar conteúdo contextual e cobrir o fluxo com teste de isolamento por publicação.
+- [x] Implementar atualização de trilhas e relações editoriais com contratos e interface contextuais isolados por publicação.
+- [x] Substituir o preview imperativo do editor contextual por ação React declarativa, religar governança e testar a jornada.
+- [ ] Validar no Preview todos os módulos contextuais de Tutoriais de IA e O café que te dei contra a matriz de paridade administrativa.
+- [x] Validar e testar explicitamente a rota-base `/p/{slug}/admin`, garantindo que resolve o workspace da publicação correta sem tela em branco.
 - [ ] Conectar o backoffice multiblog à biblioteca, edição de itens existentes, navegação, trilhas, tags e módulos administrativos da publicação selecionada.
 - [ ] Adicionar testes de interface e integração para seleção de blogs e backoffice contextual completo por publicação.
 - [ ] Validar no Preview autenticado a administração isolada de uma publicação, incluindo edição de conteúdo existente e configuração contextual.

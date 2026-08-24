@@ -1,5 +1,6 @@
 import ContentTagPicker, { type TagOption } from "@/components/ContentTagPicker";
 import ToolPicker from "@/components/ContentToolPicker";
+import { PublicationEditorialGovernance } from "@/components/PublicationEditorialGovernance";
 import RichContentEditor from "@/components/RichContentEditor";
 import { persistContentPreview } from "@/lib/contentPreview";
 import { trpc } from "@/lib/trpc";
@@ -10,27 +11,100 @@ import { useLocation, useRoute, useSearch } from "wouter";
 
 type ContentType = "news" | "guide" | "workflow";
 type ContentStatus = "draft" | "scheduled" | "published" | "archived";
+
 const slugify = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 const toLocal = (value: string | null) => value ? new Date(new Date(value).getTime() - new Date(value).getTimezoneOffset() * 60_000).toISOString().slice(0, 16) : "";
 
 export default function PublicationEditor() {
-  const [, params] = useRoute("/p/:publicationSlug/admin/editor"); const [, setLocation] = useLocation(); const search = useSearch();
-  const publicationSlug = params?.publicationSlug ?? ""; const publication = trpc.publications.getBySlug.useQuery({ slug: publicationSlug }, { enabled: !!publicationSlug });
-  const catalog = trpc.publications.tags.useQuery({ publicationSlug }, { enabled: !!publicationSlug }); const utils = trpc.useUtils();
-  const [editingId, setEditingId] = useState<number | null>(null); const editingQuery = trpc.publications.contentForAdmin.useQuery({ publicationSlug, contentId: editingId ?? 0 }, { enabled: !!editingId && !!publicationSlug });
-  const [type,setType]=useState<ContentType>("guide"); const [status,setStatus]=useState<ContentStatus>("draft"); const [title,setTitle]=useState(""); const [slug,setSlug]=useState(""); const [summary,setSummary]=useState(""); const [body,setBody]=useState(""); const [richContent,setRichContent]=useState(""); const [category,setCategory]=useState("Geral"); const [tools,setTools]=useState(""); const [tags,setTags]=useState(""); const [level,setLevel]=useState("Iniciante"); const [duration,setDuration]=useState("5 min"); const [artifact,setArtifact]=useState("Artigo"); const [featured,setFeatured]=useState(false); const [scheduledFor,setScheduledFor]=useState<string | null>(null); const [promptContent,setPromptContent]=useState(""); const [skillContent,setSkillContent]=useState(""); const [toolOptions,setToolOptions]=useState(""); const [qaChecklist,setQaChecklist]=useState("");
-  const [seoTitle,setSeoTitle]=useState(""); const [seoDescription,setSeoDescription]=useState(""); const [canonicalUrl,setCanonicalUrl]=useState(""); const [socialTitle,setSocialTitle]=useState(""); const [socialDescription,setSocialDescription]=useState(""); const [socialImageUrl,setSocialImageUrl]=useState(""); const [noIndex,setNoIndex]=useState(false);
-  useEffect(()=>{ const id=Number(new URLSearchParams(search).get("contentId")); if(id>0) setEditingId(id); },[search]);
-  useEffect(()=>{ const i=editingQuery.data; if(!i)return; setType(i.type);setStatus(i.status);setTitle(i.title);setSlug(i.slug);setSummary(i.summary);setBody(i.body);setRichContent(i.richContent??"");setCategory(i.category);setTools(i.tools);setTags(i.tags??"");setLevel(i.level);setDuration(i.duration);setArtifact(i.artifact);setFeatured(i.featured);setScheduledFor(i.scheduledFor?new Date(i.scheduledFor).toISOString():null);setPromptContent(i.promptContent??"");setSkillContent(i.skillContent??"");setToolOptions(i.toolOptions??"");setQaChecklist(i.qaChecklist??"");setSeoTitle(i.seoTitle??"");setSeoDescription(i.seoDescription??"");setCanonicalUrl(i.canonicalUrl??"");setSocialTitle(i.socialTitle??"");setSocialDescription(i.socialDescription??"");setSocialImageUrl(i.socialImageUrl??"");setNoIndex(i.noIndex??false); },[editingQuery.data]);
-  const reset=()=>{ setEditingId(null);setType("guide");setStatus("draft");setTitle("");setSlug("");setSummary("");setBody("");setRichContent("");setCategory("Geral");setTools("");setTags("");setLevel("Iniciante");setDuration("5 min");setArtifact("Artigo");setFeatured(false);setScheduledFor(null);setPromptContent("");setSkillContent("");setToolOptions("");setQaChecklist(""); };
-  const payload={type,status,title,slug,summary,body:body||summary,richContent,category,tools,level,duration,artifact,promptContent,skillContent,toolOptions,tags,qaChecklist,featured,scheduledFor:status==="scheduled"?scheduledFor:null,seoTitle:seoTitle||null,seoDescription:seoDescription||null,canonicalUrl:canonicalUrl||null,socialTitle:socialTitle||null,socialDescription:socialDescription||null,socialImageUrl:socialImageUrl||null,noIndex};
-  const saved=()=>{toast.success(status==="published"?"Conteúdo publicado.":status==="scheduled"?"Publicação agendada.":"Alterações salvas.");utils.publications.adminContent.invalidate({publicationSlug});};
-  const create=trpc.publications.createContent.useMutation({onSuccess:saved,onError:e=>toast.error(e.message)}); const update=trpc.publications.updateContent.useMutation({onSuccess:saved,onError:e=>toast.error(e.message)});
-  const submit=(e:FormEvent)=>{e.preventDefault();if(status==="scheduled"&&!scheduledFor)return toast.error("Defina a data do agendamento.");if(editingId)update.mutate({publicationSlug,contentId:editingId,content:payload});else create.mutate({publicationSlug,content:payload});};
-  const openPreview=()=>{const id=persistContentPreview({...payload,scheduledFor:payload.scheduledFor??undefined});window.open(`/preview/${id}`,"_blank","noopener,noreferrer")};
-  useEffect(()=>{const button=document.createElement("button");button.type="button";button.id="publication-editor-preview";button.textContent="Ver preview";button.className="fixed bottom-5 right-5 z-50 rounded-full bg-[#006D77] px-5 py-3 text-sm font-bold text-white shadow-lg";button.onclick=openPreview;document.body.appendChild(button);return()=>button.remove()},[title,slug,summary,body,richContent,type,status,category,tools,tags,level,duration,artifact,promptContent,skillContent,toolOptions,qaChecklist,featured,scheduledFor,seoTitle,seoDescription,canonicalUrl,socialTitle,socialDescription,socialImageUrl,noIndex]);
-  if(!publication.data)return <div className="grid min-h-screen place-items-center bg-[#FFF9ED]">Abrindo publicação…</div>;
-  return <div className="min-h-screen bg-[#FFF9ED] text-[#172126]"><header className="flex min-h-[76px] items-center justify-between border-b bg-white px-5 sm:px-8"><div><div className="font-mono-brand text-[10px] uppercase tracking-[.13em] text-[#006D77]">Editor contextual</div><h1 className="font-display text-xl font-bold">{publication.data.name}</h1></div><button onClick={()=>setLocation(`/p/${publicationSlug}/admin`)} className="rounded-full border px-4 py-2 text-sm font-semibold"><ArrowLeft size={15} className="mr-2 inline"/>Workspace</button></header><form onSubmit={submit} className="mx-auto grid max-w-7xl gap-8 p-5 lg:grid-cols-[1fr_330px] lg:p-8"><main className="rounded-[28px] border bg-white p-5 sm:p-8"><div className="flex flex-wrap justify-between gap-3"><div className="flex gap-2"><select value={type} onChange={e=>setType(e.target.value as ContentType)} className="rounded-full border px-3 py-2 text-sm"><option value="news">News</option><option value="guide">Guia</option><option value="workflow">Workflow</option></select><select value={status} onChange={e=>setStatus(e.target.value as ContentStatus)} className="rounded-full border px-3 py-2 text-sm"><option value="draft">Rascunho</option><option value="scheduled">Agendar</option><option value="published">Publicar</option><option value="archived">Arquivar</option></select></div>{editingId&&<button type="button" onClick={reset} className="rounded-full border px-3 py-2 text-xs font-bold">Novo</button>}</div><input required value={title} onChange={e=>{setTitle(e.target.value);if(!editingId)setSlug(slugify(e.target.value));}} placeholder="Título do conteúdo" className="font-display mt-6 w-full border-b pb-3 text-4xl font-bold outline-none"/><textarea required value={summary} onChange={e=>setSummary(e.target.value)} placeholder="Resumo" className="mt-4 min-h-24 w-full rounded-2xl border p-4"/><div className="mt-6"><RichContentEditor value={richContent} fallback={body||summary} onChange={(rich,plain)=>{setRichContent(rich);setBody(plain)}}/></div>{type==="workflow"&&<section className="mt-7 space-y-4 border-t pt-6"><h2 className="font-display text-2xl font-bold">Pacote operacional</h2><Area label="Prompt copiável" value={promptContent} change={setPromptContent}/><Area label="Skill em Markdown" value={skillContent} change={setSkillContent}/><Area label="Ferramentas alternativas" value={toolOptions} change={setToolOptions}/><Area label="Checklist editorial" value={qaChecklist} change={setQaChecklist}/></section>}<details className="mt-7 rounded-2xl border p-4"><summary className="cursor-pointer font-bold">Descoberta e SEO</summary><div className="mt-4 grid gap-3"><Input value={seoTitle} change={setSeoTitle} placeholder="Título SEO"/><Area label="Descrição SEO" value={seoDescription} change={setSeoDescription}/><Input value={canonicalUrl} change={setCanonicalUrl} placeholder="URL canônica"/><Input value={socialTitle} change={setSocialTitle} placeholder="Título social"/><Area label="Descrição social" value={socialDescription} change={setSocialDescription}/><Input value={socialImageUrl} change={setSocialImageUrl} placeholder="Imagem social"/><label><input type="checkbox" checked={noIndex} onChange={e=>setNoIndex(e.target.checked)}/> Não indexar</label></div></details><button disabled={create.isPending||update.isPending} className="mt-6 rounded-full bg-[#C64C31] px-5 py-3 font-bold text-white">{status==="published"?<Send size={16} className="mr-2 inline"/>:<Save size={16} className="mr-2 inline"/>}{status==="scheduled"?"Agendar publicação":"Salvar conteúdo"}</button></main><aside className="rounded-[28px] border bg-[#F2E9D8] p-5"><h2 className="font-display text-2xl font-bold">Detalhes</h2>{status==="scheduled"&&<label className="mt-5 block text-sm font-bold">Publicar em<input required type="datetime-local" value={toLocal(scheduledFor)} onChange={e=>setScheduledFor(e.target.value?new Date(e.target.value).toISOString():null)} className="mt-1 w-full rounded-xl border p-2"/></label>}<Input value={slug} change={v=>setSlug(slugify(v))} placeholder="Slug"/><Input value={category} change={setCategory} placeholder="Categoria"/><ToolPicker value={tools} onChange={setTools}/><ContentTagPicker value={tags} options={(catalog.data??[]) as TagOption[]} onChange={setTags}/><Input value={level} change={setLevel} placeholder="Nível"/><Input value={duration} change={setDuration} placeholder="Duração"/><Input value={artifact} change={setArtifact} placeholder="Artefato final"/><label className="mt-5 block"><input type="checkbox" checked={featured} onChange={e=>setFeatured(e.target.checked)}/> Destacar na listagem</label></aside></form></div>;
+  const [, params] = useRoute("/p/:publicationSlug/admin/editor");
+  const [, setLocation] = useLocation();
+  const search = useSearch();
+  const publicationSlug = params?.publicationSlug ?? "";
+  const publication = trpc.publications.getBySlug.useQuery({ slug: publicationSlug }, { enabled: !!publicationSlug });
+  const catalog = trpc.publications.tags.useQuery({ publicationSlug }, { enabled: !!publicationSlug });
+  const utils = trpc.useUtils();
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const editingQuery = trpc.publications.contentForAdmin.useQuery({ publicationSlug, contentId: editingId ?? 0 }, { enabled: !!editingId && !!publicationSlug });
+  const [type, setType] = useState<ContentType>("guide");
+  const [status, setStatus] = useState<ContentStatus>("draft");
+  const [title, setTitle] = useState("");
+  const [slug, setSlug] = useState("");
+  const [summary, setSummary] = useState("");
+  const [body, setBody] = useState("");
+  const [richContent, setRichContent] = useState("");
+  const [category, setCategory] = useState("Geral");
+  const [tools, setTools] = useState("");
+  const [tags, setTags] = useState("");
+  const [level, setLevel] = useState("Iniciante");
+  const [duration, setDuration] = useState("5 min");
+  const [artifact, setArtifact] = useState("Artigo");
+  const [featured, setFeatured] = useState(false);
+  const [scheduledFor, setScheduledFor] = useState<string | null>(null);
+  const [promptContent, setPromptContent] = useState("");
+  const [skillContent, setSkillContent] = useState("");
+  const [toolOptions, setToolOptions] = useState("");
+  const [qaChecklist, setQaChecklist] = useState("");
+  const [seoTitle, setSeoTitle] = useState("");
+  const [seoDescription, setSeoDescription] = useState("");
+  const [canonicalUrl, setCanonicalUrl] = useState("");
+  const [socialTitle, setSocialTitle] = useState("");
+  const [socialDescription, setSocialDescription] = useState("");
+  const [socialImageUrl, setSocialImageUrl] = useState("");
+  const [noIndex, setNoIndex] = useState(false);
+
+  useEffect(() => {
+    const contentId = Number(new URLSearchParams(search).get("contentId"));
+    setEditingId(contentId > 0 ? contentId : null);
+  }, [search]);
+
+  useEffect(() => {
+    const content = editingQuery.data;
+    if (!content) return;
+    setType(content.type); setStatus(content.status); setTitle(content.title); setSlug(content.slug); setSummary(content.summary);
+    setBody(content.body); setRichContent(content.richContent ?? ""); setCategory(content.category); setTools(content.tools);
+    setTags(content.tags ?? ""); setLevel(content.level); setDuration(content.duration); setArtifact(content.artifact);
+    setFeatured(content.featured); setScheduledFor(content.scheduledFor ? new Date(content.scheduledFor).toISOString() : null);
+    setPromptContent(content.promptContent ?? ""); setSkillContent(content.skillContent ?? ""); setToolOptions(content.toolOptions ?? "");
+    setQaChecklist(content.qaChecklist ?? ""); setSeoTitle(content.seoTitle ?? ""); setSeoDescription(content.seoDescription ?? "");
+    setCanonicalUrl(content.canonicalUrl ?? ""); setSocialTitle(content.socialTitle ?? ""); setSocialDescription(content.socialDescription ?? "");
+    setSocialImageUrl(content.socialImageUrl ?? ""); setNoIndex(content.noIndex ?? false);
+  }, [editingQuery.data]);
+
+  const reset = () => {
+    setEditingId(null); setType("guide"); setStatus("draft"); setTitle(""); setSlug(""); setSummary(""); setBody(""); setRichContent("");
+    setCategory("Geral"); setTools(""); setTags(""); setLevel("Iniciante"); setDuration("5 min"); setArtifact("Artigo"); setFeatured(false);
+    setScheduledFor(null); setPromptContent(""); setSkillContent(""); setToolOptions(""); setQaChecklist("");
+    setSeoTitle(""); setSeoDescription(""); setCanonicalUrl(""); setSocialTitle(""); setSocialDescription(""); setSocialImageUrl(""); setNoIndex(false);
+  };
+
+  const payload = { type, status, title, slug, summary, body: body || summary, richContent, category, tools, level, duration, artifact, promptContent, skillContent, toolOptions, tags, qaChecklist, featured, scheduledFor: status === "scheduled" ? scheduledFor : null, seoTitle: seoTitle || null, seoDescription: seoDescription || null, canonicalUrl: canonicalUrl || null, socialTitle: socialTitle || null, socialDescription: socialDescription || null, socialImageUrl: socialImageUrl || null, noIndex };
+  const saved = () => { toast.success(status === "published" ? "Conteúdo publicado." : status === "scheduled" ? "Publicação agendada." : "Alterações salvas."); utils.publications.adminContent.invalidate({ publicationSlug }); };
+  const create = trpc.publications.createContent.useMutation({ onSuccess: saved, onError: error => toast.error(error.message) });
+  const update = trpc.publications.updateContent.useMutation({ onSuccess: saved, onError: error => toast.error(error.message) });
+  const submit = (event: FormEvent) => { event.preventDefault(); if (status === "scheduled" && !scheduledFor) return toast.error("Defina a data do agendamento."); if (editingId) update.mutate({ publicationSlug, contentId: editingId, content: payload }); else create.mutate({ publicationSlug, content: payload }); };
+  const openPreview = () => {
+    const previewId = persistContentPreview({ type, status, title, slug, summary, body: body || summary, richContent, category, tools, level, duration, artifact, promptContent, skillContent, toolOptions, tags, qaChecklist, featured, scheduledFor: status === "scheduled" ? scheduledFor : null });
+    window.open(`/preview/${previewId}`, "_blank", "noopener,noreferrer");
+  };
+
+  if (!publication.data) return <div className="grid min-h-screen place-items-center bg-[#FFF9ED]">Abrindo publicação…</div>;
+  return <div className="min-h-screen bg-[#FFF9ED] text-[#172126]">
+    <header className="flex min-h-[76px] items-center justify-between border-b bg-white px-5 sm:px-8"><div><div className="font-mono-brand text-[10px] uppercase tracking-[.13em] text-[#006D77]">Editor contextual</div><h1 className="font-display text-xl font-bold">{publication.data.name}</h1></div><button type="button" onClick={() => setLocation(`/p/${publicationSlug}/admin`)} className="rounded-full border px-4 py-2 text-sm font-semibold"><ArrowLeft size={15} className="mr-2 inline" />Workspace</button></header>
+    <form onSubmit={submit} className="mx-auto grid max-w-7xl gap-8 p-5 lg:grid-cols-[1fr_330px] lg:p-8">
+      <main className="rounded-[28px] border bg-white p-5 sm:p-8">
+        <div className="flex flex-wrap justify-between gap-3"><div className="flex gap-2"><select value={type} onChange={event => setType(event.target.value as ContentType)} className="rounded-full border px-3 py-2 text-sm"><option value="news">News</option><option value="guide">Guia</option><option value="workflow">Workflow</option></select><select value={status} onChange={event => setStatus(event.target.value as ContentStatus)} className="rounded-full border px-3 py-2 text-sm"><option value="draft">Rascunho</option><option value="scheduled">Agendar</option><option value="published">Publicar</option><option value="archived">Arquivar</option></select></div><div className="flex gap-2"><button type="button" onClick={openPreview} className="inline-flex items-center gap-2 rounded-full border border-[#006D77]/30 px-3 py-2 text-xs font-bold text-[#006D77]"><Eye size={15} />Ver preview</button>{editingId && <button type="button" onClick={reset} className="rounded-full border px-3 py-2 text-xs font-bold">Novo</button>}</div></div>
+        <input required value={title} onChange={event => { setTitle(event.target.value); if (!editingId) setSlug(slugify(event.target.value)); }} placeholder="Título do conteúdo" className="font-display mt-6 w-full border-b pb-3 text-4xl font-bold outline-none" />
+        <textarea required value={summary} onChange={event => setSummary(event.target.value)} placeholder="Resumo" className="mt-4 min-h-24 w-full rounded-2xl border p-4" />
+        <div className="mt-6"><RichContentEditor value={richContent} fallback={body || summary} onChange={(rich, plain) => { setRichContent(rich); setBody(plain); }} /></div>
+        {type === "workflow" && <section className="mt-7 space-y-4 border-t pt-6"><h2 className="font-display text-2xl font-bold">Pacote operacional</h2><Area label="Prompt copiável" value={promptContent} change={setPromptContent} /><Area label="Skill em Markdown" value={skillContent} change={setSkillContent} /><Area label="Ferramentas alternativas" value={toolOptions} change={setToolOptions} /><Area label="Checklist editorial" value={qaChecklist} change={setQaChecklist} /></section>}
+        <details className="mt-7 rounded-2xl border p-4"><summary className="cursor-pointer font-bold">Descoberta e SEO</summary><div className="mt-4 grid gap-3"><Input value={seoTitle} change={setSeoTitle} placeholder="Título SEO" /><Area label="Descrição SEO" value={seoDescription} change={setSeoDescription} /><Input value={canonicalUrl} change={setCanonicalUrl} placeholder="URL canônica" /><Input value={socialTitle} change={setSocialTitle} placeholder="Título social" /><Area label="Descrição social" value={socialDescription} change={setSocialDescription} /><Input value={socialImageUrl} change={setSocialImageUrl} placeholder="Imagem social" /><label><input type="checkbox" checked={noIndex} onChange={event => setNoIndex(event.target.checked)} /> Não indexar</label></div></details>
+        {editingId && <PublicationEditorialGovernance publicationSlug={publicationSlug} contentId={editingId} />}
+        <button disabled={create.isPending || update.isPending} className="mt-6 rounded-full bg-[#C64C31] px-5 py-3 font-bold text-white">{status === "published" ? <Send size={16} className="mr-2 inline" /> : <Save size={16} className="mr-2 inline" />}{status === "scheduled" ? "Agendar publicação" : "Salvar conteúdo"}</button>
+      </main>
+      <aside className="rounded-[28px] border bg-[#F2E9D8] p-5"><h2 className="font-display text-2xl font-bold">Detalhes</h2>{status === "scheduled" && <label className="mt-5 block text-sm font-bold">Publicar em<input required type="datetime-local" value={toLocal(scheduledFor)} onChange={event => setScheduledFor(event.target.value ? new Date(event.target.value).toISOString() : null)} className="mt-1 w-full rounded-xl border p-2" /></label>}<Input value={slug} change={value => setSlug(slugify(value))} placeholder="Slug" /><Input value={category} change={setCategory} placeholder="Categoria" /><ToolPicker value={tools} onChange={setTools} /><ContentTagPicker value={tags} options={(catalog.data ?? []) as TagOption[]} onChange={setTags} /><Input value={level} change={setLevel} placeholder="Nível" /><Input value={duration} change={setDuration} placeholder="Duração" /><Input value={artifact} change={setArtifact} placeholder="Artefato final" /><label className="mt-5 block"><input type="checkbox" checked={featured} onChange={event => setFeatured(event.target.checked)} /> Destacar na listagem</label></aside>
+    </form>
+  </div>;
 }
-function Input({value,change,placeholder}:{value:string;change:(value:string)=>void;placeholder:string}){return <input value={value} onChange={e=>change(e.target.value)} placeholder={placeholder} className="mt-5 w-full rounded-xl border bg-white px-3 py-2 text-sm"/>}
-function Area({label,value,change}:{label:string;value:string;change:(value:string)=>void}){return <label className="block text-sm font-bold">{label}<textarea value={value} onChange={e=>change(e.target.value)} className="mt-1 min-h-28 w-full rounded-xl border p-3 font-normal"/></label>}
+
+function Input({ value, change, placeholder }: { value: string; change: (value: string) => void; placeholder: string }) { return <input value={value} onChange={event => change(event.target.value)} placeholder={placeholder} className="mt-5 w-full rounded-xl border bg-white px-3 py-2 text-sm" />; }
+function Area({ label, value, change }: { label: string; value: string; change: (value: string) => void }) { return <label className="block text-sm font-bold">{label}<textarea value={value} onChange={event => change(event.target.value)} className="mt-1 min-h-28 w-full rounded-xl border p-3 font-normal" /></label>; }

@@ -44,6 +44,7 @@ import {
   listNavigationItemsForAdmin,
   listLearningPathsForAdmin,
   listPublicationLearningPathsForAdmin,
+  listPublicationContentRelationsForAdmin,
   listNewsletterSubscribers,
   listPublicNavigationItems,
   listPublishedContent,
@@ -60,12 +61,14 @@ import {
   serializePublicationCatalogTags,
   setContentScheduleTask,
   replaceContentRelations,
+  replacePublicationContentRelations,
   updateContentItem,
   updatePublicationNavigationItems,
   updatePublication,
   updatePublicationContentItem,
   updateEditorialReview,
   updateLearningPath,
+  updatePublicationLearningPath,
   updateNavigationItems,
 } from "./db";
 import { createHeartbeatJob, deleteHeartbeatJob } from "./_core/heartbeat";
@@ -275,11 +278,29 @@ export const appRouter = router({
       if (!publication) throw new Error("Publicação não encontrada.");
       return createPublicationLearningPath(publication.id, input.path);
     }),
+    updateLearningPath: adminProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(120), id: z.number().int().positive(), path: learningPathSchema })).mutation(async ({ ctx, input }) => {
+      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor"]);
+      const publication = await getPublicationBySlug(input.publicationSlug);
+      if (!publication) throw new Error("Publicação não encontrada.");
+      return updatePublicationLearningPath(publication.id, input.id, input.path);
+    }),
     archiveLearningPath: adminProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(120), id: z.number().int().positive() })).mutation(async ({ ctx, input }) => {
       await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor"]);
       const publication = await getPublicationBySlug(input.publicationSlug);
       if (!publication) throw new Error("Publicação não encontrada.");
       return archivePublicationLearningPath(publication.id, input.id);
+    }),
+    relations: adminProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(120), sourceContentId: z.number().int().positive() })).query(async ({ ctx, input }) => {
+      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor", "author"]);
+      const publication = await getPublicationBySlug(input.publicationSlug);
+      if (!publication) throw new Error("Publicação não encontrada.");
+      return listPublicationContentRelationsForAdmin(publication.id, input.sourceContentId);
+    }),
+    replaceRelations: adminProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(120), relations: contentRelationsSchema })).mutation(async ({ ctx, input }) => {
+      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor"]);
+      const publication = await getPublicationBySlug(input.publicationSlug);
+      if (!publication) throw new Error("Publicação não encontrada.");
+      return replacePublicationContentRelations(publication.id, input.relations);
     }),
     mine: adminProcedure.query(({ ctx }) => listPublicationsForUser(ctx.user.id)),
     create: adminProcedure.input(publicationInputSchema).mutation(({ ctx, input }) => createPublication(input, ctx.user.id)),
@@ -333,6 +354,10 @@ export const appRouter = router({
       await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor"]);
       const publication = await getPublicationBySlug(input.publicationSlug);
       if (!publication) throw new Error("Publicação não encontrada.");
+      const existing = await getPublicationContentForAdmin(publication.id, input.contentId);
+      if (!existing) throw new Error("Conteúdo não encontrado nesta publicação.");
+      const schedule = await getContentSchedule(input.contentId);
+      if (schedule?.scheduleCronTaskUid) await cancelPublicationSchedule(input.contentId, schedule.scheduleCronTaskUid, ctx.req.headers.cookie);
       return archivePublicationContentItem(publication.id, input.contentId);
     }),
     revisions: adminProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(120), contentId: z.number().int().positive() })).query(async ({ ctx, input }) => {

@@ -622,6 +622,7 @@ export async function listPublicationLearningPathsForAdmin(publicationId: number
 export async function createPublicationLearningPath(publicationId: number, input: LearningPathInput) {
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível no momento.");
+  await assertPublicationContentOwnership(publicationId, input.items.map((item) => item.contentItemId));
   await db.insert(learningPaths).values({ publicationId, title: input.title, slug: input.slug, summary: input.summary, category: input.category, level: input.level, estimatedDuration: input.estimatedDuration, coverImageUrl: input.coverImageUrl || null, status: input.status, featured: input.featured });
   const created = await db.select({ id: learningPaths.id }).from(learningPaths).where(and(eq(learningPaths.publicationId, publicationId), eq(learningPaths.slug, input.slug))).limit(1);
   const id = created[0]?.id;
@@ -635,6 +636,38 @@ export async function archivePublicationLearningPath(publicationId: number, id: 
   if (!db) throw new Error("Banco de dados indisponível no momento.");
   await db.update(learningPaths).set({ status: "draft" }).where(and(eq(learningPaths.id, id), eq(learningPaths.publicationId, publicationId)));
   return { success: true as const };
+}
+
+async function assertPublicationContentOwnership(publicationId: number, contentIds: number[]) {
+  const uniqueContentIds = Array.from(new Set(contentIds));
+  if (!uniqueContentIds.length) return;
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const content = await db.select({ id: contentItems.id }).from(contentItems).where(eq(contentItems.publicationId, publicationId));
+  const ownedIds = new Set(content.map((item) => item.id));
+  if (uniqueContentIds.some((contentId) => !ownedIds.has(contentId))) throw new Error("Todos os conteúdos precisam pertencer a esta publicação.");
+}
+
+export async function updatePublicationLearningPath(publicationId: number, id: number, input: LearningPathInput) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  await assertPublicationContentOwnership(publicationId, input.items.map((item) => item.contentItemId));
+  const existing = await db.select({ id: learningPaths.id }).from(learningPaths).where(and(eq(learningPaths.id, id), eq(learningPaths.publicationId, publicationId))).limit(1);
+  if (!existing[0]) throw new Error("Trilha não encontrada nesta publicação.");
+  await db.update(learningPaths).set({ title: input.title, slug: input.slug, summary: input.summary, category: input.category, level: input.level, estimatedDuration: input.estimatedDuration, coverImageUrl: input.coverImageUrl || null, status: input.status, featured: input.featured }).where(and(eq(learningPaths.id, id), eq(learningPaths.publicationId, publicationId)));
+  await db.delete(learningPathItems).where(eq(learningPathItems.learningPathId, id));
+  if (input.items.length) await db.insert(learningPathItems).values(input.items.map((item, index) => ({ learningPathId: id, contentItemId: item.contentItemId, sortOrder: (index + 1) * 10, note: item.note || null })));
+  return { success: true as const };
+}
+
+export async function listPublicationContentRelationsForAdmin(publicationId: number, sourceContentId: number) {
+  await assertPublicationContentOwnership(publicationId, [sourceContentId]);
+  return listContentRelationsForAdmin(sourceContentId);
+}
+
+export async function replacePublicationContentRelations(publicationId: number, input: ContentRelationInput) {
+  await assertPublicationContentOwnership(publicationId, [input.sourceContentId, ...input.targets.map((target) => target.targetContentId)]);
+  return replaceContentRelations(input);
 }
 
 export async function replaceContentRelations(input: ContentRelationInput) {

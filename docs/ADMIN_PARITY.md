@@ -1,0 +1,21 @@
+# Matriz de paridade do backoffice contextual
+
+Este documento compara o backoffice legado do Tutoriais de IA com as rotas contextuais do Trama CMS. Um item só passa a **concluído** depois de possuir contrato isolado por `publicationId`, interface acessível, testes automatizados e verificação no Preview.
+
+| Módulo legado | Rota contextual | Estado atual | Critério pendente |
+| --- | --- | --- | --- |
+| Visão operacional e contadores | `/p/:publicationSlug/admin` | Parcial | A rota-base e os contadores foram validados para ambas as publicações; os atalhos de todos os módulos seguem a validação final. |
+| Biblioteca editorial, filtros e arquivamento | `/p/:publicationSlug/admin/conteudo` | Concluído | Arquivamento cancela a tarefa agendada antes de limpar o conteúdo no escopo da publicação. |
+| Editor de News, guia e workflow | `/p/:publicationSlug/admin/editor` | Concluído | Preview React declarativo e governança contextual foram restaurados e testados. |
+| Agenda de publicação | Editor contextual | Parcial | Criação, atualização e cancelamento ao arquivar são cobertos; a execução real de um job em produção segue como validação operacional pendente. |
+| Tags | `/p/:publicationSlug/admin/tags` | Concluído | Validar visualmente sem vazamento de catálogo. |
+| Navegação | `/p/:publicationSlug/admin/navegacao` | Concluído | Validar visualmente sem vazamento de menu. |
+| Audiência: assinantes e contatos | `/p/:publicationSlug/admin/audiencia` | Concluído | Validar visualmente sem vazamento de dados. |
+| Identidade da publicação | `/p/:publicationSlug/admin/configuracoes` | Concluído | Validar visualmente por publicação. |
+| Trilhas: criar, editar, ordenar itens e arquivar | `/p/:publicationSlug/admin/trilhas` | Concluído | Contratos e interface contextuais recuperados, com validação de itens do mesmo blog. |
+| Relações editoriais | `/p/:publicationSlug/admin/trilhas` | Concluído | Listagem e substituição validam que origem e alvos pertencem à mesma publicação. |
+| Revisões, notas e revisão editorial | Editor contextual | Concluído | O painel de governança foi religado ao modo de edição. |
+| Templates | Backoffice contextual | Pendente | Definir rota e interface antes de retirar dependência do legado. |
+| Resolução por domínio personalizado | `{domínio}/admin` | Planejado | O fallback por slug segue sendo a rota operacional até haver resolução de host. |
+
+> As rotas legadas permanecem como referência e compatibilidade até que todos os módulos acima sejam concluídos e validados. Elas não devem ser apresentadas como substituídas antes disso.
