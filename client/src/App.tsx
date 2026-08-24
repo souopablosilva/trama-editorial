@@ -15,6 +15,7 @@ import PublicationPublic from "./pages/PublicationPublic";
 import { PublicationManager, PublicationWorkspace } from "./pages/PublicationManager";
 import PublicationEditor from "./pages/PublicationEditor";
 import PublicationNavigation from "./pages/PublicationNavigation";
+import PublicationLearningPaths from "./pages/PublicationLearningPaths";
 import News from "./pages/News";
 import { GuidesPage, ProPage, TeamsPage } from "./pages/SitePages";
 import WorkflowLibrary from "./pages/WorkflowLibrary";
@@ -42,6 +43,7 @@ function Router() {
       <Route path={"/admin/publicacoes/:publicationSlug"} component={PublicationWorkspace} />
       <Route path={"/admin/trilhas"} component={LearningPathsAdmin} />
       <Route path={"/p/:publicationSlug"} component={PublicationPublic} />
+      <Route path={"/p/:publicationSlug/trilhas"} component={PublicationLearningPaths} />
       <Route path={"/p/:publicationSlug/conteudo/:slug"} component={PublicationContentDetail} />
       <Route path={"/404"} component={NotFound} />
       {/* Final fallback route */}
