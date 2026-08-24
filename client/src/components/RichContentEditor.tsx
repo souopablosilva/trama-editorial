@@ -64,7 +64,12 @@ export default function RichContentEditor({ value, fallback, onChange }: { value
   const [mediaUrl, setMediaUrl] = useState("");
   const [mediaAlt, setMediaAlt] = useState("");
   const [galleryImages, setGalleryImages] = useState<GalleryImage[]>([]);
-  const upload = trpc.admin.media.upload.useMutation({ onError: (error) => toast.error(error.message) });
+  const publicationSlug = typeof window === "undefined" ? null : window.location.pathname.match(/^\/p\/([^/]+)\/admin\//)?.[1] ?? null;
+  const legacyUpload = trpc.admin.media.upload.useMutation({ onError: (error) => toast.error(error.message) });
+  const publicationApi = (trpc as any).publications;
+  const hasPublicationUpload = Boolean(publicationApi?.uploadMedia);
+  const publicationUpload = publicationApi?.uploadMedia?.useMutation?.({ onError: (error: Error) => toast.error(error.message) }) ?? legacyUpload;
+  const upload = publicationSlug && hasPublicationUpload ? publicationUpload : legacyUpload;
   const initialDocument = useMemo(() => richDocumentForEditor(value, fallback), []);
   const editor = useEditor({
     extensions: [
@@ -136,7 +141,8 @@ export default function RichContentEditor({ value, fallback, onChange }: { value
       reader.onerror = () => reject(new Error("Não foi possível ler a imagem."));
       reader.readAsDataURL(file);
     });
-    const result = await upload.mutateAsync({ fileName: file.name, mimeType: file.type as (typeof acceptedMimeTypes)[number], dataBase64: base64 });
+    const mediaInput = { fileName: file.name, mimeType: file.type as (typeof acceptedMimeTypes)[number], dataBase64: base64 };
+    const result = publicationSlug && hasPublicationUpload ? await publicationUpload.mutateAsync({ publicationSlug, ...mediaInput }) : await legacyUpload.mutateAsync(mediaInput);
     if (dialog === "gallery") { setGalleryImages(current => [...current, { src: result.url, alt: mediaAlt.trim(), caption: mediaAlt.trim() }]); toast.success("Imagem adicionada à galeria."); return; }
     editor.chain().focus().setImage({ src: result.url, alt: mediaAlt.trim(), title: mediaAlt.trim() }).run();
     setDialog(null); setMediaAlt("");

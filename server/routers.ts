@@ -374,6 +374,15 @@ export const appRouter = router({
       if (!publication) throw new Error("Publicação não encontrada.");
       return createPublicationTemplate({ publicationId: publication.id, title: input.title, description: input.description, contentType: input.contentType, snapshot: input.snapshot, createdByUserId: ctx.user.id });
     }),
+    uploadMedia: adminProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(120), fileName: z.string().trim().min(1).max(255), mimeType: z.enum(["image/jpeg", "image/png", "image/webp", "image/gif"]), dataBase64: z.string().min(1) })).mutation(async ({ ctx, input }) => {
+      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor", "author"]);
+      const publication = await getPublicationBySlug(input.publicationSlug);
+      if (!publication) throw new Error("Publicação não encontrada.");
+      const bytes = Buffer.from(input.dataBase64, "base64");
+      if (!bytes.length || bytes.length > 10 * 1024 * 1024) throw new Error("A imagem deve ter no máximo 10 MB.");
+      const safeName = input.fileName.replace(/[^a-zA-Z0-9._-]/g, "-").replace(/-+/g, "-").slice(-160) || "imagem";
+      return storagePut(`publications/${publication.id}/editor/${ctx.user.id}/${safeName}`, bytes, input.mimeType);
+    }),
     tags: publicProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(120) })).query(async ({ input }) => {
       const publication = await getPublicationBySlug(input.publicationSlug);
       return publication ? listPublicationContentTags(publication.id) : [];
