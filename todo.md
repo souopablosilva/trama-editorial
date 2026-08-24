@@ -93,3 +93,5 @@
 - [ ] Testar no Preview autenticado a seleção real de Agendar publicação e o preenchimento de data e hora futura.
 - [ ] Executar um agendamento real controlado, verificar criação do job e taskUid e confirmar cancelamento ou limpeza segura.
 - [ ] Consolidar os aprimoramentos restantes do editor após a validação automatizada e interativa.
+- [ ] Preparar e executar uma validação operacional reversível do job de publicação agendada, após autorização explícita para publicação temporária.
+- [x] Pesquisar e priorizar mecanismos do Ghost que ampliem a operação editorial, distribuição e futura camada Pro do portal.
