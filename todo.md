@@ -156,10 +156,11 @@
 - [x] Cancelar a tarefa Heartbeat ao arquivar conteúdo contextual e cobrir o fluxo com teste de isolamento por publicação.
 - [x] Implementar atualização de trilhas e relações editoriais com contratos e interface contextuais isolados por publicação.
 - [x] Substituir o preview imperativo do editor contextual por ação React declarativa, religar governança e testar a jornada.
-- [ ] Validar no Preview todos os módulos contextuais de Tutoriais de IA e O café que te dei contra a matriz de paridade administrativa.
+- [x] Validar no Preview todos os módulos contextuais de Tutoriais de IA e O café que te dei contra a matriz de paridade administrativa.
 - [x] Validar e testar explicitamente a rota-base `/p/{slug}/admin`, garantindo que resolve o workspace da publicação correta sem tela em branco.
 - [x] Criar biblioteca contextual de templates, com listagem, criação a partir do conteúdo atual e atalho no workspace da publicação.
 - [x] Permitir aplicar um template do próprio blog ao criar um novo conteúdo no editor contextual.
+- [x] Remover os últimos links e padrões de rota legados das telas de navegação, lista central e página pública contextual.
 - [ ] Conectar o backoffice multiblog à biblioteca, edição de itens existentes, navegação, trilhas, tags e módulos administrativos da publicação selecionada.
 - [ ] Adicionar testes de interface e integração para seleção de blogs e backoffice contextual completo por publicação.
 - [ ] Validar no Preview autenticado a administração isolada de uma publicação, incluindo edição de conteúdo existente e configuração contextual.

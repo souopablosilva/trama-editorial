@@ -1,0 +1,34 @@
+import { fireEvent, render, screen } from "@testing-library/react";
+import React from "react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({
+  query: vi.fn(),
+  save: vi.fn(),
+  invalidate: vi.fn(),
+  navigation: { data: [{ key: "guides", label: "Guias", status: "published", sortOrder: 10 }], isLoading: false },
+}));
+
+vi.mock("@/lib/trpc", () => ({
+  trpc: {
+    useUtils: () => ({ publications: { adminNavigation: { invalidate: mocks.invalidate }, navigation: { invalidate: mocks.invalidate } } }),
+    publications: {
+      adminNavigation: { useQuery: (input: unknown) => { mocks.query(input); return mocks.navigation; } },
+      updateNavigation: { useMutation: () => ({ mutate: mocks.save, isPending: false }) },
+    },
+  },
+}));
+
+import PublicationNavigation from "./PublicationNavigation";
+
+describe("PublicationNavigation", () => {
+  beforeEach(() => { vi.clearAllMocks(); window.history.pushState({}, "", "/p/o-cafe-que-te-dei/admin/navegacao"); });
+
+  it("resolve o slug da rota contextual e retorna ao workspace sem fallback legado", () => {
+    render(<PublicationNavigation />);
+
+    expect(mocks.query).toHaveBeenCalledWith({ publicationSlug: "o-cafe-que-te-dei" });
+    fireEvent.click(screen.getByRole("button", { name: "Workspace" }));
+    expect(window.location.pathname).toBe("/p/o-cafe-que-te-dei/admin");
+  });
+});

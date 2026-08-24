@@ -4,7 +4,7 @@ Este documento compara o backoffice legado do Tutoriais de IA com as rotas conte
 
 | Módulo legado | Rota contextual | Estado atual | Critério pendente |
 | --- | --- | --- | --- |
-| Visão operacional e contadores | `/p/:publicationSlug/admin` | Parcial | A rota-base e os contadores foram validados para ambas as publicações; os atalhos de todos os módulos seguem a validação final. |
+| Visão operacional e contadores | `/p/:publicationSlug/admin` | Concluído | A rota-base, os contadores e os atalhos dos módulos foram validados em ambas as publicações. |
 | Biblioteca editorial, filtros e arquivamento | `/p/:publicationSlug/admin/conteudo` | Concluído | Arquivamento cancela a tarefa agendada antes de limpar o conteúdo no escopo da publicação. |
 | Editor de News, guia e workflow | `/p/:publicationSlug/admin/editor` | Concluído | Preview React declarativo e governança contextual foram restaurados e testados. |
 | Agenda de publicação | Editor contextual | Parcial | Criação, atualização e cancelamento ao arquivar são cobertos; a execução real de um job em produção segue como validação operacional pendente. |
@@ -18,4 +18,4 @@ Este documento compara o backoffice legado do Tutoriais de IA com as rotas conte
 | Templates | `/p/:publicationSlug/admin/templates` | Concluído | Templates são salvos a partir do editor, listados e aplicados exclusivamente no blog correspondente. |
 | Resolução por domínio personalizado | `{domínio}/admin` | Planejado | O fallback por slug segue sendo a rota operacional até haver resolução de host. |
 
-> As rotas legadas permanecem como referência e compatibilidade até que todos os módulos acima sejam concluídos e validados. Elas não devem ser apresentadas como substituídas antes disso.
+> As rotas legadas permanecem apenas como compatibilidade e referência. Os links ativos do painel central, dos módulos contextuais e da página pública passam diretamente pelas rotas `/p/:publicationSlug/admin`.
