@@ -22,6 +22,7 @@ import {
   listContentForAdmin,
   listPublicationContent,
   listPublicationContentForAdmin,
+  listPublicationNavigationItems,
   listPublicationLearningPaths,
   listPublicationsForUser,
   listContentRelationsForAdmin,
@@ -39,6 +40,7 @@ import {
   setContentScheduleTask,
   replaceContentRelations,
   updateContentItem,
+  updatePublicationNavigationItems,
   updatePublicationContentItem,
   updateLearningPath,
   updateNavigationItems,
@@ -224,6 +226,19 @@ export const appRouter = router({
       const publication = await getPublicationBySlug(input.publicationSlug);
       if (!publication) throw new Error("Publicação não encontrada.");
       return updatePublicationContentItem(publication.id, input.contentId, await prepareEditorialInput(input.content));
+    }),
+    navigation: publicProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(120) })).query(async ({ input }) => {
+      const publication = await getPublicationBySlug(input.publicationSlug);
+      return publication ? listPublicationNavigationItems(publication.id) : [];
+    }),
+    adminNavigation: adminProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(120) })).query(async ({ input }) => {
+      const publication = await getPublicationBySlug(input.publicationSlug);
+      return publication ? listPublicationNavigationItems(publication.id, true) : [];
+    }),
+    updateNavigation: adminProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(120), items: navigationUpdateSchema })).mutation(async ({ input }) => {
+      const publication = await getPublicationBySlug(input.publicationSlug);
+      if (!publication) throw new Error("Publicação não encontrada.");
+      return updatePublicationNavigationItems(publication.id, input.items);
     }),
   }),
   content: router({

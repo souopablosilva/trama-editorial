@@ -492,7 +492,7 @@ export async function listContentForAdmin() {
 export async function listPublicationContentForAdmin(publicationId: number) {
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível no momento.");
-  return db.select().from(contentItems).where(eq(contentItems.publicationId, publicationId)).orderBy(desc(contentItems.updatedAt));
+  return db.select({ id: contentItems.id, type: contentItems.type, status: contentItems.status, title: contentItems.title, slug: contentItems.slug, summary: contentItems.summary, updatedAt: contentItems.updatedAt }).from(contentItems).where(eq(contentItems.publicationId, publicationId)).orderBy(desc(contentItems.updatedAt));
 }
 
 export async function createPublicationContentItem(publicationId: number, input: ContentInput) {
@@ -623,6 +623,23 @@ async function ensureSiteNavigationItems() {
 export async function listPublicNavigationItems() {
   const db = await ensureSiteNavigationItems();
   return db.select().from(siteNavigationItems).where(eq(siteNavigationItems.status, "published")).orderBy(asc(siteNavigationItems.sortOrder));
+}
+
+export async function listPublicationNavigationItems(publicationId: number, includeDrafts = false) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const existing = await db.select().from(siteNavigationItems).where(eq(siteNavigationItems.publicationId, publicationId));
+  if (!existing.length) await db.insert(siteNavigationItems).values(DEFAULT_NAVIGATION_ITEMS.map(item => ({ ...item, publicationId })));
+  const criteria = includeDrafts ? eq(siteNavigationItems.publicationId, publicationId) : and(eq(siteNavigationItems.publicationId, publicationId), eq(siteNavigationItems.status, "published"));
+  return db.select().from(siteNavigationItems).where(criteria).orderBy(asc(siteNavigationItems.sortOrder));
+}
+
+export async function updatePublicationNavigationItems(publicationId: number, input: Array<{ key: NavigationItemKey; status: "draft" | "published"; sortOrder: number }>) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  await listPublicationNavigationItems(publicationId, true);
+  await Promise.all(input.map(item => db.update(siteNavigationItems).set({ status: item.status, visible: item.status === "published", sortOrder: item.sortOrder }).where(and(eq(siteNavigationItems.publicationId, publicationId), eq(siteNavigationItems.key, item.key)))));
+  return { success: true as const };
 }
 
 export async function listNavigationItemsForAdmin() {

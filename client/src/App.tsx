@@ -14,6 +14,7 @@ import LearningPathsAdmin from "./pages/LearningPathsAdmin";
 import PublicationPublic from "./pages/PublicationPublic";
 import { PublicationManager, PublicationWorkspace } from "./pages/PublicationManager";
 import PublicationEditor from "./pages/PublicationEditor";
+import PublicationNavigation from "./pages/PublicationNavigation";
 import News from "./pages/News";
 import { GuidesPage, ProPage, TeamsPage } from "./pages/SitePages";
 import WorkflowLibrary from "./pages/WorkflowLibrary";
@@ -37,6 +38,7 @@ function Router() {
       <Route path={"/admin"} component={Admin} />
       <Route path={"/admin/publicacoes"} component={PublicationManager} />
       <Route path={"/admin/publicacoes/:publicationSlug/editor"} component={PublicationEditor} />
+      <Route path={"/admin/publicacoes/:publicationSlug/navegacao"} component={PublicationNavigation} />
       <Route path={"/admin/publicacoes/:publicationSlug"} component={PublicationWorkspace} />
       <Route path={"/admin/trilhas"} component={LearningPathsAdmin} />
       <Route path={"/p/:publicationSlug"} component={PublicationPublic} />
