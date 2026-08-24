@@ -8,7 +8,7 @@ import { createExpressMiddleware } from "@trpc/server/adapters/express";
 import { registerOAuthRoutes } from "./oauth";
 import { registerStorageProxy } from "./storageProxy";
 import { appRouter } from "../routers";
-import { ensureOCafePublicationForConfiguredOwner } from "../db";
+import { ensureOCafePublicationForConfiguredOwner, getPublicationBySlug, listPublicationDiscoverableContent } from "../db";
 import { createContext } from "./context";
 import { sdk } from "./sdk";
 import { processScheduledPublication } from "../scheduledPublish";
@@ -37,6 +37,15 @@ async function bootstrapManagedPublications() {
   await ensureOCafePublicationForConfiguredOwner();
 }
 
+function escapeXml(value: string | null | undefined) {
+  return (value ?? "").replace(/[<>&'\"]/g, character => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", "'": "&apos;", "\"": "&quot;" })[character] ?? character);
+}
+
+function originForRequest(req: express.Request) {
+  const forwardedProtocol = req.get("x-forwarded-proto")?.split(",")[0]?.trim();
+  return `${forwardedProtocol || req.protocol}://${req.get("host")}`;
+}
+
 async function startServer() {
   try {
     await bootstrapManagedPublications();
@@ -62,6 +71,26 @@ async function startServer() {
       console.error("[scheduled-publish] Failed", { url: req.originalUrl, error: safeError });
       return res.status(500).json({ error: safeError.message, stack: safeError.stack, context: { url: req.originalUrl }, timestamp: new Date().toISOString() });
     }
+  });
+  app.get("/p/:publicationSlug/sitemap.xml", async (req, res) => {
+    const publication = await getPublicationBySlug(req.params.publicationSlug);
+    if (!publication) return res.status(404).type("text/plain").send("Publicação não encontrada.");
+    const origin = originForRequest(req);
+    const items = await listPublicationDiscoverableContent(publication.id);
+    const urls = [`<url><loc>${escapeXml(`${origin}/p/${publication.slug}`)}</loc></url>`, ...items.map(item => `<url><loc>${escapeXml(`${origin}/p/${publication.slug}/conteudo/${item.slug}`)}</loc>${item.updatedAt ? `<lastmod>${item.updatedAt.toISOString()}</lastmod>` : ""}</url>`)];
+    return res.type("application/xml").send(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.join("")}</urlset>`);
+  });
+  app.get("/p/:publicationSlug/feed.xml", async (req, res) => {
+    const publication = await getPublicationBySlug(req.params.publicationSlug);
+    if (!publication) return res.status(404).type("text/plain").send("Publicação não encontrada.");
+    const origin = originForRequest(req);
+    const channelUrl = `${origin}/p/${publication.slug}`;
+    const items = await listPublicationDiscoverableContent(publication.id);
+    const entries = items.map(item => {
+      const link = `${channelUrl}/conteudo/${item.slug}`;
+      return `<item><title>${escapeXml(item.seoTitle || item.title)}</title><link>${escapeXml(link)}</link><guid isPermaLink="true">${escapeXml(link)}</guid><description>${escapeXml(item.seoDescription || item.summary)}</description>${item.publishedAt ? `<pubDate>${item.publishedAt.toUTCString()}</pubDate>` : ""}</item>`;
+    });
+    return res.type("application/rss+xml").send(`<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>${escapeXml(publication.name)}</title><link>${escapeXml(channelUrl)}</link><description>${escapeXml(publication.description)}</description><lastBuildDate>${new Date().toUTCString()}</lastBuildDate>${entries.join("")}</channel></rss>`);
   });
   // tRPC API
   app.use(

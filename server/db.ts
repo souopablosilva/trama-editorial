@@ -442,6 +442,32 @@ export async function getPublicationContentBySlug(publicationId: number, slug: s
   return result[0];
 }
 
+export async function listPublicationDiscoverableContent(publicationId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  return db.select().from(contentItems).where(and(eq(contentItems.publicationId, publicationId), eq(contentItems.status, "published"), eq(contentItems.noIndex, false))).orderBy(desc(contentItems.publishedAt));
+}
+
+export async function searchPublicationContent(publicationId: number, query: string) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const term = `%${query.trim().slice(0, 120)}%`;
+  if (!query.trim()) return listPublicationContent(publicationId);
+  return db.select().from(contentItems).where(and(eq(contentItems.publicationId, publicationId), eq(contentItems.status, "published"), or(like(contentItems.title, term), like(contentItems.summary, term), like(contentItems.body, term), like(contentItems.tags, term), like(contentItems.category, term))!)).orderBy(desc(contentItems.featured), desc(contentItems.publishedAt)).limit(30);
+}
+
+export async function listPublicationRelatedContent(publicationId: number, sourceContentId: number, limit = 4) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const source = await db.select().from(contentItems).where(and(eq(contentItems.id, sourceContentId), eq(contentItems.publicationId, publicationId), eq(contentItems.status, "published"))).limit(1);
+  if (!source[0]) return [];
+  const explicit = await db.select({ content: contentItems }).from(contentRelations).innerJoin(contentItems, eq(contentRelations.targetContentId, contentItems.id)).where(and(eq(contentRelations.sourceContentId, sourceContentId), eq(contentItems.publicationId, publicationId), eq(contentItems.status, "published"))).orderBy(asc(contentRelations.sortOrder)).limit(limit);
+  if (explicit.length) return explicit.map(({ content }) => content);
+  const candidates = await db.select().from(contentItems).where(and(eq(contentItems.publicationId, publicationId), eq(contentItems.status, "published"))).orderBy(desc(contentItems.featured), desc(contentItems.publishedAt)).limit(40);
+  const sourceTags = new Set(source[0].tags.split(",").map(tag => tag.trim().toLocaleLowerCase("pt-BR")).filter(Boolean));
+  return candidates.filter(candidate => candidate.id !== sourceContentId && (candidate.category === source[0].category || candidate.tags.split(",").some(tag => sourceTags.has(tag.trim().toLocaleLowerCase("pt-BR"))))).slice(0, limit);
+}
+
 export async function listPublishedWorkflows(filters?: { category?: string; query?: string }) {
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível no momento.");

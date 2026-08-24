@@ -48,7 +48,9 @@ import {
   listPublishedContentRelations,
   listPublishedLearningPaths,
   listPublishedWorkflows,
+  listPublicationRelatedContent,
   listTeamInterestLeads,
+  searchPublicationContent,
   serializeCatalogTags,
   serializePublicationCatalogTags,
   setContentScheduleTask,
@@ -88,6 +90,13 @@ const contentInputSchema = z.object({
   toolOptions: z.string().max(50000).default(""),
   tags: z.string().max(1000).default(""),
   qaChecklist: z.string().max(50000).default(""),
+  seoTitle: z.string().trim().max(255).nullable().default(null),
+  seoDescription: z.string().trim().max(500).nullable().default(null),
+  canonicalUrl: z.string().url().max(1200).nullable().default(null),
+  socialTitle: z.string().trim().max(255).nullable().default(null),
+  socialDescription: z.string().trim().max(500).nullable().default(null),
+  socialImageUrl: z.string().url().max(1200).nullable().default(null),
+  noIndex: z.boolean().default(false),
   featured: z.boolean(),
   scheduledFor: z.string().datetime().nullable().default(null),
 }).superRefine((input, context) => {
@@ -224,6 +233,14 @@ export const appRouter = router({
     contentBySlug: publicProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(120), slug: z.string().trim().min(1).max(255) })).query(async ({ input }) => {
       const publication = await getPublicationBySlug(input.publicationSlug);
       return publication ? getPublicationContentBySlug(publication.id, input.slug) : undefined;
+    }),
+    search: publicProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(120), query: z.string().trim().max(120).default("") })).query(async ({ input }) => {
+      const publication = await getPublicationBySlug(input.publicationSlug);
+      return publication ? searchPublicationContent(publication.id, input.query) : [];
+    }),
+    relatedContent: publicProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(120), contentId: z.number().int().positive() })).query(async ({ input }) => {
+      const publication = await getPublicationBySlug(input.publicationSlug);
+      return publication ? listPublicationRelatedContent(publication.id, input.contentId) : [];
     }),
     learningPaths: publicProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(120) })).query(async ({ input }) => {
       const publication = await getPublicationBySlug(input.publicationSlug);

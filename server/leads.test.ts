@@ -220,7 +220,7 @@ describe("public lead capture", () => {
     const caller = appRouter.createCaller(adminCtx);
     const content = { type: "guide" as const, status: "draft" as const, title: "Criar uma boa ata", slug: "criar-uma-boa-ata", summary: "Transforme uma conversa em decisões claras e compartilháveis.", body: "Etapa 1: reúna as notas. Etapa 2: organize decisões e próximos passos.", richContent: "", category: "Operações", tools: "ChatGPT", level: "Começando", duration: "12 min", artifact: "Template de ata", featured: false, ...workflowArtifacts };
     await expect(caller.admin.content.create(content)).resolves.toEqual({ success: true });
-    expect(dbMocks.createContentItem).toHaveBeenCalledWith(content);
+    expect(dbMocks.createContentItem).toHaveBeenCalledWith({ ...content, seoTitle: null, seoDescription: null, canonicalUrl: null, socialTitle: null, socialDescription: null, socialImageUrl: null, noIndex: false });
   });
 
   it("allows an admin to persist the complete operational package of a workflow", async () => {
@@ -247,7 +247,7 @@ describe("public lead capture", () => {
       featured: true,
     };
     await expect(caller.admin.content.create(workflow)).resolves.toEqual({ success: true });
-    expect(dbMocks.createContentItem).toHaveBeenCalledWith(workflow);
+    expect(dbMocks.createContentItem).toHaveBeenCalledWith({ ...workflow, seoTitle: null, seoDescription: null, canonicalUrl: null, socialTitle: null, socialDescription: null, socialImageUrl: null, noIndex: false });
   });
 
   it("allows an admin to update and archive editorial content", async () => {
@@ -258,7 +258,7 @@ describe("public lead capture", () => {
 
     await expect(caller.admin.content.update({ id: 8, content })).resolves.toEqual({ success: true });
     await expect(caller.admin.content.archive({ id: 8 })).resolves.toEqual({ success: true });
-    expect(dbMocks.updateContentItem).toHaveBeenCalledWith(8, content);
+    expect(dbMocks.updateContentItem).toHaveBeenCalledWith(8, { ...content, seoTitle: null, seoDescription: null, canonicalUrl: null, socialTitle: null, socialDescription: null, socialImageUrl: null, noIndex: false });
     expect(dbMocks.archiveContentItem).toHaveBeenCalledWith(8);
   });
 
@@ -286,7 +286,7 @@ describe("public lead capture", () => {
       featured: false,
     };
     await expect(caller.admin.content.update({ id: 91, content: workflow })).resolves.toEqual({ success: true });
-    expect(dbMocks.updateContentItem).toHaveBeenCalledWith(91, workflow);
+    expect(dbMocks.updateContentItem).toHaveBeenCalledWith(91, { ...workflow, seoTitle: null, seoDescription: null, canonicalUrl: null, socialTitle: null, socialDescription: null, socialImageUrl: null, noIndex: false });
   });
 
   it("rejects non-admin and invalid update or archive requests", async () => {

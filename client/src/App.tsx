@@ -17,6 +17,7 @@ import PublicationEditor from "./pages/PublicationEditor";
 import PublicationNavigation from "./pages/PublicationNavigation";
 import PublicationLearningPaths from "./pages/PublicationLearningPaths";
 import PublicationSettings from "./pages/PublicationSettings";
+import PublicationSearch from "./pages/PublicationSearch";
 import PublicationPathsAdmin from "./pages/PublicationPathsAdmin";
 import News from "./pages/News";
 import { GuidesPage, ProPage, TeamsPage } from "./pages/SitePages";
@@ -47,6 +48,7 @@ function Router() {
       <Route path={"/p/:publicationSlug/admin/configuracoes"} component={PublicationSettings} />
       <Route path={"/p/:publicationSlug/admin/trilhas"} component={PublicationPathsAdmin} />
       <Route path={"/p/:publicationSlug/conteudo/:slug"} component={PublicationContentDetail} />
+      <Route path={"/p/:publicationSlug/busca"} component={PublicationSearch} />
       <Route path={"/p/:publicationSlug/trilhas"} component={PublicationLearningPaths} />
       <Route path={"/p/:publicationSlug"} component={PublicationPublic} />
       <Route path={"/admin/publicacoes"}><Redirect to="/admin" /></Route>
