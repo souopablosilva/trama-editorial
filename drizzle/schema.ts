@@ -1,4 +1,4 @@
-import { boolean, index, int, longtext, mysqlEnum, mysqlTable, text, timestamp, varchar } from "drizzle-orm/mysql-core";
+import { boolean, index, int, longtext, mysqlEnum, mysqlTable, text, timestamp, uniqueIndex, varchar } from "drizzle-orm/mysql-core";
 
 /**
  * Core user table backing auth flow.
@@ -25,37 +25,64 @@ export const users = mysqlTable("users", {
 export type User = typeof users.$inferSelect;
 export type InsertUser = typeof users.$inferInsert;
 
+/** Independent publication/portal hosted by the shared editorial platform. */
+export const publications = mysqlTable("publications", {
+  id: int("id").autoincrement().primaryKey(),
+  name: varchar("name", { length: 160 }).notNull(),
+  slug: varchar("slug", { length: 120 }).notNull().unique(),
+  description: text("description").notNull(),
+  logoUrl: varchar("logoUrl", { length: 1200 }),
+  coverImageUrl: varchar("coverImageUrl", { length: 1200 }),
+  theme: longtext("theme"),
+  ownerUserId: int("ownerUserId"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+/** Contextual permissions: a person may play different roles in each publication. */
+export const publicationMembers = mysqlTable("publicationMembers", {
+  id: int("id").autoincrement().primaryKey(),
+  publicationId: int("publicationId").notNull(),
+  userId: int("userId").notNull(),
+  role: mysqlEnum("role", ["owner", "editor", "author"]).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, (table) => [uniqueIndex("publication_members_publication_user_unique").on(table.publicationId, table.userId), index("publication_members_user_idx").on(table.userId)]);
+
 /** Newsletter contacts captured from the public portal. */
 export const newsletterSubscribers = mysqlTable("newsletterSubscribers", {
   id: int("id").autoincrement().primaryKey(),
-  email: varchar("email", { length: 320 }).notNull().unique(),
+  publicationId: int("publicationId"),
+  email: varchar("email", { length: 320 }).notNull(),
   source: varchar("source", { length: 100 }).default("homepage").notNull(),
   status: mysqlEnum("status", ["active", "unsubscribed"]).default("active").notNull(),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
-});
+}, (table) => [uniqueIndex("newsletter_subscribers_publication_email_unique").on(table.publicationId, table.email), index("newsletter_subscribers_publication_idx").on(table.publicationId)]);
 
 export type NewsletterSubscriber = typeof newsletterSubscribers.$inferSelect;
 
 /** Contact requests from companies interested in a team offering. */
 export const teamInterestLeads = mysqlTable("teamInterestLeads", {
   id: int("id").autoincrement().primaryKey(),
+  publicationId: int("publicationId"),
   name: varchar("name", { length: 160 }).notNull(),
   email: varchar("email", { length: 320 }).notNull(),
   company: varchar("company", { length: 180 }).notNull(),
   teamSize: varchar("teamSize", { length: 40 }).notNull(),
   challenge: text("challenge"),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
-});
+}, (table) => [index("team_interest_leads_publication_idx").on(table.publicationId)]);
 
 export type TeamInterestLead = typeof teamInterestLeads.$inferSelect;
 
 /** Unified editorial content for public News, guides and workflows. */
 export const contentItems = mysqlTable("contentItems", {
   id: int("id").autoincrement().primaryKey(),
+  publicationId: int("publicationId"),
   type: mysqlEnum("type", ["news", "guide", "workflow"]).notNull(),
   status: mysqlEnum("status", ["draft", "scheduled", "published", "archived"]).default("draft").notNull(),
   title: varchar("title", { length: 255 }).notNull(),
-  slug: varchar("slug", { length: 255 }).notNull().unique(),
+  slug: varchar("slug", { length: 255 }).notNull(),
   summary: text("summary").notNull(),
   body: longtext("body").notNull(),
   richContent: longtext("richContent"),
@@ -75,24 +102,67 @@ export const contentItems = mysqlTable("contentItems", {
   scheduleCronTaskUid: varchar("scheduleCronTaskUid", { length: 65 }),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
-}, (table) => [index("content_items_schedule_cron_task_uid_idx").on(table.scheduleCronTaskUid)]);
+}, (table) => [index("content_items_schedule_cron_task_uid_idx").on(table.scheduleCronTaskUid), uniqueIndex("content_items_publication_slug_unique").on(table.publicationId, table.slug), index("content_items_publication_status_idx").on(table.publicationId, table.status)]);
 
 export type ContentItem = typeof contentItems.$inferSelect;
+
+/** Curated learning journeys that connect News, guides and workflows by outcome. */
+export const learningPaths = mysqlTable("learningPaths", {
+  id: int("id").autoincrement().primaryKey(),
+  publicationId: int("publicationId"),
+  title: varchar("title", { length: 180 }).notNull(),
+  slug: varchar("slug", { length: 180 }).notNull(),
+  summary: text("summary").notNull(),
+  category: varchar("category", { length: 100 }).notNull(),
+  level: varchar("level", { length: 50 }).notNull().default("Começando"),
+  estimatedDuration: varchar("estimatedDuration", { length: 50 }).notNull().default("45 min"),
+  coverImageUrl: varchar("coverImageUrl", { length: 1200 }),
+  status: mysqlEnum("status", ["draft", "published"]).default("draft").notNull(),
+  featured: boolean("featured").default(false).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, (table) => [uniqueIndex("learning_paths_publication_slug_unique").on(table.publicationId, table.slug), index("learning_paths_publication_status_idx").on(table.publicationId, table.status)]);
+
+/** Ordered content modules belonging to a learning path. */
+export const learningPathItems = mysqlTable("learningPathItems", {
+  id: int("id").autoincrement().primaryKey(),
+  learningPathId: int("learningPathId").notNull(),
+  contentItemId: int("contentItemId").notNull(),
+  sortOrder: int("sortOrder").notNull(),
+  note: varchar("note", { length: 500 }),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, (table) => [index("learning_path_items_path_order_idx").on(table.learningPathId, table.sortOrder), index("learning_path_items_content_idx").on(table.contentItemId)]);
+
+/** Explicit editorial next-steps between individual content items. */
+export const contentRelations = mysqlTable("contentRelations", {
+  id: int("id").autoincrement().primaryKey(),
+  sourceContentId: int("sourceContentId").notNull(),
+  targetContentId: int("targetContentId").notNull(),
+  relationType: mysqlEnum("relationType", ["next", "deepens", "implements"]).default("next").notNull(),
+  sortOrder: int("sortOrder").notNull().default(10),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, (table) => [index("content_relations_source_order_idx").on(table.sourceContentId, table.sortOrder), index("content_relations_target_idx").on(table.targetContentId)]);
+
+export type LearningPath = typeof learningPaths.$inferSelect;
+export type LearningPathItem = typeof learningPathItems.$inferSelect;
+export type ContentRelation = typeof contentRelations.$inferSelect;
 
 /** Reusable editorial taxonomy used by authors when classifying content. */
 export const contentTags = mysqlTable("contentTags", {
   id: int("id").autoincrement().primaryKey(),
-  name: varchar("name", { length: 100 }).notNull().unique(),
-  slug: varchar("slug", { length: 120 }).notNull().unique(),
+  publicationId: int("publicationId"),
+  name: varchar("name", { length: 100 }).notNull(),
+  slug: varchar("slug", { length: 120 }).notNull(),
   group: varchar("group", { length: 80 }).notNull(),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
-});
+}, (table) => [uniqueIndex("content_tags_publication_name_unique").on(table.publicationId, table.name), uniqueIndex("content_tags_publication_slug_unique").on(table.publicationId, table.slug), index("content_tags_publication_idx").on(table.publicationId)]);
 
 /** Configuração do menu público, controlada pelo backoffice. */
 export const siteNavigationItems = mysqlTable("siteNavigationItems", {
   id: int("id").autoincrement().primaryKey(),
-  key: varchar("key", { length: 50 }).notNull().unique(),
+  publicationId: int("publicationId"),
+  key: varchar("key", { length: 50 }).notNull(),
   label: varchar("label", { length: 80 }).notNull(),
   href: varchar("href", { length: 255 }).notNull(),
   targetType: mysqlEnum("targetType", ["anchor", "route"]).notNull(),
@@ -101,7 +171,9 @@ export const siteNavigationItems = mysqlTable("siteNavigationItems", {
   sortOrder: int("sortOrder").notNull(),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
-});
+}, (table) => [uniqueIndex("site_navigation_publication_key_unique").on(table.publicationId, table.key), index("site_navigation_publication_order_idx").on(table.publicationId, table.sortOrder)]);
 
 export type ContentTag = typeof contentTags.$inferSelect;
 export type SiteNavigationItem = typeof siteNavigationItems.$inferSelect;
+export type Publication = typeof publications.$inferSelect;
+export type PublicationMember = typeof publicationMembers.$inferSelect;

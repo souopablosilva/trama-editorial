@@ -3,15 +3,28 @@ import { describe, expect, it, vi } from "vitest";
 const dbMocks = vi.hoisted(() => ({
   createNewsletterSubscriber: vi.fn(),
   createTeamInterestLead: vi.fn(),
+  createPublication: vi.fn(),
+  getPublicationBySlug: vi.fn(),
+  listPublicationContent: vi.fn(),
+  listPublicationLearningPaths: vi.fn(),
+  getPublicationContentBySlug: vi.fn(),
+  getPublicationLearningPathBySlug: vi.fn(),
+  listPublicationsForUser: vi.fn(),
   listPublishedContent: vi.fn(),
+  listPublishedContentRelations: vi.fn(),
+  listPublishedLearningPaths: vi.fn(),
+  getPublishedLearningPathBySlug: vi.fn(),
   listPublishedWorkflows: vi.fn(),
   getPublishedContentBySlug: vi.fn(),
   listContentForAdmin: vi.fn(),
+  listContentRelationsForAdmin: vi.fn(),
+  listLearningPathsForAdmin: vi.fn(),
   getContentSchedule: vi.fn().mockResolvedValue({ id: 1, scheduleCronTaskUid: null }),
   listNavigationItemsForAdmin: vi.fn(),
   createContentItem: vi.fn(),
   updateContentItem: vi.fn(),
   archiveContentItem: vi.fn(),
+  archiveLearningPath: vi.fn(),
   listTeamInterestLeads: vi.fn(),
   listNewsletterSubscribers: vi.fn(),
   listPublicNavigationItems: vi.fn(),
@@ -20,6 +33,9 @@ const dbMocks = vi.hoisted(() => ({
   createContentTag: vi.fn(),
   serializeCatalogTags: vi.fn((value: string) => value),
   setContentScheduleTask: vi.fn(),
+  createLearningPath: vi.fn(),
+  updateLearningPath: vi.fn(),
+  replaceContentRelations: vi.fn(),
 }));
 const storageMocks = vi.hoisted(() => ({ storagePut: vi.fn() }));
 const heartbeatMocks = vi.hoisted(() => ({ createHeartbeatJob: vi.fn(), deleteHeartbeatJob: vi.fn() }));
@@ -71,11 +87,34 @@ describe("public lead capture", () => {
     expect(dbMocks.createTeamInterestLead).toHaveBeenCalledWith(payload);
   });
 
+  it("creates and lists independent publications for the current owner", async () => {
+    const publication = { id: 8, name: "Blog de produto", slug: "blog-de-produto", description: "Notas de produto com pesquisa e decisões práticas." };
+    dbMocks.createPublication.mockResolvedValueOnce(publication);
+    dbMocks.listPublicationsForUser.mockResolvedValueOnce([{ publication, role: "owner" }]);
+    const caller = appRouter.createCaller(adminCtx);
+    const input = { name: "Blog de produto", slug: "blog-de-produto", description: "Notas de produto com pesquisa e decisões práticas.", logoUrl: null, coverImageUrl: null, theme: null };
+
+    await expect(caller.publications.create(input)).resolves.toEqual(publication);
+    await expect(caller.publications.mine()).resolves.toEqual([{ publication, role: "owner" }]);
+    expect(dbMocks.createPublication).toHaveBeenCalledWith(input, adminCtx.user.id);
+    expect(dbMocks.listPublicationsForUser).toHaveBeenCalledWith(adminCtx.user.id);
+  });
+
+  it("returns only the content belonging to the requested public publication", async () => {
+    const publication = { id: 9, slug: "blog-independente" };
+    const content = [{ id: 31, title: "Conteúdo isolado", publicationId: 9 }];
+    dbMocks.getPublicationBySlug.mockResolvedValueOnce(publication);
+    dbMocks.listPublicationContent.mockResolvedValueOnce(content);
+
+    await expect(appRouter.createCaller(ctx).publications.content({ publicationSlug: "blog-independente", type: "guide" })).resolves.toEqual(content);
+    expect(dbMocks.listPublicationContent).toHaveBeenCalledWith(9, "guide", undefined);
+  });
+
   it("exposes only public editorial content by selected type", async () => {
     dbMocks.listPublishedContent.mockResolvedValueOnce([{ id: 4, type: "news", title: "Atualização" }]);
     const caller = appRouter.createCaller(ctx);
     await expect(caller.content.list({ type: "news" })).resolves.toEqual([{ id: 4, type: "news", title: "Atualização" }]);
-    expect(dbMocks.listPublishedContent).toHaveBeenCalledWith("news");
+    expect(dbMocks.listPublishedContent).toHaveBeenCalledWith("news", undefined);
   });
 
   it("retrieves a published editorial item by slug", async () => {
@@ -124,8 +163,9 @@ describe("public lead capture", () => {
       { key: "news", status: "published", sortOrder: 10 },
       { key: "guides", status: "draft", sortOrder: 20 },
       { key: "workflows", status: "published", sortOrder: 30 },
-      { key: "pro", status: "published", sortOrder: 40 },
-      { key: "teams", status: "published", sortOrder: 50 },
+      { key: "paths", status: "published", sortOrder: 40 },
+      { key: "pro", status: "published", sortOrder: 50 },
+      { key: "teams", status: "published", sortOrder: 60 },
     ];
     dbMocks.listPublicNavigationItems.mockResolvedValueOnce(publicMenu);
     dbMocks.updateNavigationItems.mockResolvedValueOnce({ success: true });
@@ -141,8 +181,9 @@ describe("public lead capture", () => {
       { key: "guides", status: "published", sortOrder: 10 },
       { key: "workflows", status: "published", sortOrder: 10 },
       { key: "news", status: "published", sortOrder: 30 },
-      { key: "pro", status: "published", sortOrder: 40 },
-      { key: "teams", status: "published", sortOrder: 50 },
+      { key: "paths", status: "published", sortOrder: 40 },
+      { key: "pro", status: "published", sortOrder: 50 },
+      { key: "teams", status: "published", sortOrder: 60 },
     ];
     await expect(appRouter.createCaller(memberCtx).admin.navigation.update(duplicatedOrder)).rejects.toThrow();
     await expect(appRouter.createCaller(adminCtx).admin.navigation.update(duplicatedOrder)).rejects.toThrow();

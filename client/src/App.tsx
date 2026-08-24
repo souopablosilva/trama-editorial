@@ -8,6 +8,10 @@ import Admin from "./pages/Admin";
 import ContentDetail from "./pages/ContentDetail";
 import ContentPreview from "./pages/ContentPreview";
 import Home from "./pages/Home";
+import { LearningPathDetailPage, LearningPathsPage, TopicDetailPage, TopicsPage } from "./pages/LearningPaths";
+import LearningPathsAdmin from "./pages/LearningPathsAdmin";
+import PublicationPublic from "./pages/PublicationPublic";
+import { PublicationManager, PublicationWorkspace } from "./pages/PublicationManager";
 import News from "./pages/News";
 import { GuidesPage, ProPage, TeamsPage } from "./pages/SitePages";
 import WorkflowLibrary from "./pages/WorkflowLibrary";
@@ -20,11 +24,19 @@ function Router() {
       <Route path={"/news"} component={News} />
       <Route path={"/guias"} component={GuidesPage} />
       <Route path={"/workflows"} component={WorkflowLibrary} />
+      <Route path={"/trilhas"} component={LearningPathsPage} />
+      <Route path={"/trilhas/:slug"} component={LearningPathDetailPage} />
+      <Route path={"/topicos"} component={TopicsPage} />
+      <Route path={"/topicos/:category"} component={TopicDetailPage} />
       <Route path={"/pro"} component={ProPage} />
       <Route path={"/equipes"} component={TeamsPage} />
       <Route path={"/conteudo/:slug"} component={ContentDetail} />
       <Route path={"/preview/:previewId"} component={ContentPreview} />
       <Route path={"/admin"} component={Admin} />
+      <Route path={"/admin/publicacoes"} component={PublicationManager} />
+      <Route path={"/admin/publicacoes/:publicationSlug"} component={PublicationWorkspace} />
+      <Route path={"/admin/trilhas"} component={LearningPathsAdmin} />
+      <Route path={"/p/:publicationSlug"} component={PublicationPublic} />
       <Route path={"/404"} component={NotFound} />
       {/* Final fallback route */}
       <Route component={NotFound} />

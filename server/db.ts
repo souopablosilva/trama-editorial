@@ -2,10 +2,15 @@ import { and, asc, desc, eq, like, lte, or } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
 import {
   contentItems,
+  contentRelations,
   contentTags,
   ContentItem,
   InsertUser,
+  learningPathItems,
+  learningPaths,
   newsletterSubscribers,
+  publicationMembers,
+  publications,
   siteNavigationItems,
   teamInterestLeads,
   users,
@@ -99,6 +104,55 @@ export async function getUserByOpenId(openId: string) {
   return result.length > 0 ? result[0] : undefined;
 }
 
+export type PublicationRole = "owner" | "editor" | "author";
+export type PublicationInput = {
+  name: string;
+  slug: string;
+  description: string;
+  logoUrl?: string | null;
+  coverImageUrl?: string | null;
+  theme?: string | null;
+};
+
+export async function getPublicationBySlug(slug: string) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const result = await db.select().from(publications).where(eq(publications.slug, slug)).limit(1);
+  return result[0];
+}
+
+export async function listPublicationsForUser(userId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  return db.select({ publication: publications, role: publicationMembers.role })
+    .from(publicationMembers)
+    .innerJoin(publications, eq(publicationMembers.publicationId, publications.id))
+    .where(eq(publicationMembers.userId, userId))
+    .orderBy(asc(publications.name));
+}
+
+export async function getPublicationMembership(publicationSlug: string, userId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const result = await db.select({ publication: publications, role: publicationMembers.role })
+    .from(publicationMembers)
+    .innerJoin(publications, eq(publicationMembers.publicationId, publications.id))
+    .where(and(eq(publications.slug, publicationSlug), eq(publicationMembers.userId, userId)))
+    .limit(1);
+  return result[0];
+}
+
+export async function createPublication(input: PublicationInput, ownerUserId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  await db.insert(publications).values({ ...input, logoUrl: input.logoUrl || null, coverImageUrl: input.coverImageUrl || null, theme: input.theme || null, ownerUserId });
+  const publication = await getPublicationBySlug(input.slug);
+  if (!publication) throw new Error("Não foi possível criar a publicação.");
+  await db.insert(publicationMembers).values({ publicationId: publication.id, userId: ownerUserId, role: "owner" });
+  await db.insert(siteNavigationItems).values(DEFAULT_NAVIGATION_ITEMS.map(item => ({ ...item, publicationId: publication.id })));
+  return publication;
+}
+
 export async function createNewsletterSubscriber(input: { email: string; source: string }) {
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível no momento.");
@@ -162,6 +216,24 @@ export type ContentInput = {
   qaChecklist: string;
   featured: boolean;
   scheduledFor?: Date | null;
+};
+
+export type LearningPathInput = {
+  title: string;
+  slug: string;
+  summary: string;
+  category: string;
+  level: string;
+  estimatedDuration: string;
+  coverImageUrl?: string | null;
+  status: "draft" | "published";
+  featured: boolean;
+  items: Array<{ contentItemId: number; note?: string | null }>;
+};
+
+export type ContentRelationInput = {
+  sourceContentId: number;
+  targets: Array<{ targetContentId: number; relationType: "next" | "deepens" | "implements" }>;
 };
 
 const defaultContentTags = [
@@ -237,13 +309,14 @@ export async function serializeCatalogTags(value: string) {
   return requested.map((tag) => known.get(tag.toLocaleLowerCase("pt-BR"))!).join(", ");
 }
 
-export async function listPublishedContent(type?: ContentInput["type"]) {
+export async function listPublishedContent(type?: ContentInput["type"], category?: string) {
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível no momento.");
 
-  const where = type
-    ? and(eq(contentItems.status, "published"), eq(contentItems.type, type))
-    : eq(contentItems.status, "published");
+  const conditions = [eq(contentItems.status, "published")];
+  if (type) conditions.push(eq(contentItems.type, type));
+  if (category) conditions.push(eq(contentItems.category, category));
+  const where = and(...conditions);
   return db.select().from(contentItems).where(where).orderBy(desc(contentItems.featured), desc(contentItems.publishedAt));
 }
 
@@ -255,6 +328,22 @@ export async function getPublishedContentBySlug(slug: string) {
     .from(contentItems)
     .where(and(eq(contentItems.slug, slug), eq(contentItems.status, "published")))
     .limit(1);
+  return result[0];
+}
+
+export async function listPublicationContent(publicationId: number, type?: ContentInput["type"], category?: string) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const conditions = [eq(contentItems.publicationId, publicationId), eq(contentItems.status, "published")];
+  if (type) conditions.push(eq(contentItems.type, type));
+  if (category) conditions.push(eq(contentItems.category, category));
+  return db.select().from(contentItems).where(and(...conditions)).orderBy(desc(contentItems.featured), desc(contentItems.publishedAt));
+}
+
+export async function getPublicationContentBySlug(publicationId: number, slug: string) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const result = await db.select().from(contentItems).where(and(eq(contentItems.publicationId, publicationId), eq(contentItems.slug, slug), eq(contentItems.status, "published"))).limit(1);
   return result[0];
 }
 
@@ -288,6 +377,110 @@ export async function listPublishedWorkflows(filters?: { category?: string; quer
     .from(contentItems)
     .where(and(...conditions))
     .orderBy(desc(contentItems.featured), desc(contentItems.publishedAt));
+}
+
+async function enrichLearningPaths(paths: Array<typeof learningPaths.$inferSelect>, publishedOnly: boolean) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  return Promise.all(paths.map(async (path) => {
+    const conditions = [eq(learningPathItems.learningPathId, path.id)];
+    if (publishedOnly) conditions.push(eq(contentItems.status, "published"));
+    const modules = await db
+      .select({ item: learningPathItems, content: contentItems })
+      .from(learningPathItems)
+      .innerJoin(contentItems, eq(learningPathItems.contentItemId, contentItems.id))
+      .where(and(...conditions))
+      .orderBy(asc(learningPathItems.sortOrder));
+    return { ...path, items: modules.map(({ item, content }) => ({ ...item, content })) };
+  }));
+}
+
+export async function listPublishedLearningPaths() {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const paths = await db.select().from(learningPaths).where(eq(learningPaths.status, "published")).orderBy(desc(learningPaths.featured), desc(learningPaths.updatedAt));
+  return enrichLearningPaths(paths, true);
+}
+
+export async function getPublishedLearningPathBySlug(slug: string) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const paths = await db.select().from(learningPaths).where(and(eq(learningPaths.slug, slug), eq(learningPaths.status, "published"))).limit(1);
+  if (!paths[0]) return undefined;
+  return (await enrichLearningPaths(paths, true))[0];
+}
+
+export async function listPublicationLearningPaths(publicationId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const paths = await db.select().from(learningPaths).where(and(eq(learningPaths.publicationId, publicationId), eq(learningPaths.status, "published"))).orderBy(desc(learningPaths.featured), desc(learningPaths.updatedAt));
+  return enrichLearningPaths(paths, true);
+}
+
+export async function getPublicationLearningPathBySlug(publicationId: number, slug: string) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const paths = await db.select().from(learningPaths).where(and(eq(learningPaths.publicationId, publicationId), eq(learningPaths.slug, slug), eq(learningPaths.status, "published"))).limit(1);
+  if (!paths[0]) return undefined;
+  return (await enrichLearningPaths(paths, true))[0];
+}
+
+export async function listLearningPathsForAdmin() {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const paths = await db.select().from(learningPaths).orderBy(desc(learningPaths.updatedAt));
+  return enrichLearningPaths(paths, false);
+}
+
+export async function listPublishedContentRelations(sourceContentId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  return db.select({ relation: contentRelations, content: contentItems })
+    .from(contentRelations)
+    .innerJoin(contentItems, eq(contentRelations.targetContentId, contentItems.id))
+    .where(and(eq(contentRelations.sourceContentId, sourceContentId), eq(contentItems.status, "published")))
+    .orderBy(asc(contentRelations.sortOrder));
+}
+
+export async function listContentRelationsForAdmin(sourceContentId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  return db.select().from(contentRelations).where(eq(contentRelations.sourceContentId, sourceContentId)).orderBy(asc(contentRelations.sortOrder));
+}
+
+export async function createLearningPath(input: LearningPathInput) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  await db.insert(learningPaths).values({ title: input.title, slug: input.slug, summary: input.summary, category: input.category, level: input.level, estimatedDuration: input.estimatedDuration, coverImageUrl: input.coverImageUrl || null, status: input.status, featured: input.featured });
+  const created = await db.select({ id: learningPaths.id }).from(learningPaths).where(eq(learningPaths.slug, input.slug)).limit(1);
+  const id = created[0]?.id;
+  if (!id) throw new Error("Não foi possível criar a trilha.");
+  if (input.items.length) await db.insert(learningPathItems).values(input.items.map((item, index) => ({ learningPathId: id, contentItemId: item.contentItemId, sortOrder: (index + 1) * 10, note: item.note || null })));
+  return { success: true as const, id };
+}
+
+export async function updateLearningPath(id: number, input: LearningPathInput) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  await db.update(learningPaths).set({ title: input.title, slug: input.slug, summary: input.summary, category: input.category, level: input.level, estimatedDuration: input.estimatedDuration, coverImageUrl: input.coverImageUrl || null, status: input.status, featured: input.featured }).where(eq(learningPaths.id, id));
+  await db.delete(learningPathItems).where(eq(learningPathItems.learningPathId, id));
+  if (input.items.length) await db.insert(learningPathItems).values(input.items.map((item, index) => ({ learningPathId: id, contentItemId: item.contentItemId, sortOrder: (index + 1) * 10, note: item.note || null })));
+  return { success: true as const };
+}
+
+export async function archiveLearningPath(id: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  await db.update(learningPaths).set({ status: "draft" }).where(eq(learningPaths.id, id));
+  return { success: true as const };
+}
+
+export async function replaceContentRelations(input: ContentRelationInput) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  await db.delete(contentRelations).where(eq(contentRelations.sourceContentId, input.sourceContentId));
+  if (input.targets.length) await db.insert(contentRelations).values(input.targets.map((target, index) => ({ sourceContentId: input.sourceContentId, targetContentId: target.targetContentId, relationType: target.relationType, sortOrder: (index + 1) * 10 })));
+  return { success: true as const };
 }
 
 export async function listContentForAdmin() {

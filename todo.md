@@ -95,4 +95,20 @@
 - [ ] Consolidar os aprimoramentos restantes do editor após a validação automatizada e interativa.
 - [ ] Preparar e executar uma validação operacional reversível do job de publicação agendada, após autorização explícita para publicação temporária.
 - [x] Pesquisar e priorizar mecanismos do Ghost que ampliem a operação editorial, distribuição e futura camada Pro do portal.
+- [ ] Mapear o modelo de dados e dependências das evoluções de trilhas, governança, SEO, analytics, Pro e newsletter.
+- [ ] Implementar trilhas editoriais, relações entre conteúdos e páginas de tópico.
+- [ ] Adicionar revisões, autoria, aprovação e notas internas ao fluxo editorial.
+- [ ] Implementar SEO por conteúdo, preview social e feeds de descoberta.
+- [ ] Construir analytics de ação no conteúdo e relatórios editoriais no backoffice.
+- [ ] Implementar contas, benefícios Pro, níveis de acesso e permissões de equipe.
+- [ ] Criar newsletter segmentada por interesse, opt-in e campanhas editoriais.
+- [ ] Testar, publicar e sincronizar cada etapa do pacote de evolução no GitHub.
+- [x] Definir o modelo multiblog com publicação, membros, papéis e isolamento de dados por publicationId.
+- [ ] Criar a publicação Tutoriais de IA e migrar o acervo, páginas e configurações atuais sem perda de dados.
+- [ ] Vincular posts, trilhas, navegação, tags e demais estruturas editoriais à publicação correspondente.
+- [ ] Criar uma lista de blogs e backoffice contextual para selecionar e administrar uma publicação independente.
+- [ ] Isolar rotas públicas, identidade visual e metadados de cada blog por slug de publicação.
+- [ ] Cobrir o isolamento multiblog com testes de autorização, dados e rotas antes da publicação.
+- [ ] Validar e documentar a migração multiblog completa, incluindo trilhas, assinantes, leads e configurações sem registros órfãos.
+- [ ] Adicionar testes e consultas de verificação da integridade do acervo e das configurações após a migração inicial.
 - [x] Verificar e enviar ao GitHub todas as alterações locais ainda não presentes na branch principal.

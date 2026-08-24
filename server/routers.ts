@@ -4,23 +4,39 @@ import { z } from "zod";
 import { NAVIGATION_ITEM_KEYS } from "../shared/navigation";
 import {
   archiveContentItem,
+  archiveLearningPath,
   createContentItem,
   createContentTag,
+  createPublication,
+  createLearningPath,
   createNewsletterSubscriber,
   createTeamInterestLead,
   getContentSchedule,
+  getPublicationBySlug,
+  getPublicationContentBySlug,
+  getPublicationLearningPathBySlug,
+  getPublishedLearningPathBySlug,
   getPublishedContentBySlug,
   listContentForAdmin,
+  listPublicationContent,
+  listPublicationLearningPaths,
+  listPublicationsForUser,
+  listContentRelationsForAdmin,
   listContentTags,
   listNavigationItemsForAdmin,
+  listLearningPathsForAdmin,
   listNewsletterSubscribers,
   listPublicNavigationItems,
   listPublishedContent,
+  listPublishedContentRelations,
+  listPublishedLearningPaths,
   listPublishedWorkflows,
   listTeamInterestLeads,
   serializeCatalogTags,
   setContentScheduleTask,
+  replaceContentRelations,
   updateContentItem,
+  updateLearningPath,
   updateNavigationItems,
 } from "./db";
 import { createHeartbeatJob, deleteHeartbeatJob } from "./_core/heartbeat";
@@ -73,6 +89,35 @@ const editorImageSchema = z.object({
   fileName: z.string().trim().min(1).max(180),
   mimeType: z.enum(["image/jpeg", "image/png", "image/webp", "image/gif"]),
   dataBase64: z.string().min(1).max(16_000_000),
+});
+const publicationInputSchema = z.object({
+  name: z.string().trim().min(2).max(160),
+  slug: z.string().trim().toLowerCase().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).max(120),
+  description: z.string().trim().min(12).max(5000),
+  logoUrl: z.string().url().max(1200).nullable().default(null),
+  coverImageUrl: z.string().url().max(1200).nullable().default(null),
+  theme: z.string().max(20_000).nullable().default(null),
+});
+const learningPathSchema = z.object({
+  title: z.string().trim().min(4).max(180),
+  slug: z.string().trim().toLowerCase().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).max(180),
+  summary: z.string().trim().min(12).max(5000),
+  category: z.string().trim().min(2).max(100),
+  level: z.string().trim().min(2).max(50),
+  estimatedDuration: z.string().trim().min(2).max(50),
+  coverImageUrl: z.string().url().max(1200).nullable().default(null),
+  status: z.enum(["draft", "published"]),
+  featured: z.boolean(),
+  items: z.array(z.object({ contentItemId: z.number().int().positive(), note: z.string().trim().max(500).nullable().default(null) })).max(60).superRefine((items, context) => {
+    if (new Set(items.map((item) => item.contentItemId)).size !== items.length) context.addIssue({ code: "custom", message: "Um conteúdo só pode aparecer uma vez na mesma trilha." });
+  }),
+});
+const contentRelationsSchema = z.object({
+  sourceContentId: z.number().int().positive(),
+  targets: z.array(z.object({ targetContentId: z.number().int().positive(), relationType: z.enum(["next", "deepens", "implements"]) })).max(12),
+}).superRefine((input, context) => {
+  if (input.targets.some((target) => target.targetContentId === input.sourceContentId)) context.addIssue({ code: "custom", message: "Um conteúdo não pode apontar para si mesmo." });
+  if (new Set(input.targets.map((target) => target.targetContentId)).size !== input.targets.length) context.addIssue({ code: "custom", message: "Cada próximo passo precisa ser único." });
 });
 
 type EditorialInput = z.infer<typeof contentInputSchema>;
@@ -137,11 +182,37 @@ export const appRouter = router({
       )
       .mutation(({ input }) => createTeamInterestLead(input)),
   }),
+  publications: router({
+    getBySlug: publicProcedure.input(z.object({ slug: z.string().trim().min(1).max(120) })).query(({ input }) => getPublicationBySlug(input.slug)),
+    content: publicProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(120), type: contentTypeSchema.optional(), category: z.string().trim().max(100).optional() })).query(async ({ input }) => {
+      const publication = await getPublicationBySlug(input.publicationSlug);
+      return publication ? listPublicationContent(publication.id, input.type, input.category) : [];
+    }),
+    contentBySlug: publicProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(120), slug: z.string().trim().min(1).max(255) })).query(async ({ input }) => {
+      const publication = await getPublicationBySlug(input.publicationSlug);
+      return publication ? getPublicationContentBySlug(publication.id, input.slug) : undefined;
+    }),
+    learningPaths: publicProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(120) })).query(async ({ input }) => {
+      const publication = await getPublicationBySlug(input.publicationSlug);
+      return publication ? listPublicationLearningPaths(publication.id) : [];
+    }),
+    learningPathBySlug: publicProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(120), slug: z.string().trim().min(1).max(180) })).query(async ({ input }) => {
+      const publication = await getPublicationBySlug(input.publicationSlug);
+      return publication ? getPublicationLearningPathBySlug(publication.id, input.slug) : undefined;
+    }),
+    mine: adminProcedure.query(({ ctx }) => listPublicationsForUser(ctx.user.id)),
+    create: adminProcedure.input(publicationInputSchema).mutation(({ ctx, input }) => createPublication(input, ctx.user.id)),
+  }),
   content: router({
-    list: publicProcedure.input(z.object({ type: contentTypeSchema.optional() }).optional()).query(({ input }) => listPublishedContent(input?.type)),
+    list: publicProcedure.input(z.object({ type: contentTypeSchema.optional(), category: z.string().trim().max(100).optional() }).optional()).query(({ input }) => listPublishedContent(input?.type, input?.category)),
     getBySlug: publicProcedure.input(z.object({ slug: z.string().trim().min(1) })).query(({ input }) => getPublishedContentBySlug(input.slug)),
     workflows: publicProcedure.input(z.object({ category: z.string().trim().max(100).optional(), query: z.string().trim().max(100).optional() }).optional()).query(({ input }) => listPublishedWorkflows(input)),
     tags: publicProcedure.query(() => listContentTags()),
+    relations: publicProcedure.input(z.object({ sourceContentId: z.number().int().positive() })).query(({ input }) => listPublishedContentRelations(input.sourceContentId)),
+  }),
+  learningPaths: router({
+    list: publicProcedure.query(() => listPublishedLearningPaths()),
+    getBySlug: publicProcedure.input(z.object({ slug: z.string().trim().min(1) })).query(({ input }) => getPublishedLearningPathBySlug(input.slug)),
   }),
   navigation: router({
     list: publicProcedure.query(() => listPublicNavigationItems()),
@@ -186,6 +257,14 @@ export const appRouter = router({
     navigation: router({
       list: adminProcedure.query(() => listNavigationItemsForAdmin()),
       update: adminProcedure.input(navigationUpdateSchema).mutation(({ input }) => updateNavigationItems(input)),
+    }),
+    learningPaths: router({
+      list: adminProcedure.query(() => listLearningPathsForAdmin()),
+      create: adminProcedure.input(learningPathSchema).mutation(({ input }) => createLearningPath(input)),
+      update: adminProcedure.input(z.object({ id: z.number().int().positive(), path: learningPathSchema })).mutation(({ input }) => updateLearningPath(input.id, input.path)),
+      archive: adminProcedure.input(z.object({ id: z.number().int().positive() })).mutation(({ input }) => archiveLearningPath(input.id)),
+      relations: adminProcedure.input(z.object({ sourceContentId: z.number().int().positive() })).query(({ input }) => listContentRelationsForAdmin(input.sourceContentId)),
+      replaceRelations: adminProcedure.input(contentRelationsSchema).mutation(({ input }) => replaceContentRelations(input)),
     }),
     media: router({
       upload: adminProcedure.input(editorImageSchema).mutation(async ({ input, ctx }) => {

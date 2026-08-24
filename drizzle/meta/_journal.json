@@ -57,6 +57,20 @@
       "when": 1787508203675,
       "tag": "0007_unique_banshee",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "5",
+      "when": 1787532764607,
+      "tag": "0008_polite_peter_quill",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "5",
+      "when": 1787533398045,
+      "tag": "0009_bright_the_hunter",
+      "breakpoints": true
     }
   ]
 }
