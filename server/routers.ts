@@ -31,6 +31,7 @@ import {
   listContentForAdmin,
   listPublicationContent,
   listPublicationContentForAdmin,
+  listPublicationNewsletterSubscribers,
   listPublicationTemplates,
   restoreContentRevision,
   listPublicationNavigationItems,
@@ -49,6 +50,7 @@ import {
   listPublishedLearningPaths,
   listPublishedWorkflows,
   listPublicationRelatedContent,
+  listPublicationTeamInterestLeads,
   listReaderLibraryItems,
   listTeamInterestLeads,
   searchPublicationContent,
@@ -291,6 +293,13 @@ export const appRouter = router({
       const publication = await getPublicationBySlug(input.publicationSlug);
       if (!publication) return [];
       return listPublicationContentForAdmin(publication.id);
+    }),
+    adminAudience: adminProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(120) })).query(async ({ ctx, input }) => {
+      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor"]);
+      const publication = await getPublicationBySlug(input.publicationSlug);
+      if (!publication) return { teamLeads: [], subscribers: [] };
+      const [teamLeads, subscribers] = await Promise.all([listPublicationTeamInterestLeads(publication.id), listPublicationNewsletterSubscribers(publication.id)]);
+      return { teamLeads, subscribers };
     }),
     createContent: adminProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(120), content: contentInputSchema })).mutation(async ({ ctx, input }) => {
       await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor", "author"]);

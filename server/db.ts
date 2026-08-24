@@ -828,6 +828,18 @@ export async function listNewsletterSubscribers() {
   return db.select().from(newsletterSubscribers).orderBy(desc(newsletterSubscribers.createdAt));
 }
 
+export async function listPublicationTeamInterestLeads(publicationId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  return db.select().from(teamInterestLeads).where(eq(teamInterestLeads.publicationId, publicationId)).orderBy(desc(teamInterestLeads.createdAt));
+}
+
+export async function listPublicationNewsletterSubscribers(publicationId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  return db.select().from(newsletterSubscribers).where(eq(newsletterSubscribers.publicationId, publicationId)).orderBy(desc(newsletterSubscribers.createdAt));
+}
+
 async function ensureSiteNavigationItems() {
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível no momento.");
