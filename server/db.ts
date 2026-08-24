@@ -197,6 +197,18 @@ export async function ensureOCafePublicationForOwner(ownerUserId: number) {
   }, ownerUserId);
 }
 
+/**
+ * Ensures that an environment-configured project owner can receive the managed
+ * coffee publication even before that person has completed the first browser login.
+ */
+export async function ensureOCafePublicationForConfiguredOwner() {
+  if (!ENV.ownerOpenId) return undefined;
+  await upsertUser({ openId: ENV.ownerOpenId, lastSignedIn: new Date() });
+  const owner = await getUserByOpenId(ENV.ownerOpenId);
+  if (!owner) throw new Error("Não foi possível localizar a conta proprietária do projeto.");
+  return ensureOCafePublicationForOwner(owner.id);
+}
+
 export async function updatePublication(publicationId: number, input: PublicationInput) {
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível no momento.");

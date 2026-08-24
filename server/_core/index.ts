@@ -8,9 +8,8 @@ import { createExpressMiddleware } from "@trpc/server/adapters/express";
 import { registerOAuthRoutes } from "./oauth";
 import { registerStorageProxy } from "./storageProxy";
 import { appRouter } from "../routers";
-import { ensureOCafePublicationForOwner, getUserByOpenId } from "../db";
+import { ensureOCafePublicationForConfiguredOwner } from "../db";
 import { createContext } from "./context";
-import { ENV } from "./env";
 import { sdk } from "./sdk";
 import { processScheduledPublication } from "../scheduledPublish";
 import { serveStatic, setupVite } from "./vite";
@@ -35,10 +34,7 @@ async function findAvailablePort(startPort: number = 3000): Promise<number> {
 }
 
 async function bootstrapManagedPublications() {
-  if (!ENV.ownerOpenId) return;
-  const owner = await getUserByOpenId(ENV.ownerOpenId);
-  if (!owner) return;
-  await ensureOCafePublicationForOwner(owner.id);
+  await ensureOCafePublicationForConfiguredOwner();
 }
 
 async function startServer() {

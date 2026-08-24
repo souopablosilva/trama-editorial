@@ -135,3 +135,7 @@
 - [ ] Adicionar testes de interface e integração para seleção de blogs e backoffice contextual completo por publicação.
 - [ ] Validar no Preview autenticado a administração isolada de uma publicação, incluindo edição de conteúdo existente e configuração contextual.
 - [x] Verificar e enviar ao GitHub todas as alterações locais ainda não presentes na branch principal.
+- [ ] Confirmar que a prévia ativa executa o commit que inclui o bootstrap de O café que te dei.
+- [ ] Verificar se a conta autenticada coincide com a identidade proprietária configurada no ambiente do projeto.
+- [ ] Distinguir ausência de dados de falha de interface consultando a lista de publicações autenticada.
+- [ ] Corrigir o bootstrap ou a associação de proprietária e validar o card no Backoffice.
