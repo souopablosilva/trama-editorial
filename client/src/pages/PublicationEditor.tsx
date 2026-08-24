@@ -51,6 +51,8 @@ export default function PublicationEditor() {
   const [socialDescription, setSocialDescription] = useState("");
   const [socialImageUrl, setSocialImageUrl] = useState("");
   const [noIndex, setNoIndex] = useState(false);
+  const [templateTitle, setTemplateTitle] = useState("");
+  const [templateDescription, setTemplateDescription] = useState("");
 
   useEffect(() => {
     const contentId = Number(new URLSearchParams(search).get("contentId"));
@@ -81,7 +83,9 @@ export default function PublicationEditor() {
   const saved = () => { toast.success(status === "published" ? "Conteúdo publicado." : status === "scheduled" ? "Publicação agendada." : "Alterações salvas."); utils.publications.adminContent.invalidate({ publicationSlug }); };
   const create = trpc.publications.createContent.useMutation({ onSuccess: saved, onError: error => toast.error(error.message) });
   const update = trpc.publications.updateContent.useMutation({ onSuccess: saved, onError: error => toast.error(error.message) });
+  const createTemplate = trpc.publications.createTemplate.useMutation({ onSuccess: () => { toast.success("Template salvo neste blog."); setTemplateTitle(""); setTemplateDescription(""); utils.publications.templates.invalidate({ publicationSlug }); }, onError: error => toast.error(error.message) });
   const submit = (event: FormEvent) => { event.preventDefault(); if (status === "scheduled" && !scheduledFor) return toast.error("Defina a data do agendamento."); if (editingId) update.mutate({ publicationSlug, contentId: editingId, content: payload }); else create.mutate({ publicationSlug, content: payload }); };
+  const saveTemplate = () => { if (!templateTitle.trim() || !templateDescription.trim()) return toast.error("Informe nome e descrição do template."); createTemplate.mutate({ publicationSlug, title: templateTitle.trim(), description: templateDescription.trim(), contentType: type, snapshot: JSON.stringify({ ...payload, status: "draft", scheduledFor: null }) }); };
   const openPreview = () => {
     const previewId = persistContentPreview({ type, status, title, slug, summary, body: body || summary, richContent, category, tools, level, duration, artifact, promptContent, skillContent, toolOptions, tags, qaChecklist, featured, scheduledFor: status === "scheduled" ? scheduledFor : null });
     window.open(`/preview/${previewId}`, "_blank", "noopener,noreferrer");
@@ -98,6 +102,7 @@ export default function PublicationEditor() {
         <div className="mt-6"><RichContentEditor value={richContent} fallback={body || summary} onChange={(rich, plain) => { setRichContent(rich); setBody(plain); }} /></div>
         {type === "workflow" && <section className="mt-7 space-y-4 border-t pt-6"><h2 className="font-display text-2xl font-bold">Pacote operacional</h2><Area label="Prompt copiável" value={promptContent} change={setPromptContent} /><Area label="Skill em Markdown" value={skillContent} change={setSkillContent} /><Area label="Ferramentas alternativas" value={toolOptions} change={setToolOptions} /><Area label="Checklist editorial" value={qaChecklist} change={setQaChecklist} /></section>}
         <details className="mt-7 rounded-2xl border p-4"><summary className="cursor-pointer font-bold">Descoberta e SEO</summary><div className="mt-4 grid gap-3"><Input value={seoTitle} change={setSeoTitle} placeholder="Título SEO" /><Area label="Descrição SEO" value={seoDescription} change={setSeoDescription} /><Input value={canonicalUrl} change={setCanonicalUrl} placeholder="URL canônica" /><Input value={socialTitle} change={setSocialTitle} placeholder="Título social" /><Area label="Descrição social" value={socialDescription} change={setSocialDescription} /><Input value={socialImageUrl} change={setSocialImageUrl} placeholder="Imagem social" /><label><input type="checkbox" checked={noIndex} onChange={event => setNoIndex(event.target.checked)} /> Não indexar</label></div></details>
+        <details className="mt-5 rounded-2xl border border-[#006D77]/20 bg-[#F6FBFA] p-4"><summary className="cursor-pointer font-bold text-[#006D77]">Salvar como template deste blog</summary><p className="mt-2 text-sm text-[#536168]">Reutilize a estrutura, os metadados e os artefatos deste rascunho somente nesta publicação.</p><div className="mt-3 grid gap-3"><input value={templateTitle} onChange={event => setTemplateTitle(event.target.value)} placeholder="Nome do template" className="rounded-xl border bg-white px-3 py-2 text-sm" /><textarea value={templateDescription} onChange={event => setTemplateDescription(event.target.value)} placeholder="Quando usar este template" className="min-h-20 rounded-xl border bg-white p-3 text-sm" /><button type="button" disabled={createTemplate.isPending} onClick={saveTemplate} className="w-fit rounded-full bg-[#006D77] px-4 py-2 text-xs font-bold text-white disabled:opacity-50">Salvar template</button></div></details>
         {editingId && <PublicationEditorialGovernance publicationSlug={publicationSlug} contentId={editingId} />}
         <button disabled={create.isPending || update.isPending} className="mt-6 rounded-full bg-[#C64C31] px-5 py-3 font-bold text-white">{status === "published" ? <Send size={16} className="mr-2 inline" /> : <Save size={16} className="mr-2 inline" />}{status === "scheduled" ? "Agendar publicação" : "Salvar conteúdo"}</button>
       </main>

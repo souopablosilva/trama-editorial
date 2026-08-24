@@ -15,7 +15,7 @@ Este documento compara o backoffice legado do Tutoriais de IA com as rotas conte
 | Trilhas: criar, editar, ordenar itens e arquivar | `/p/:publicationSlug/admin/trilhas` | Concluído | Contratos e interface contextuais recuperados, com validação de itens do mesmo blog. |
 | Relações editoriais | `/p/:publicationSlug/admin/trilhas` | Concluído | Listagem e substituição validam que origem e alvos pertencem à mesma publicação. |
 | Revisões, notas e revisão editorial | Editor contextual | Concluído | O painel de governança foi religado ao modo de edição. |
-| Templates | Backoffice contextual | Pendente | Definir rota e interface antes de retirar dependência do legado. |
+| Templates | `/p/:publicationSlug/admin/templates` | Concluído | Templates são salvos a partir do editor e listados exclusivamente no blog correspondente. |
 | Resolução por domínio personalizado | `{domínio}/admin` | Planejado | O fallback por slug segue sendo a rota operacional até haver resolução de host. |
 
 > As rotas legadas permanecem como referência e compatibilidade até que todos os módulos acima sejam concluídos e validados. Elas não devem ser apresentadas como substituídas antes disso.

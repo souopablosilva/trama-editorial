@@ -41,6 +41,7 @@ export function PublicationWorkspace() {
     { title: "Novo conteúdo", detail: "News, guias e workflows", icon: <PenLine size={19} />, href: `/p/${publication.slug}/admin/editor`, action: "Abrir editor" },
     { title: "Navegação", detail: "Ordem e visibilidade do menu", icon: <Menu size={19} />, href: `/p/${publication.slug}/admin/navegacao`, action: "Editar menu" },
     { title: "Trilhas", detail: `${paths.data?.length ?? 0} jornadas editoriais`, icon: <Workflow size={19} />, href: `/p/${publication.slug}/admin/trilhas`, action: "Gerenciar trilhas" },
+    { title: "Templates", detail: "Estruturas reutilizáveis", icon: <FolderKanban size={19} />, href: `/p/${publication.slug}/admin/templates`, action: "Abrir biblioteca" },
     { title: "Tags", detail: `${tags.data?.length ?? 0} tags deste blog`, icon: <Tags size={19} />, href: `/p/${publication.slug}/admin/tags`, action: "Abrir taxonomia" },
     { title: "Audiência", detail: `${audience.data?.subscribers.length ?? 0} assinantes · ${audience.data?.teamLeads.length ?? 0} contatos`, icon: <Users size={19} />, href: `/p/${publication.slug}/admin/audiencia`, action: "Ver contatos" },
     { title: "Identidade", detail: "Nome, descrição, capa e tema", icon: <Settings2 size={19} />, href: `/p/${publication.slug}/admin/configuracoes`, action: "Configurar blog" },

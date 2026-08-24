@@ -22,6 +22,7 @@ import PublicationSearch from "./pages/PublicationSearch";
 import PublicationAudience from "./pages/PublicationAudience";
 import PublicationTags from "./pages/PublicationTags";
 import PublicationPathsAdmin from "./pages/PublicationPathsAdmin";
+import PublicationTemplates from "./pages/PublicationTemplates";
 import News from "./pages/News";
 import { GuidesPage, ProPage, TeamsPage } from "./pages/SitePages";
 import WorkflowLibrary from "./pages/WorkflowLibrary";
@@ -51,6 +52,7 @@ function Router() {
       <Route path={"/p/:publicationSlug/admin/navegacao"} component={PublicationNavigation} />
       <Route path={"/p/:publicationSlug/admin/configuracoes"} component={PublicationSettings} />
       <Route path={"/p/:publicationSlug/admin/trilhas"} component={PublicationPathsAdmin} />
+      <Route path={"/p/:publicationSlug/admin/templates"} component={PublicationTemplates} />
       <Route path={"/p/:publicationSlug/admin/audiencia"} component={PublicationAudience} />
       <Route path={"/p/:publicationSlug/admin/tags"} component={PublicationTags} />
       <Route path={"/p/:publicationSlug/conteudo/:slug"} component={PublicationContentDetail} />

@@ -7,18 +7,20 @@ import { getPersistedContentPreview } from "@/lib/contentPreview";
 const mocks = vi.hoisted(() => ({
   create: vi.fn(),
   update: vi.fn(),
+  createTemplate: vi.fn(),
   invalidate: vi.fn(),
 }));
 
 vi.mock("@/lib/trpc", () => ({
   trpc: {
-    useUtils: () => ({ publications: { adminContent: { invalidate: mocks.invalidate } } }),
+    useUtils: () => ({ publications: { adminContent: { invalidate: mocks.invalidate }, templates: { invalidate: mocks.invalidate } } }),
     publications: {
       getBySlug: { useQuery: () => ({ data: { id: 1, name: "Tutoriais de IA" } }) },
       tags: { useQuery: () => ({ data: [] }) },
       contentForAdmin: { useQuery: () => ({ data: undefined }) },
       createContent: { useMutation: () => ({ mutate: mocks.create, isPending: false }) },
       updateContent: { useMutation: () => ({ mutate: mocks.update, isPending: false }) },
+      createTemplate: { useMutation: () => ({ mutate: mocks.createTemplate, isPending: false }) },
     },
   },
 }));
@@ -50,5 +52,18 @@ describe("PublicationEditor", () => {
     const url = openPreview.mock.calls[0]?.[0] ?? "";
     const preview = getPersistedContentPreview(String(url).split("/").pop());
     expect(preview).toMatchObject({ title: "Guia de preview contextual", summary: "Resumo suficiente para validar a prévia contextual.", type: "guide", status: "draft" });
+  });
+
+  it("salva um template usando o snapshot do rascunho atual", async () => {
+    const user = userEvent.setup();
+    render(<PublicationEditor />);
+
+    await user.type(screen.getByPlaceholderText("Título do conteúdo"), "Modelo de guia");
+    await user.click(screen.getByText("Salvar como template deste blog"));
+    await user.type(screen.getByPlaceholderText("Nome do template"), "Guia de descoberta");
+    await user.type(screen.getByPlaceholderText("Quando usar este template"), "Para novos guias de entrada.");
+    await user.click(screen.getByRole("button", { name: "Salvar template" }));
+
+    expect(mocks.createTemplate).toHaveBeenCalledWith(expect.objectContaining({ publicationSlug: "tutoriais-de-ia", title: "Guia de descoberta", contentType: "guide", snapshot: expect.stringContaining("Modelo de guia") }));
   });
 });
