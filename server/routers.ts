@@ -8,6 +8,7 @@ import {
   archivePublicationLearningPath,
   createContentItem,
   createPublicationContentItem,
+  createPublicationTemplate,
   createContentRevision,
   createEditorialNote,
   createContentTag,
@@ -30,6 +31,7 @@ import {
   listContentForAdmin,
   listPublicationContent,
   listPublicationContentForAdmin,
+  listPublicationTemplates,
   listPublicationNavigationItems,
   listPublicationLearningPaths,
   listPublicationsForUser,
@@ -302,6 +304,17 @@ export const appRouter = router({
       const publication = await getPublicationBySlug(input.publicationSlug);
       if (!publication) throw new Error("Publicação não encontrada.");
       return updateEditorialReview({ publicationId: publication.id, contentItemId: input.contentId, status: input.status, requestedByUserId: ctx.user.id, reviewerUserId: ctx.user.id, feedback: input.feedback ?? null, reviewedAt: input.status === "needs_review" ? null : new Date() });
+    }),
+    templates: adminProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(120) })).query(async ({ ctx, input }) => {
+      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor", "author"]);
+      const publication = await getPublicationBySlug(input.publicationSlug);
+      return publication ? listPublicationTemplates(publication.id) : [];
+    }),
+    createTemplate: adminProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(120), title: z.string().trim().min(2).max(160), description: z.string().trim().min(2).max(2000), contentType: z.enum(["news", "guide", "workflow"]), snapshot: z.string().min(2).max(250000) })).mutation(async ({ ctx, input }) => {
+      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor"]);
+      const publication = await getPublicationBySlug(input.publicationSlug);
+      if (!publication) throw new Error("Publicação não encontrada.");
+      return createPublicationTemplate({ publicationId: publication.id, title: input.title, description: input.description, contentType: input.contentType, snapshot: input.snapshot, createdByUserId: ctx.user.id });
     }),
     tags: publicProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(120) })).query(async ({ input }) => {
       const publication = await getPublicationBySlug(input.publicationSlug);

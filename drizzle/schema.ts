@@ -144,6 +144,19 @@ export const editorialReviews = mysqlTable("editorialReviews", {
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
 }, (table) => [uniqueIndex("editorial_reviews_content_unique").on(table.contentItemId), index("editorial_reviews_publication_status_idx").on(table.publicationId, table.status)]);
 
+/** Reusable, publication-scoped starting points for recurring editorial formats. */
+export const contentTemplates = mysqlTable("contentTemplates", {
+  id: int("id").autoincrement().primaryKey(),
+  publicationId: int("publicationId").notNull(),
+  title: varchar("title", { length: 160 }).notNull(),
+  description: text("description").notNull(),
+  contentType: mysqlEnum("contentType", ["news", "guide", "workflow"]).default("guide").notNull(),
+  snapshot: longtext("snapshot").notNull(),
+  createdByUserId: int("createdByUserId").notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, (table) => [uniqueIndex("content_templates_publication_title_unique").on(table.publicationId, table.title), index("content_templates_publication_idx").on(table.publicationId)]);
+
 /** Curated learning journeys that connect News, guides and workflows by outcome. */
 export const learningPaths = mysqlTable("learningPaths", {
   id: int("id").autoincrement().primaryKey(),

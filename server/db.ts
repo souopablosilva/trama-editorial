@@ -5,6 +5,7 @@ import {
   contentRelations,
   contentRevisions,
   contentTags,
+  contentTemplates,
   editorialNotes,
   editorialReviews,
   ContentItem,
@@ -616,6 +617,19 @@ export async function updateEditorialReview(input: { publicationId: number; cont
   const existing = await db.select({ id: editorialReviews.id }).from(editorialReviews).where(eq(editorialReviews.contentItemId, input.contentItemId)).limit(1);
   if (existing[0]) await db.update(editorialReviews).set({ status: input.status, reviewerUserId: input.reviewerUserId ?? null, feedback: input.feedback ?? null, reviewedAt: input.reviewedAt ?? null }).where(eq(editorialReviews.id, existing[0].id));
   else await db.insert(editorialReviews).values(input);
+  return { success: true as const };
+}
+
+export async function listPublicationTemplates(publicationId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  return db.select().from(contentTemplates).where(eq(contentTemplates.publicationId, publicationId)).orderBy(desc(contentTemplates.updatedAt));
+}
+
+export async function createPublicationTemplate(input: { publicationId: number; title: string; description: string; contentType: "news" | "guide" | "workflow"; snapshot: string; createdByUserId: number }) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  await db.insert(contentTemplates).values(input);
   return { success: true as const };
 }
 
