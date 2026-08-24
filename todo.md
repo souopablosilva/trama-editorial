@@ -143,10 +143,11 @@
 - [ ] Concluir auditoria de paridade entre o painel legado e cada painel contextual; só considerar a recuperação concluída após migrar e validar todos os módulos e controles nos dois blogs.
 - [ ] Implementar a biblioteca editorial contextual completa, com filtros por tipo e status, edição de itens existentes e arquivamento por publicação.
 - [ ] Restaurar no editor contextual todos os controles legados: status, agendamento, categoria, ferramentas, tags, destaque, preview e pacote de workflow.
+- [ ] Integrar um preview declarativo na UI React do editor contextual, com teste automatizado e validação ponta a ponta de `/preview/:id`.
 - [ ] Migrar os módulos administrativos restantes para rotas contextuais por publicação e retirar os fallbacks do painel legado.
 - [ ] Criar testes de paridade do backoffice e validar visualmente Tutoriais de IA e O café que te dei antes de declarar a recuperação integral concluída.
 - [x] Criar catálogo de tags contextual e corrigir o atalho de taxonomia de cada publicação.
-- [ ] Restaurar no editor contextual os controles de tipo, status, agendamento, categoria, ferramentas, tags, destaque e artefatos de workflow.
+- [x] Restaurar no editor contextual os controles de tipo, status, agendamento, categoria, ferramentas, tags, destaque e artefatos de workflow.
 - [ ] Criar visão contextual de conteúdo com filtros e arquivamento por publicação.
 - [ ] Auditar as telas públicas e administrativas remanescentes para remover fallbacks globais que possam misturar publicação.
 - [ ] Corrigir a resolução da rota /p/{slug}/admin, que atualmente não carrega a publicação contextual.
