@@ -306,7 +306,9 @@ export const appRouter = router({
       await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor", "author"]);
       const publication = await getPublicationBySlug(input.publicationSlug);
       if (!publication) throw new Error("Publicação não encontrada.");
-      return createPublicationContentItem(publication.id, await preparePublicationEditorialInput(publication.id, input.content));
+      const content = await createPublicationContentItem(publication.id, await preparePublicationEditorialInput(publication.id, input.content));
+      if (input.content.status === "scheduled" && input.content.scheduledFor && content.id) await createPublicationSchedule(content.id, new Date(input.content.scheduledFor), ctx.req.headers.cookie);
+      return content;
     }),
     contentForAdmin: adminProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(120), contentId: z.number().int().positive() })).query(async ({ ctx, input }) => {
       await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor", "author"]);
@@ -317,7 +319,12 @@ export const appRouter = router({
       await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor"]);
       const publication = await getPublicationBySlug(input.publicationSlug);
       if (!publication) throw new Error("Publicação não encontrada.");
+      const existing = await getPublicationContentForAdmin(publication.id, input.contentId);
+      if (!existing) throw new Error("Conteúdo não encontrado nesta publicação.");
+      const schedule = await getContentSchedule(input.contentId);
+      if (schedule?.scheduleCronTaskUid) await cancelPublicationSchedule(input.contentId, schedule.scheduleCronTaskUid, ctx.req.headers.cookie);
       const updated = await updatePublicationContentItem(publication.id, input.contentId, await preparePublicationEditorialInput(publication.id, input.content));
+      if (input.content.status === "scheduled" && input.content.scheduledFor) await createPublicationSchedule(input.contentId, new Date(input.content.scheduledFor), ctx.req.headers.cookie);
       const snapshot = await getPublicationContentForAdmin(publication.id, input.contentId);
       if (snapshot) await createContentRevision({ publicationId: publication.id, contentItemId: input.contentId, snapshot: JSON.stringify(snapshot), authorUserId: ctx.user.id, changeNote: "Atualização editorial" });
       return updated;
