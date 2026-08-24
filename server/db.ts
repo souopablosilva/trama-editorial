@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, like, or } from "drizzle-orm";
+import { and, asc, desc, eq, like, lte, or } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
 import {
   contentItems,
@@ -144,7 +144,7 @@ export async function createTeamInterestLead(input: {
 
 export type ContentInput = {
   type: "news" | "guide" | "workflow";
-  status: "draft" | "published" | "archived";
+  status: "draft" | "scheduled" | "published" | "archived";
   title: string;
   slug: string;
   summary: string;
@@ -161,6 +161,7 @@ export type ContentInput = {
   tags: string;
   qaChecklist: string;
   featured: boolean;
+  scheduledFor?: Date | null;
 };
 
 const defaultContentTags = [
@@ -301,8 +302,10 @@ export async function createContentItem(input: ContentInput) {
   await db.insert(contentItems).values({
     ...input,
     publishedAt: input.status === "published" ? new Date() : null,
+    scheduledFor: input.status === "scheduled" ? input.scheduledFor ?? null : null,
   });
-  return { success: true as const };
+  const created = await db.select({ id: contentItems.id }).from(contentItems).where(eq(contentItems.slug, input.slug)).limit(1);
+  return { success: true as const, id: created[0]?.id };
 }
 
 export async function updateContentItem(id: number, input: ContentInput) {
@@ -316,6 +319,8 @@ export async function updateContentItem(id: number, input: ContentInput) {
     .set({
       ...input,
       publishedAt: input.status === "published" ? current[0].publishedAt ?? new Date() : current[0].publishedAt,
+      scheduledFor: input.status === "scheduled" ? input.scheduledFor : null,
+      scheduleCronTaskUid: input.status === "scheduled" ? current[0].scheduleCronTaskUid : null,
     })
     .where(eq(contentItems.id, id));
   return { success: true as const };
@@ -324,8 +329,33 @@ export async function updateContentItem(id: number, input: ContentInput) {
 export async function archiveContentItem(id: number) {
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível no momento.");
-  await db.update(contentItems).set({ status: "archived" }).where(eq(contentItems.id, id));
+  await db.update(contentItems).set({ status: "archived", scheduledFor: null, scheduleCronTaskUid: null }).where(eq(contentItems.id, id));
   return { success: true as const };
+}
+
+export async function setContentScheduleTask(id: number, taskUid: string | null) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  await db.update(contentItems).set({ scheduleCronTaskUid: taskUid }).where(eq(contentItems.id, id));
+}
+
+export async function getContentSchedule(id: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const content = await db.select().from(contentItems).where(eq(contentItems.id, id)).limit(1);
+  return content[0];
+}
+
+export async function publishScheduledContentByTaskUid(taskUid: string, now = new Date()) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const pending = await db.select().from(contentItems).where(and(eq(contentItems.scheduleCronTaskUid, taskUid), eq(contentItems.status, "scheduled"))).limit(1);
+  const content = pending[0];
+  if (!content) return { published: false as const, skipped: "orphan" as const };
+  if (!content.scheduledFor || content.scheduledFor.getTime() > now.getTime()) return { published: false as const, skipped: "too_early" as const };
+
+  await db.update(contentItems).set({ status: "published", publishedAt: now, scheduledFor: null, scheduleCronTaskUid: null }).where(and(eq(contentItems.id, content.id), eq(contentItems.status, "scheduled"), lte(contentItems.scheduledFor, now)));
+  return { published: true as const, contentId: content.id };
 }
 
 export async function listTeamInterestLeads() {

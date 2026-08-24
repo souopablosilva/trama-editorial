@@ -1,5 +1,5 @@
 export type ContentType = "news" | "guide" | "workflow";
-export type ContentStatus = "draft" | "published" | "archived";
+export type ContentStatus = "draft" | "scheduled" | "published" | "archived";
 
 export type ContentPreview = {
   type: ContentType;
@@ -20,10 +20,11 @@ export type ContentPreview = {
   tags: string;
   qaChecklist: string;
   featured: boolean;
+  scheduledFor?: string | null;
 };
 
 const previewPrefix = "tutoriais-de-ia:content-preview:";
-const stringFields: (keyof Omit<ContentPreview, "type" | "status" | "featured">)[] = [
+const stringFields: (keyof Omit<ContentPreview, "type" | "status" | "featured" | "scheduledFor">)[] = [
   "title", "slug", "summary", "body", "category", "tools", "level", "duration", "artifact",
   "promptContent", "skillContent", "toolOptions", "tags", "qaChecklist",
 ];
@@ -45,11 +46,11 @@ export function parseContentPreview(value: string | null): ContentPreview | null
 
     const content = parsed as Partial<ContentPreview>;
     if (!(["news", "guide", "workflow"] as string[]).includes(content.type ?? "")) return null;
-    if (!(["draft", "published", "archived"] as string[]).includes(content.status ?? "")) return null;
+    if (!(["draft", "scheduled", "published", "archived"] as string[]).includes(content.status ?? "")) return null;
     if (typeof content.featured !== "boolean") return null;
     if (stringFields.some((field) => typeof content[field] !== "string")) return null;
 
-    return { ...content, richContent: typeof content.richContent === "string" ? content.richContent : "" } as ContentPreview;
+    return { ...content, richContent: typeof content.richContent === "string" ? content.richContent : "", ...(typeof content.scheduledFor === "string" ? { scheduledFor: content.scheduledFor } : {}) } as ContentPreview;
   } catch {
     return null;
   }

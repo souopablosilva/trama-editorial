@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createRichDocumentFromText, isSafeImageUrl, isSafeLinkUrl, isSafeYouTubeUrl, parseRichContent, richContentToPlainText, richDocumentForEditor } from "./richContent";
+import { createRichDocumentFromText, isSafeImageUrl, isSafeLinkUrl, isSafeYouTubeUrl, moveTopLevelBlock, parseRichContent, richContentToPlainText, richDocumentForEditor } from "./richContent";
 
 describe("richContent", () => {
   it("converte conteúdo legado em documento estruturado e preserva a leitura", () => {
@@ -23,5 +23,13 @@ describe("richContent", () => {
     expect(isSafeImageUrl("data:image/png;base64,abc")).toBe(false);
     expect(isSafeYouTubeUrl("https://youtu.be/dQw4w9WgXcQ")).toBe(true);
     expect(isSafeYouTubeUrl("https://exemplo.com/video")).toBe(false);
+  });
+
+  it("reordena blocos de primeiro nível sem mutar o documento de origem", () => {
+    const document = createRichDocumentFromText("Primeiro bloco.\n\nSegundo bloco.\n\nTerceiro bloco.");
+    const moved = moveTopLevelBlock(document, 1, -1);
+    expect(richContentToPlainText(moved)).toBe("Segundo bloco.\n\nPrimeiro bloco.\n\nTerceiro bloco.");
+    expect(richContentToPlainText(document)).toBe("Primeiro bloco.\n\nSegundo bloco.\n\nTerceiro bloco.");
+    expect(moveTopLevelBlock(document, 0, -1)).toBeNull();
   });
 });

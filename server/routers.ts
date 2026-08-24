@@ -1,4 +1,5 @@
 import { COOKIE_NAME } from "@shared/const";
+import { parse as parseCookie } from "cookie";
 import { z } from "zod";
 import { NAVIGATION_ITEM_KEYS } from "../shared/navigation";
 import {
@@ -7,6 +8,7 @@ import {
   createContentTag,
   createNewsletterSubscriber,
   createTeamInterestLead,
+  getContentSchedule,
   getPublishedContentBySlug,
   listContentForAdmin,
   listContentTags,
@@ -17,9 +19,11 @@ import {
   listPublishedWorkflows,
   listTeamInterestLeads,
   serializeCatalogTags,
+  setContentScheduleTask,
   updateContentItem,
   updateNavigationItems,
 } from "./db";
+import { createHeartbeatJob, deleteHeartbeatJob } from "./_core/heartbeat";
 import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
 import { adminProcedure, publicProcedure, router } from "./_core/trpc";
@@ -27,7 +31,7 @@ import { storagePut } from "./storage";
 
 const emailSchema = z.string().trim().toLowerCase().email("Informe um e-mail válido.");
 const contentTypeSchema = z.enum(["news", "guide", "workflow"]);
-const contentStatusSchema = z.enum(["draft", "published", "archived"]);
+const contentStatusSchema = z.enum(["draft", "scheduled", "published", "archived"]);
 const contentInputSchema = z.object({
   type: contentTypeSchema,
   status: contentStatusSchema,
@@ -47,6 +51,14 @@ const contentInputSchema = z.object({
   tags: z.string().max(1000).default(""),
   qaChecklist: z.string().max(50000).default(""),
   featured: z.boolean(),
+  scheduledFor: z.string().datetime().nullable().default(null),
+}).superRefine((input, context) => {
+  if (input.status !== "scheduled") return;
+  if (!input.scheduledFor) {
+    context.addIssue({ code: "custom", path: ["scheduledFor"], message: "Defina a data e o horário da publicação automática." });
+    return;
+  }
+  if (new Date(input.scheduledFor).getTime() < Date.now() + 60_000) context.addIssue({ code: "custom", path: ["scheduledFor"], message: "O agendamento precisa estar pelo menos um minuto no futuro." });
 });
 const navigationItemKeySchema = z.enum(NAVIGATION_ITEM_KEYS);
 const navigationUpdateSchema = z.array(z.object({
@@ -62,6 +74,37 @@ const editorImageSchema = z.object({
   mimeType: z.enum(["image/jpeg", "image/png", "image/webp", "image/gif"]),
   dataBase64: z.string().min(1).max(16_000_000),
 });
+
+type EditorialInput = z.infer<typeof contentInputSchema>;
+
+function cronForUtcDate(date: Date) {
+  return `0 ${date.getUTCMinutes()} ${date.getUTCHours()} ${date.getUTCDate()} ${date.getUTCMonth() + 1} *`;
+}
+
+async function prepareEditorialInput(input: EditorialInput) {
+  const { scheduledFor, ...content } = input;
+  return { ...content, ...(scheduledFor ? { scheduledFor: new Date(scheduledFor) } : {}), tags: await serializeCatalogTags(input.tags) };
+}
+
+async function createPublicationSchedule(contentId: number, scheduledFor: Date, cookieHeader: string | undefined) {
+  const sessionToken = parseCookie(cookieHeader ?? "")[COOKIE_NAME] ?? "";
+  const job = await createHeartbeatJob({
+    name: `content-${contentId}-${scheduledFor.getTime()}`,
+    cron: cronForUtcDate(scheduledFor),
+    path: "/api/scheduled/publish-content",
+    payload: {},
+    description: `Publicar conteúdo editorial ${contentId} em ${scheduledFor.toISOString()}`,
+  }, sessionToken);
+  await setContentScheduleTask(contentId, job.taskUid);
+  return job;
+}
+
+async function cancelPublicationSchedule(contentId: number, taskUid: string | null, cookieHeader: string | undefined) {
+  if (!taskUid) return;
+  const sessionToken = parseCookie(cookieHeader ?? "")[COOKIE_NAME] ?? "";
+  await deleteHeartbeatJob(taskUid, sessionToken);
+  await setContentScheduleTask(contentId, null);
+}
 
 export const appRouter = router({
     // if you need to use socket.io, read and register route in server/_core/index.ts, all api should start with '/api/' so that the gateway can route correctly
@@ -114,9 +157,24 @@ export const appRouter = router({
     }),
     content: router({
       list: adminProcedure.query(() => listContentForAdmin()),
-      create: adminProcedure.input(contentInputSchema).mutation(async ({ input }) => createContentItem({ ...input, tags: await serializeCatalogTags(input.tags) })),
-      update: adminProcedure.input(z.object({ id: z.number().int().positive(), content: contentInputSchema })).mutation(async ({ input }) => updateContentItem(input.id, { ...input.content, tags: await serializeCatalogTags(input.content.tags) })),
-      archive: adminProcedure.input(z.object({ id: z.number().int().positive() })).mutation(({ input }) => archiveContentItem(input.id)),
+      create: adminProcedure.input(contentInputSchema).mutation(async ({ input, ctx }) => {
+        const content = await createContentItem(await prepareEditorialInput(input));
+        if (input.status === "scheduled" && input.scheduledFor && content.id) await createPublicationSchedule(content.id, new Date(input.scheduledFor), ctx.req.headers.cookie);
+        return content;
+      }),
+      update: adminProcedure.input(z.object({ id: z.number().int().positive(), content: contentInputSchema })).mutation(async ({ input, ctx }) => {
+        const existing = await getContentSchedule(input.id);
+        if (!existing) throw new Error("Conteúdo não encontrado.");
+        if (existing.scheduleCronTaskUid) await cancelPublicationSchedule(input.id, existing.scheduleCronTaskUid, ctx.req.headers.cookie);
+        const result = await updateContentItem(input.id, await prepareEditorialInput(input.content));
+        if (input.content.status === "scheduled" && input.content.scheduledFor) await createPublicationSchedule(input.id, new Date(input.content.scheduledFor), ctx.req.headers.cookie);
+        return result;
+      }),
+      archive: adminProcedure.input(z.object({ id: z.number().int().positive() })).mutation(async ({ input, ctx }) => {
+        const existing = await getContentSchedule(input.id);
+        if (existing?.scheduleCronTaskUid) await cancelPublicationSchedule(input.id, existing.scheduleCronTaskUid, ctx.req.headers.cookie);
+        return archiveContentItem(input.id);
+      }),
     }),
     tags: router({
       create: adminProcedure.input(z.object({ name: z.string().trim().min(2).max(100), group: z.string().trim().min(2).max(80) })).mutation(({ input }) => createContentTag(input)),

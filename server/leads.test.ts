@@ -7,6 +7,7 @@ const dbMocks = vi.hoisted(() => ({
   listPublishedWorkflows: vi.fn(),
   getPublishedContentBySlug: vi.fn(),
   listContentForAdmin: vi.fn(),
+  getContentSchedule: vi.fn().mockResolvedValue({ id: 1, scheduleCronTaskUid: null }),
   listNavigationItemsForAdmin: vi.fn(),
   createContentItem: vi.fn(),
   updateContentItem: vi.fn(),
@@ -18,11 +19,14 @@ const dbMocks = vi.hoisted(() => ({
   listContentTags: vi.fn(),
   createContentTag: vi.fn(),
   serializeCatalogTags: vi.fn((value: string) => value),
+  setContentScheduleTask: vi.fn(),
 }));
 const storageMocks = vi.hoisted(() => ({ storagePut: vi.fn() }));
+const heartbeatMocks = vi.hoisted(() => ({ createHeartbeatJob: vi.fn(), deleteHeartbeatJob: vi.fn() }));
 
 vi.mock("./db", () => dbMocks);
 vi.mock("./storage", () => storageMocks);
+vi.mock("./_core/heartbeat", () => heartbeatMocks);
 
 import { appRouter } from "./routers";
 
@@ -99,6 +103,19 @@ describe("public lead capture", () => {
     expect(storageMocks.storagePut).toHaveBeenCalledWith("editor/1/evidence.png", expect.any(Buffer), "image/png");
     await expect(memberCaller.admin.media.upload(payload)).rejects.toThrow();
     await expect(adminCaller.admin.media.upload({ ...payload, mimeType: "image/svg+xml" as any })).rejects.toThrow();
+  });
+
+  it("creates a UTC heartbeat and binds its task UID when an editor schedules publication", async () => {
+    const scheduledFor = new Date(Date.now() + 10 * 60_000).toISOString();
+    dbMocks.createContentItem.mockResolvedValueOnce({ success: true, id: 77 });
+    heartbeatMocks.createHeartbeatJob.mockResolvedValueOnce({ taskUid: "task-content-77", nextExecutionAt: scheduledFor });
+    const caller = appRouter.createCaller(adminCtx);
+    const content = { type: "guide" as const, status: "scheduled" as const, title: "Guia agendado de decisões", slug: "guia-agendado-de-decisoes", summary: "Um conteúdo editorial que será publicado automaticamente no horário definido.", body: "Este corpo será publicado pelo gatilho programado depois da revisão editorial.", richContent: "", category: "Operações", tools: "", level: "Aplicando", duration: "8 min", artifact: "Decisão documentada", promptContent: "", skillContent: "", toolOptions: "", tags: "", qaChecklist: "", featured: false, scheduledFor };
+
+    await expect(caller.admin.content.create(content)).resolves.toEqual({ success: true, id: 77 });
+    expect(dbMocks.createContentItem).toHaveBeenCalledWith(expect.objectContaining({ status: "scheduled", scheduledFor: new Date(scheduledFor) }));
+    expect(heartbeatMocks.createHeartbeatJob).toHaveBeenCalledWith(expect.objectContaining({ path: "/api/scheduled/publish-content", cron: expect.stringMatching(/^0 \d+ \d+ \d+ \d+ \*$/) }), expect.any(String));
+    expect(dbMocks.setContentScheduleTask).toHaveBeenCalledWith(77, "task-content-77");
   });
 
   it("exposes only visible navigation items publicly and lets admins persist visibility and order", async () => {

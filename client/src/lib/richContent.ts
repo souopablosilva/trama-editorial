@@ -25,14 +25,31 @@ export function createRichDocumentFromText(value: string): RichDocument {
   return { type: "doc", content: (paragraphs.length ? paragraphs : [""]).map((paragraph) => ({ type: "paragraph", content: paragraph ? [{ type: "text", text: paragraph }] : [] })) };
 }
 
+export function moveTopLevelBlock(document: RichDocument, index: number, direction: -1 | 1): RichDocument | null {
+  const target = index + direction;
+  if (!Number.isInteger(index) || target < 0 || target >= document.content.length) return null;
+  const content = [...document.content];
+  [content[index], content[target]] = [content[target]!, content[index]!];
+  return { ...document, content };
+}
+
 export function richDocumentForEditor(value: string | null | undefined, fallback: string): RichDocument {
   return parseRichContent(value) ?? createRichDocumentFromText(fallback);
 }
 
-const blockNodes = new Set(["paragraph", "heading", "blockquote", "codeBlock", "listItem", "taskItem", "horizontalRule"]);
+const blockNodes = new Set(["paragraph", "heading", "blockquote", "codeBlock", "listItem", "taskItem", "horizontalRule", "table", "tableRow", "tableCell", "tableHeader"]);
 
 function nodeText(node: RichNode): string {
   if (node.type === "hardBreak" || node.type === "horizontalRule") return "\n";
+  if (node.type === "gallery") {
+    const images = Array.isArray(node.attrs?.images) ? node.attrs.images : [];
+    const description = images
+      .filter((image): image is Record<string, unknown> => Boolean(image && typeof image === "object" && isSafeImageUrl((image as Record<string, unknown>).src)))
+      .map(image => [image.alt, image.caption].filter((value): value is string => typeof value === "string" && Boolean(value.trim())).join(" — "))
+      .filter(Boolean)
+      .join("\n");
+    return description ? `${description}\n\n` : "";
+  }
   const children = node.content?.map(nodeText).join("") ?? "";
   const own = node.text ?? "";
   const joined = own || children;

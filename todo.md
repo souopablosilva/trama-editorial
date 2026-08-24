@@ -82,3 +82,14 @@
 - [x] Auditar e documentar lacunas entre os testes unitários, de integração tRPC e a jornada editorial completa do editor rico.
 - [x] Criar testes integrados do documento rico entre o backoffice, a prévia e a renderização pública.
 - [x] Validar automaticamente a persistência e a segurança de mídia e embeds no fluxo editorial.
+- [x] Validar reordenação acessível de blocos com controles por teclado ou alternativos e testes de mudança real de ordem.
+- [x] Adicionar galerias de imagens com upload, remoção, ordem e renderização responsiva.
+- [x] Adicionar tabelas estruturadas ao editor, à prévia e à página pública.
+- [ ] Testar e documentar o fluxo autenticado de agendamento, incluindo job criado, publicação no horário e limpeza ou cancelamento do taskUid.
+- [ ] Validar no Preview autenticado, em desktop e celular, galeria, tabela e agendamento no editor real.
+- [x] Adicionar teste do endpoint de publicação agendada, cobrindo execução idempotente, horário futuro e job órfão.
+- [x] Criar testes de interface para os controles de galeria, tabela, reordenação acessível e agendamento no editor.
+- [ ] Executar e registrar testes reais do editor e do agendamento na sessão autenticada do Preview.
+- [ ] Testar no Preview autenticado a seleção real de Agendar publicação e o preenchimento de data e hora futura.
+- [ ] Executar um agendamento real controlado, verificar criação do job e taskUid e confirmar cancelamento ou limpeza segura.
+- [ ] Consolidar os aprimoramentos restantes do editor após a validação automatizada e interativa.

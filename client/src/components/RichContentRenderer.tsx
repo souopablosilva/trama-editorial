@@ -39,6 +39,15 @@ export function RichNodeView({ node, path = "node" }: { node: RichNode; path?: s
   if (node.type === "codeBlock") return <pre className="my-7 overflow-x-auto rounded-[18px] bg-[#172126] p-5 font-mono-brand text-sm leading-7 text-[#D5E5E2]"><code>{renderChildren(node, path)}</code></pre>;
   if (node.type === "horizontalRule") return <hr className="my-10 border-[#172126]/15" />;
   if (node.type === "image" && isSafeImageUrl(node.attrs?.src)) return <figure className="my-8"><img src={node.attrs.src} alt={typeof node.attrs?.alt === "string" ? node.attrs.alt : ""} className="max-h-[620px] w-full rounded-[20px] border border-[#172126]/10 object-cover" />{typeof node.attrs?.title === "string" && node.attrs.title ? <figcaption className="mt-2 text-center text-sm text-[#68767B]">{node.attrs.title}</figcaption> : null}</figure>;
+  if (node.type === "gallery") {
+    const images = Array.isArray(node.attrs?.images) ? node.attrs.images.filter((image): image is Record<string, unknown> => Boolean(image && typeof image === "object" && isSafeImageUrl((image as Record<string, unknown>).src))) : [];
+    if (!images.length) return null;
+    return <figure className="my-8"><div className="grid gap-3 sm:grid-cols-2">{images.map((image, index) => <figure key={`${String(image.src)}-${index}`} className="overflow-hidden rounded-[18px] border border-[#172126]/10 bg-[#F2E9D8]"><img src={String(image.src)} alt={typeof image.alt === "string" ? image.alt : ""} className="aspect-[4/3] w-full object-cover" />{typeof image.caption === "string" && image.caption ? <figcaption className="px-3 py-2 text-sm text-[#536168]">{image.caption}</figcaption> : null}</figure>)}</div></figure>;
+  }
+  if (node.type === "table") return <div className="my-8 overflow-x-auto rounded-[18px] border border-[#172126]/12"><table className="w-full min-w-[560px] border-collapse text-left text-sm">{renderChildren(node, path)}</table></div>;
+  if (node.type === "tableRow") return <tr className="border-b border-[#172126]/10 last:border-b-0">{renderChildren(node, path)}</tr>;
+  if (node.type === "tableHeader") return <th scope="col" className="bg-[#E8F2F0] px-4 py-3 font-display text-sm font-bold text-[#172126]">{renderChildren(node, path)}</th>;
+  if (node.type === "tableCell") return <td className="px-4 py-3 align-top text-[#314349]">{renderChildren(node, path)}</td>;
   if (node.type === "youtube" && isSafeYouTubeUrl(node.attrs?.src)) return <div className="my-8 aspect-video overflow-hidden rounded-[20px] border border-[#172126]/10 bg-[#172126]"><iframe className="h-full w-full" src={node.attrs.src} title="Vídeo incorporado" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowFullScreen /></div>;
   return <>{renderChildren(node, path)}</>;
 }

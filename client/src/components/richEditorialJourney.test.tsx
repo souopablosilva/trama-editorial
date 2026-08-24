@@ -14,6 +14,8 @@ const richDocument = JSON.stringify({
     { type: "taskList", content: [{ type: "taskItem", attrs: { checked: true }, content: [{ type: "paragraph", content: [{ type: "text", text: "Contexto revisado" }] }] }] },
     { type: "image", attrs: { src: "/manus-storage/editor/evidencia.png", alt: "Fluxo com evidências", title: "Evidência do processo" } },
     { type: "image", attrs: { src: "javascript:alert(1)", alt: "Nunca renderizar" } },
+    { type: "gallery", attrs: { images: [{ src: "/manus-storage/editor/galeria-1.png", alt: "Primeira evidência", caption: "Primeiro passo" }, { src: "javascript:alert(2)", alt: "Nunca renderizar" }] } },
+    { type: "table", content: [{ type: "tableRow", content: [{ type: "tableHeader", content: [{ type: "paragraph", content: [{ type: "text", text: "Responsável" }] }] }, { type: "tableHeader", content: [{ type: "paragraph", content: [{ type: "text", text: "Prazo" }] }] }] }, { type: "tableRow", content: [{ type: "tableCell", content: [{ type: "paragraph", content: [{ type: "text", text: "Ana" }] }] }, { type: "tableCell", content: [{ type: "paragraph", content: [{ type: "text", text: "Sexta-feira" }] }] }] }] },
     { type: "youtube", attrs: { src: "https://www.youtube.com/embed/dQw4w9WgXcQ" } },
     { type: "youtube", attrs: { src: "https://example.com/embed/unsafe" } },
   ],
@@ -33,8 +35,13 @@ describe("jornada integrada de conteúdo rico", () => {
     expect(screen.getByRole("heading", { name: "Decisão orientada por contexto" })).toBeInTheDocument();
     expect(screen.getByText("Este parágrafo vem do documento estruturado.")).toBeInTheDocument();
     expect(screen.getByText("Contexto revisado")).toBeInTheDocument();
-    expect(container.querySelectorAll("img")).toHaveLength(1);
+    expect(screen.getByText("Primeiro passo")).toBeInTheDocument();
+    expect(screen.getByText("Responsável")).toBeInTheDocument();
+    expect(screen.getByText("Sexta-feira")).toBeInTheDocument();
+    expect(richContentToPlainText(restored?.richContent)).toContain("Primeira evidência");
+    expect(container.querySelectorAll("img")).toHaveLength(2);
     expect(container.querySelector("img")).toHaveAttribute("src", "/manus-storage/editor/evidencia.png");
+    expect(container.querySelector("table")).toBeInTheDocument();
     expect(container.querySelectorAll("iframe")).toHaveLength(1);
     expect(container.querySelector("iframe")).toHaveAttribute("src", "https://www.youtube.com/embed/dQw4w9WgXcQ");
   });

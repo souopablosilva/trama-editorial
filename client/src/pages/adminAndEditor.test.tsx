@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -109,6 +109,43 @@ describe("backoffice e editor", () => {
     await user.click(screen.getAllByRole("button", { name: "Novo conteúdo" })[0]);
     await user.click(screen.getByRole("button", { name: "Cancelar" }));
     expect(screen.getByRole("heading", { name: /biblioteca editorial/i })).toBeInTheDocument();
+  });
+
+  it("integra tabela, galeria, reordenação alternativa e agendamento no editor", async () => {
+    const user = userEvent.setup();
+    mocks.auth = { user: { role: "admin", name: "Editora" }, loading: false, isAuthenticated: true, logout: vi.fn() };
+    render(<Admin />);
+
+    await user.click(screen.getAllByRole("button", { name: "Novo conteúdo" })[0]);
+    await user.type(screen.getByPlaceholderText("Título do conteúdo"), "Documento programado com blocos");
+    await user.type(screen.getByPlaceholderText(/resumo: por que isso importa/i), "Resumo suficiente para validar blocos avançados e agendamento.");
+    await user.type(screen.getByRole("textbox", { name: "Corpo do post" }), "Texto inicial do documento estruturado.");
+
+    await user.click(screen.getByRole("button", { name: "Inserir tabela" }));
+    expect(screen.getByRole("button", { name: "Adicionar linha" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Inserir galeria" }));
+    await user.type(screen.getByLabelText(/urls das imagens, uma por linha/i), "https://example.com/um.png\nhttps://example.com/dois.png");
+    await user.type(screen.getByPlaceholderText("Descreva a imagem"), "Imagens de validação");
+    await user.click(screen.getByRole("button", { name: "Inserir" }));
+    expect(screen.queryByLabelText(/urls das imagens, uma por linha/i)).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Mover bloco para cima" }));
+    const statusSelect = screen.getAllByRole("combobox").find(field => Array.from((field as HTMLSelectElement).options ?? []).some(option => option.value === "scheduled"));
+    expect(statusSelect).toBeDefined();
+    fireEvent.change(statusSelect!, { target: { value: "scheduled" } });
+    expect(statusSelect).toHaveValue("scheduled");
+    await waitFor(() => expect(screen.getByText(/o horário é convertido para utc/i)).toBeInTheDocument());
+    const scheduledFor = screen.getByText(/o horário é convertido para utc/i).parentElement?.querySelector("input[type='datetime-local']") as HTMLInputElement | null;
+    expect(scheduledFor).toBeTruthy();
+    fireEvent.change(scheduledFor!, { target: { value: "2030-12-31T12:30" } });
+    expect(scheduledFor!).toHaveValue("2030-12-31T12:30");
+    await user.click(screen.getByRole("button", { name: "Agendar publicação" }));
+
+    expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({
+      status: "scheduled",
+      scheduledFor: expect.stringMatching(/^2030-12-31T12:30:00\.000Z$/),
+      richContent: expect.stringMatching(/"gallery"/),
+    }));
   });
 
   it("navega entre biblioteca editorial e contatos", async () => {

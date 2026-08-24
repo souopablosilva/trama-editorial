@@ -1,4 +1,4 @@
-import { boolean, int, longtext, mysqlEnum, mysqlTable, text, timestamp, varchar } from "drizzle-orm/mysql-core";
+import { boolean, index, int, longtext, mysqlEnum, mysqlTable, text, timestamp, varchar } from "drizzle-orm/mysql-core";
 
 /**
  * Core user table backing auth flow.
@@ -53,7 +53,7 @@ export type TeamInterestLead = typeof teamInterestLeads.$inferSelect;
 export const contentItems = mysqlTable("contentItems", {
   id: int("id").autoincrement().primaryKey(),
   type: mysqlEnum("type", ["news", "guide", "workflow"]).notNull(),
-  status: mysqlEnum("status", ["draft", "published", "archived"]).default("draft").notNull(),
+  status: mysqlEnum("status", ["draft", "scheduled", "published", "archived"]).default("draft").notNull(),
   title: varchar("title", { length: 255 }).notNull(),
   slug: varchar("slug", { length: 255 }).notNull().unique(),
   summary: text("summary").notNull(),
@@ -71,9 +71,11 @@ export const contentItems = mysqlTable("contentItems", {
   qaChecklist: longtext("qaChecklist"),
   featured: boolean("featured").default(false).notNull(),
   publishedAt: timestamp("publishedAt"),
+  scheduledFor: timestamp("scheduledFor"),
+  scheduleCronTaskUid: varchar("scheduleCronTaskUid", { length: 65 }),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
-});
+}, (table) => [index("content_items_schedule_cron_task_uid_idx").on(table.scheduleCronTaskUid)]);
 
 export type ContentItem = typeof contentItems.$inferSelect;
 
