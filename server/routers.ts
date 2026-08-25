@@ -49,6 +49,7 @@ import {
   listPublicationAudienceSegments,
   listPublicationNewsletterCampaigns,
   listPublicationReaderEntitlements,
+  getReaderPublicationEntitlement,
   getPublicationEditorialAnalytics,
   getPublicationAudienceReport,
   exportPublicationEditorialData,
@@ -367,6 +368,10 @@ export const appRouter = router({
     library: protectedProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(120) })).query(async ({ ctx, input }) => {
       const publication = await getPublicationBySlug(input.publicationSlug);
       return publication ? listReaderLibraryItems(publication.id, ctx.user.id) : [];
+    }),
+    readerAccess: protectedProcedure.input(z.object({ publicationSlug: publicationSlugSchema })).query(async ({ ctx, input }) => {
+      const publication = await getPublicationBySlug(input.publicationSlug);
+      return publication ? getReaderPublicationEntitlement(publication.id, ctx.user.id) : null;
     }),
     saveToLibrary: protectedProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(120), contentId: z.number().int().positive() })).mutation(async ({ ctx, input }) => {
       const publication = await getPublicationBySlug(input.publicationSlug);

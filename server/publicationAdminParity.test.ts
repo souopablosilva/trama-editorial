@@ -42,6 +42,7 @@ const dbMocks = vi.hoisted(() => ({
   createPublicationAdminAuditEvent: vi.fn(),
   listPublicationAdminAuditEvents: vi.fn(),
   listPublicationReaderEntitlements: vi.fn(),
+  getReaderPublicationEntitlement: vi.fn(),
   setPublicationReaderEntitlement: vi.fn(),
   updatePublication: vi.fn(),
   updatePublicationNavigationItems: vi.fn(),
@@ -103,6 +104,7 @@ describe("paridade administrativa contextual", () => {
     dbMocks.createPublicationAdminAuditEvent.mockResolvedValue({ id: 1 });
     dbMocks.listPublicationAdminAuditEvents.mockResolvedValue([{ event: { id: 1, publicationId: 1, action: "content.create", summary: "Conteúdo criado.", createdAt: new Date("2030-01-02T12:00:00.000Z") }, actor: { id: 7, name: "Editora do Trama", email: "editora@trama.example" } }]);
     dbMocks.listPublicationReaderEntitlements.mockResolvedValue([{ entitlement: { id: 1, publicationId: 1, userId: 41, level: "pro", status: "active", source: "beta" }, user: { id: 41, name: "Leitora", email: "leitora@exemplo.com" } }]);
+    dbMocks.getReaderPublicationEntitlement.mockResolvedValue({ level: "pro", status: "active", source: "beta", expiresAt: null });
     dbMocks.setPublicationReaderEntitlement.mockResolvedValue({ id: 1, publicationId: 1, userId: 41, level: "pro", status: "active" });
     dbMocks.updatePublication.mockResolvedValue({ id: 1, name: "Tutoriais de IA atualizado", slug: "tutoriais-de-ia" });
     dbMocks.updatePublicationNavigationItems.mockResolvedValue([]);
@@ -260,6 +262,12 @@ describe("paridade administrativa contextual", () => {
 
     expect(dbMocks.listPublicationReaderEntitlements).toHaveBeenCalledWith(1);
     expect(dbMocks.setPublicationReaderEntitlement).toHaveBeenCalledWith(1, 41, { level: "pro", status: "active", source: "beta", expiresAt: null });
+  });
+
+  it("expõe acesso somente para a própria conta leitora no blog selecionado", async () => {
+    const caller = appRouter.createCaller(context());
+    await expect(caller.publications.readerAccess({ publicationSlug: "tutoriais-de-ia" })).resolves.toMatchObject({ level: "pro", status: "active" });
+    expect(dbMocks.getReaderPublicationEntitlement).toHaveBeenCalledWith(1, 7);
   });
 
   it("expõe a trilha de auditoria somente no escopo da publicação selecionada", async () => {

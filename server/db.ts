@@ -576,6 +576,13 @@ export async function listPublicationReaderEntitlements(publicationId: number) {
   return db.select({ entitlement: readerEntitlements, user: { id: users.id, name: users.name, email: users.email } }).from(readerEntitlements).innerJoin(users, eq(readerEntitlements.userId, users.id)).where(eq(readerEntitlements.publicationId, publicationId)).orderBy(desc(readerEntitlements.updatedAt));
 }
 
+export async function getReaderPublicationEntitlement(publicationId: number, userId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const result = await db.select({ level: readerEntitlements.level, status: readerEntitlements.status, source: readerEntitlements.source, expiresAt: readerEntitlements.expiresAt, updatedAt: readerEntitlements.updatedAt }).from(readerEntitlements).where(and(eq(readerEntitlements.publicationId, publicationId), eq(readerEntitlements.userId, userId))).limit(1);
+  return result[0] ?? null;
+}
+
 export async function setPublicationReaderEntitlement(publicationId: number, userId: number, input: { level: "member" | "pro"; status: "active" | "revoked"; source: "manual" | "beta"; expiresAt?: Date | null }) {
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível no momento.");
