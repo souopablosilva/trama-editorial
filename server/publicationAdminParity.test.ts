@@ -4,6 +4,8 @@ const dbMocks = vi.hoisted(() => ({
   getPublicationMembership: vi.fn(),
   getPublicationBySlug: vi.fn(),
   getPublicationByCustomDomain: vi.fn(),
+  getPublicationContentBySlug: vi.fn(),
+  getPublicationAuthor: vi.fn(),
   getPublicationContentForAdmin: vi.fn(),
   listPublicationContentForAdmin: vi.fn(),
   getContentSchedule: vi.fn(),
@@ -34,6 +36,8 @@ describe("paridade administrativa contextual", () => {
     dbMocks.getPublicationMembership.mockResolvedValue({ role: "owner" });
     dbMocks.getPublicationBySlug.mockResolvedValue({ id: 1, slug: "tutoriais-de-ia" });
     dbMocks.getPublicationByCustomDomain.mockResolvedValue({ id: 30001, slug: "o-cafe-que-te-dei", customDomain: "cafe.exemplo.com.br" });
+    dbMocks.getPublicationContentBySlug.mockResolvedValue({ id: 21, publicationId: 1, slug: "novo-guia", authorUserId: 7 });
+    dbMocks.getPublicationAuthor.mockResolvedValue({ id: 7, name: "Editora do Trama", role: "owner" });
     dbMocks.getPublicationContentForAdmin.mockResolvedValue({ id: 21, publicationId: 1 });
     dbMocks.getContentSchedule.mockResolvedValue({ id: 21, scheduleCronTaskUid: "task-21" });
     dbMocks.listPublicationContentForAdmin.mockResolvedValue([{ id: 21, publicationId: 1, status: "scheduled", title: "Conteúdo programado", scheduledFor: new Date("2030-01-02T12:00:00.000Z") }]);
@@ -68,7 +72,7 @@ describe("paridade administrativa contextual", () => {
     const caller = appRouter.createCaller(context());
     await caller.publications.createContent({ publicationSlug: "tutoriais-de-ia", content: { type: "guide", status: "draft", title: "Novo guia", slug: "novo-guia", summary: "Resumo de criação com snapshot contextual.", body: "Conteúdo inicial para registrar a primeira revisão.", richContent: "", category: "Geral", tools: "", tags: "", level: "Iniciante", duration: "5 min", artifact: "Leitura", promptContent: "", skillContent: "", toolOptions: "", qaChecklist: "", featured: false, scheduledFor: null, seoTitle: null, seoDescription: null, canonicalUrl: null, socialTitle: null, socialDescription: null, socialImageUrl: null, noIndex: false } });
 
-    expect(dbMocks.createPublicationContentItem).toHaveBeenCalledWith(1, expect.objectContaining({ title: "Novo guia", slug: "novo-guia" }));
+    expect(dbMocks.createPublicationContentItem).toHaveBeenCalledWith(1, 7, expect.objectContaining({ title: "Novo guia", slug: "novo-guia" }));
     expect(dbMocks.createContentRevision).toHaveBeenCalledWith(expect.objectContaining({ publicationId: 1, contentItemId: 31, authorUserId: 7, changeNote: "Criação editorial", snapshot: expect.stringContaining("Novo guia") }));
   });
 
@@ -99,5 +103,13 @@ describe("paridade administrativa contextual", () => {
     await expect(caller.publications.getByDomain({ domain: "cafe.exemplo.com.br" })).resolves.toMatchObject({ id: 30001, slug: "o-cafe-que-te-dei" });
 
     expect(dbMocks.getPublicationByCustomDomain).toHaveBeenCalledWith("cafe.exemplo.com.br");
+  });
+
+  it("expõe autoria apenas quando o autor pertence à publicação do detalhe público", async () => {
+    const caller = appRouter.createCaller(context());
+    await expect(caller.publications.contentBySlug({ publicationSlug: "tutoriais-de-ia", slug: "novo-guia" })).resolves.toMatchObject({ id: 21, author: { id: 7, name: "Editora do Trama", role: "owner" } });
+
+    expect(dbMocks.getPublicationContentBySlug).toHaveBeenCalledWith(1, "novo-guia");
+    expect(dbMocks.getPublicationAuthor).toHaveBeenCalledWith(1, 7);
   });
 });

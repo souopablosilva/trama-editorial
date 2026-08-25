@@ -17,6 +17,7 @@ Este documento compara o backoffice legado do Tutoriais de IA com as rotas conte
 | Revisões, notas e revisão editorial | Editor contextual | Concluído | O painel de governança lista autoria contextual, notas, tarefa atual, pedido de ajustes, aprovação e restauração segura de revisões no modo de edição. |
 | Templates | `/p/:publicationSlug/admin/templates` | Concluído | Templates são salvos a partir do editor, listados e aplicados exclusivamente no blog correspondente. |
 | Descoberta editorial | Editor e `/tutoriaisdeia/conteudo/:slug` | Concluído | O editor mostra uma prévia social dos metadados SEO; o detalhe público contextual oferece próxima leitura a partir das relações do mesmo blog. |
+| Autoria contextual | `/tutoriaisdeia/conteudo/:slug` | Concluído | Conteúdos carregam a autora vinculada à publicação e mostram sua identificação no detalhe público, sem usar fallback global. |
 | Resolução por domínio personalizado | `{domínio}/admin` | Parcial | O modelo, a configuração e a resolução por host foram implementados. `tutoriaisdeia.com.br` está vinculado ao Tutoriais de IA; falta conectá-lo no hosting/DNS para validação externa. O fallback por slug segue operacional. |
 
 > As entradas globais legadas de editorial e trilhas agora redirecionam para `/admin`. Os caminhos administrativos com slug seguem redirecionando para o workspace correspondente, enquanto os links ativos do painel central, dos módulos contextuais e da página pública passam diretamente pelas rotas `/p/:publicationSlug/admin`.

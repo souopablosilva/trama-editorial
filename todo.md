@@ -116,6 +116,10 @@
 - [x] Adicionar notas internas, comentários editoriais e tarefas de revisão por publicação.
 - [x] Permitir solicitar alterações e visualizar a tarefa de revisão atual no painel editorial contextual.
 - [ ] Adicionar autoria visível, perfis de autor e trilha de aprovação editorial.
+- [x] Vincular cada conteúdo à autoria contextual e exibir seu perfil no detalhe público da publicação.
+- [x] Vincular cada conteúdo à autoria contextual e exibir sua atribuição no detalhe público da publicação.
+- [x] Exibir um bloco de perfil de autora no detalhe público, com nome, papel contextual e metadados editoriais apropriados.
+- [x] Adicionar cobertura e validação visual do bloco público de autora no detalhe de conteúdo.
 - [ ] Adicionar templates de conteúdo e duplicação de posts, páginas e trilhas.
 - [x] Adicionar validação de links, checklist de publicação e alertas de qualidade editorial.
 - [x] Exibir checklist de publicação e alertas de links no editor contextual antes de salvar ou publicar.

@@ -21,6 +21,7 @@ import {
   createTeamInterestLead,
   getContentSchedule,
   getEditorialReview,
+  getPublicationAuthor,
   getPublicationByCustomDomain,
   getPublicationBySlug,
   getPublicationMembership,
@@ -242,9 +243,12 @@ export const appRouter = router({
       const publication = await getPublicationBySlug(input.publicationSlug);
       return publication ? listPublicationContent(publication.id, input.type, input.category) : [];
     }),
-    contentBySlug: publicProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(120), slug: z.string().trim().min(1).max(255) })).query(async ({ input }) => {
+    contentBySlug: publicProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(255), slug: z.string().trim().min(1).max(255) })).query(async ({ input }) => {
       const publication = await getPublicationBySlug(input.publicationSlug);
-      return publication ? getPublicationContentBySlug(publication.id, input.slug) : undefined;
+      if (!publication) return undefined;
+      const content = await getPublicationContentBySlug(publication.id, input.slug);
+      const author = content?.authorUserId ? await getPublicationAuthor(publication.id, content.authorUserId) : undefined;
+      return content ? { ...content, author: author ?? null } : undefined;
     }),
     search: publicProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(120), query: z.string().trim().max(120).default("") })).query(async ({ input }) => {
       const publication = await getPublicationBySlug(input.publicationSlug);
@@ -358,7 +362,7 @@ export const appRouter = router({
       await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor", "author"]);
       const publication = await getPublicationBySlug(input.publicationSlug);
       if (!publication) throw new Error("Publicação não encontrada.");
-      const content = await createPublicationContentItem(publication.id, await preparePublicationEditorialInput(publication.id, input.content));
+      const content = await createPublicationContentItem(publication.id, ctx.user.id, await preparePublicationEditorialInput(publication.id, input.content));
       if (input.content.status === "scheduled" && input.content.scheduledFor && content.id) await createPublicationSchedule(content.id, new Date(input.content.scheduledFor), ctx.req.headers.cookie);
       const snapshot = await getPublicationContentForAdmin(publication.id, content.id);
       if (snapshot) await createContentRevision({ publicationId: publication.id, contentItemId: content.id, snapshot: JSON.stringify(snapshot), authorUserId: ctx.user.id, changeNote: "Criação editorial" });

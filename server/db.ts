@@ -698,17 +698,25 @@ export async function listPublicationContentForAdmin(publicationId: number) {
   return db.select({ id: contentItems.id, type: contentItems.type, status: contentItems.status, title: contentItems.title, slug: contentItems.slug, summary: contentItems.summary, scheduledFor: contentItems.scheduledFor, updatedAt: contentItems.updatedAt }).from(contentItems).where(eq(contentItems.publicationId, publicationId)).orderBy(desc(contentItems.updatedAt));
 }
 
-export async function createPublicationContentItem(publicationId: number, input: ContentInput) {
+export async function createPublicationContentItem(publicationId: number, authorUserId: number, input: ContentInput) {
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível no momento.");
   await db.insert(contentItems).values({
     ...input,
     publicationId,
+    authorUserId,
     publishedAt: input.status === "published" ? new Date() : null,
     scheduledFor: input.status === "scheduled" ? input.scheduledFor ?? null : null,
   });
   const created = await db.select({ id: contentItems.id }).from(contentItems).where(and(eq(contentItems.publicationId, publicationId), eq(contentItems.slug, input.slug))).limit(1);
   return { success: true as const, id: created[0]?.id };
+}
+
+export async function getPublicationAuthor(publicationId: number, userId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const author = await db.select({ id: users.id, name: users.name, role: publicationMembers.role }).from(users).innerJoin(publicationMembers, and(eq(publicationMembers.userId, users.id), eq(publicationMembers.publicationId, publicationId))).where(eq(users.id, userId)).limit(1);
+  return author[0];
 }
 
 export async function getPublicationContentForAdmin(publicationId: number, contentId: number) {
