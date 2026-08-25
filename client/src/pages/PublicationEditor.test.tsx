@@ -83,6 +83,21 @@ describe("PublicationEditor", () => {
     expect(screen.getByLabelText("Publicar em")).toHaveAttribute("type", "datetime-local");
   });
 
+  it("exibe uma prévia social a partir dos metadados preenchidos", async () => {
+    const user = userEvent.setup();
+    render(<PublicationEditor />);
+
+    await user.type(screen.getByPlaceholderText("Título do conteúdo"), "Guia de descoberta");
+    await user.type(screen.getByPlaceholderText("Resumo"), "Resumo de referência para o compartilhamento.");
+    await user.click(screen.getByText("Descoberta e SEO"));
+    await user.type(screen.getByPlaceholderText("Título social"), "Título social do guia");
+    await user.type(screen.getByLabelText("Descrição social"), "Descrição social que aparece no cartão de compartilhamento.");
+
+    const preview = screen.getByTestId("social-preview");
+    expect(preview).toHaveTextContent("Título social do guia");
+    expect(preview).toHaveTextContent("Descrição social que aparece no cartão de compartilhamento.");
+  });
+
   it("aplica apenas o template listado para a publicação contextual", async () => {
     mocks.templates = { data: [{ id: 14, snapshot: JSON.stringify({ type: "workflow", title: "Modelo operacional", slug: "modelo-operacional", summary: "Resumo de template para um workflow operacional.", body: "Corpo inicial do template.", richContent: "", category: "Operações", tools: "", tags: "", level: "Intermediário", duration: "20 min", artifact: "Checklist", promptContent: "Prompt", skillContent: "# Skill", toolOptions: "", qaChecklist: "", featured: true, noIndex: false }) }] };
     window.history.pushState({}, "", "/p/tutoriais-de-ia/admin/editor?templateId=14");

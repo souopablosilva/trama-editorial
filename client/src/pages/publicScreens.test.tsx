@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   listResult: { data: [] as any[], isLoading: false },
   workflowResult: { data: [] as any[], isLoading: false },
   detailResult: { data: null as any, isLoading: false },
+  relatedResult: { data: [] as any[], isLoading: false },
   navigationResult: { data: [
     { key: "guides", label: "Guias", href: "/guias", targetType: "route", status: "published", sortOrder: 10 },
     { key: "workflows", label: "Workflows", href: "/workflows", targetType: "route", status: "published", sortOrder: 20 },
@@ -30,6 +31,7 @@ vi.mock("@/lib/trpc", () => ({
       navigation: { useQuery: () => mocks.navigationResult },
       content: { useQuery: () => mocks.listResult },
       contentBySlug: { useQuery: () => mocks.detailResult },
+      relatedContent: { useQuery: () => mocks.relatedResult },
     },
   },
 }));
@@ -67,6 +69,7 @@ describe("telas públicas", () => {
     mocks.listResult = { data: [], isLoading: false };
     mocks.workflowResult = { data: [], isLoading: false };
     mocks.detailResult = { data: null, isLoading: false };
+    mocks.relatedResult = { data: [], isLoading: false };
     mocks.navigationResult = { data: [
       { key: "guides", label: "Guias", href: "/guias", targetType: "route", status: "published", sortOrder: 10 },
       { key: "workflows", label: "Workflows", href: "/workflows", targetType: "route", status: "published", sortOrder: 20 },
@@ -122,12 +125,15 @@ describe("telas públicas", () => {
     expect(screen.getByRole("button", { name: /abrir workflow/i })).toBeInTheDocument();
   });
 
-  it("cobre o detalhe de conteúdo, a prévia válida e a recuperação sem dados", () => {
+  it("cobre o detalhe de conteúdo, a próxima leitura contextual, a prévia válida e a recuperação sem dados", () => {
     mocks.detailResult = { data: workflow, isLoading: false };
+    mocks.relatedResult = { data: [{ ...workflow, id: 2, title: "Próximo conteúdo", slug: "proximo-conteudo", summary: "Continue o aprendizado no mesmo contexto." }], isLoading: false };
     window.history.pushState({}, "", "/tutoriaisdeia/conteudo/transforme-reunioes-em-plano-de-acao");
     const { unmount } = render(<ContentDetail />);
     expect(screen.getByRole("heading", { name: workflow.title })).toBeInTheDocument();
     expect(screen.getByText("Prompt copiável")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Próxima leitura recomendada" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /próximo conteúdo/i })).toBeInTheDocument();
     unmount();
 
     window.localStorage.setItem("tutoriais-de-ia:content-preview:demo", JSON.stringify({ ...workflow, status: "draft", level: "Começando", featured: false }));

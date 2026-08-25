@@ -96,28 +96,28 @@
 - [ ] Preparar e executar uma validação operacional reversível do job de publicação agendada, após autorização explícita para publicação temporária.
 - [x] Pesquisar e priorizar mecanismos do Ghost que ampliem a operação editorial, distribuição e futura camada Pro do portal.
 - [ ] Mapear o modelo de dados e dependências das evoluções de trilhas, governança, SEO, analytics, Pro e newsletter.
-- [ ] Implementar trilhas editoriais, relações entre conteúdos e páginas de tópico.
+- [x] Implementar trilhas editoriais, relações entre conteúdos e páginas de tópico.
 - [ ] Adicionar revisões, autoria, aprovação e notas internas ao fluxo editorial.
-- [ ] Implementar SEO por conteúdo, preview social e feeds de descoberta.
+- [x] Implementar SEO por conteúdo, preview social e feeds de descoberta.
 - [ ] Construir analytics de ação no conteúdo e relatórios editoriais no backoffice.
 - [ ] Implementar contas, benefícios Pro, níveis de acesso e permissões de equipe.
 - [ ] Criar newsletter segmentada por interesse, opt-in e campanhas editoriais.
 - [ ] Testar, publicar e sincronizar cada etapa do pacote de evolução no GitHub.
 - [x] Definir o modelo multiblog com publicação, membros, papéis e isolamento de dados por publicationId.
-- [ ] Criar a publicação Tutoriais de IA e migrar o acervo, páginas e configurações atuais sem perda de dados.
-- [ ] Vincular posts, trilhas, navegação, tags e demais estruturas editoriais à publicação correspondente.
-- [ ] Criar uma lista de blogs e backoffice contextual para selecionar e administrar uma publicação independente.
-- [ ] Isolar rotas públicas, identidade visual e metadados de cada blog por slug de publicação.
-- [ ] Cobrir o isolamento multiblog com testes de autorização, dados e rotas antes da publicação.
+- [x] Criar a publicação Tutoriais de IA e migrar o acervo, páginas e configurações atuais sem perda de dados.
+- [x] Vincular posts, trilhas, navegação, tags e demais estruturas editoriais à publicação correspondente.
+- [x] Criar uma lista de blogs e backoffice contextual para selecionar e administrar uma publicação independente.
+- [x] Isolar rotas públicas, identidade visual e metadados de cada blog por slug de publicação.
+- [x] Cobrir o isolamento multiblog com testes de autorização, dados e rotas antes da publicação.
 - [x] Formalizar a identidade Trama CMS e documentar a matriz priorizada de vinte capacidades inspiradas no Ghost.
 - [ ] Adicionar revisão versionada de conteúdo com restauração segura.
 - [ ] Adicionar notas internas, comentários editoriais e tarefas de revisão por publicação.
 - [ ] Adicionar autoria visível, perfis de autor e trilha de aprovação editorial.
 - [ ] Adicionar templates de conteúdo e duplicação de posts, páginas e trilhas.
 - [ ] Adicionar validação de links, checklist de publicação e alertas de qualidade editorial.
-- [ ] Adicionar SEO por conteúdo, canônico, metadados sociais e prévia de compartilhamento.
+- [x] Adicionar SEO por conteúdo, canônico, metadados sociais e prévia de compartilhamento.
 - [ ] Adicionar sitemap, RSS/Atom, páginas de arquivo e feeds por tag e autora.
-- [ ] Adicionar busca pública contextual, conteúdos relacionados e recomendação de próxima leitura.
+- [x] Adicionar busca pública contextual, conteúdos relacionados e recomendação de próxima leitura.
 - [ ] Adicionar página de membros, login de leitor e biblioteca pessoal por publicação.
 - [ ] Adicionar níveis e benefícios Pro, controle de acesso por conteúdo e permissões de equipe.
 - [ ] Adicionar coleta de interesses, opt-in e preferências de comunicação segmentadas.
@@ -183,6 +183,8 @@
 - [x] Conectar o backoffice multiblog à biblioteca, edição de itens existentes, navegação, trilhas, tags e módulos administrativos da publicação selecionada.
 - [x] Adicionar testes de interface e integração para seleção de blogs e backoffice contextual completo por publicação.
 - [x] Exibir um gate de autenticação no workspace contextual antes de consultar módulos administrativos protegidos.
+- [x] Implementar e testar uma prévia social verificável no editor, usando os campos SEO e social já persistidos.
+- [x] Validar e documentar a recomendação de próxima leitura nas páginas públicas contextuais, além dos conteúdos relacionados.
 - [ ] Validar no Preview autenticado a administração isolada de uma publicação, incluindo edição de conteúdo existente e configuração contextual.
 - [x] Verificar e enviar ao GitHub todas as alterações locais ainda não presentes na branch principal.
 - [ ] Confirmar que a prévia ativa executa o commit que inclui o bootstrap de O café que te dei.
