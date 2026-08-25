@@ -33,6 +33,7 @@ const dbMocks = vi.hoisted(() => ({
   assignPublicationMemberRole: vi.fn(),
   previewPublicationContentImport: vi.fn(),
   importPublicationContentAsDraft: vi.fn(),
+  getPublicationAuthorArchive: vi.fn(),
   createPublicationAdminAuditEvent: vi.fn(),
   listPublicationAdminAuditEvents: vi.fn(),
   listPublicationReaderEntitlements: vi.fn(),
@@ -85,6 +86,7 @@ describe("paridade administrativa contextual", () => {
     dbMocks.assignPublicationMemberRole.mockResolvedValue({ user: { id: 9, name: "Editora", email: "editora@trama.example" }, role: "editor" });
     dbMocks.previewPublicationContentImport.mockResolvedValue({ incomingCount: 1, newCount: 1, conflicts: [] });
     dbMocks.importPublicationContentAsDraft.mockResolvedValue({ importedCount: 1, status: "draft" });
+    dbMocks.getPublicationAuthorArchive.mockResolvedValue({ author: { id: 7, name: "Autora contextual", role: "author" }, content: [{ id: 9, publicationId: 1, title: "Texto contextual", slug: "texto-contextual", status: "published" }] });
     dbMocks.createPublicationAdminAuditEvent.mockResolvedValue({ id: 1 });
     dbMocks.listPublicationAdminAuditEvents.mockResolvedValue([{ event: { id: 1, publicationId: 1, action: "content.create", summary: "Conteúdo criado.", createdAt: new Date("2030-01-02T12:00:00.000Z") }, actor: { id: 7, name: "Editora do Trama", email: "editora@trama.example" } }]);
     dbMocks.listPublicationReaderEntitlements.mockResolvedValue([{ entitlement: { id: 1, publicationId: 1, userId: 41, level: "pro", status: "active", source: "beta" }, user: { id: 41, name: "Leitora", email: "leitora@exemplo.com" } }]);
@@ -274,6 +276,12 @@ describe("paridade administrativa contextual", () => {
     await expect(caller.publications.applyEditorialImport({ publicationSlug: "tutoriais-de-ia", packageJson })).resolves.toMatchObject({ status: "draft" });
     expect(dbMocks.previewPublicationContentImport).toHaveBeenCalledWith(1, expect.arrayContaining([expect.objectContaining({ slug: "guia-importado-de-ia", status: "draft" })]));
     expect(dbMocks.importPublicationContentAsDraft).toHaveBeenCalledWith(1, expect.any(Number), expect.arrayContaining([expect.objectContaining({ slug: "guia-importado-de-ia", status: "draft" })]));
+  });
+
+  it("retorna o arquivo de autora somente quando ela pertence à publicação selecionada", async () => {
+    const caller = appRouter.createCaller(context());
+    await expect(caller.publications.authorArchive({ publicationSlug: "tutoriais-de-ia", authorUserId: 7 })).resolves.toMatchObject({ author: { name: "Autora contextual" }, content: [expect.objectContaining({ publicationId: 1 })] });
+    expect(dbMocks.getPublicationAuthorArchive).toHaveBeenCalledWith(1, 7);
   });
 
   it("recusa a superfície administrativa global sem publicationId", async () => {

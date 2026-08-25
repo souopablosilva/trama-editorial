@@ -882,6 +882,16 @@ export async function getPublicationAuthor(publicationId: number, userId: number
   return author[0];
 }
 
+export async function getPublicationAuthorArchive(publicationId: number, userId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const [author, content] = await Promise.all([
+    getPublicationAuthor(publicationId, userId),
+    db.select().from(contentItems).where(and(eq(contentItems.publicationId, publicationId), eq(contentItems.authorUserId, userId), eq(contentItems.status, "published"), eq(contentItems.accessLevel, "public"))).orderBy(desc(contentItems.publishedAt)),
+  ]);
+  return author ? { author, content } : undefined;
+}
+
 export async function getPublicationContentForAdmin(publicationId: number, contentId: number) {
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível no momento.");
