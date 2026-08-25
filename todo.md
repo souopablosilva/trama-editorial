@@ -151,8 +151,8 @@
 - [x] Criar visão contextual de conteúdo com filtros e arquivamento por publicação.
 - [x] Auditar as telas públicas e administrativas remanescentes para remover fallbacks globais que possam misturar publicação.
 - [x] Corrigir a resolução da rota /p/{slug}/admin, que atualmente não carrega a publicação contextual.
-- [ ] Validar e documentar a migração multiblog completa, incluindo trilhas, assinantes, leads e configurações sem registros órfãos.
-- [ ] Adicionar testes e consultas de verificação da integridade do acervo e das configurações após a migração inicial.
+- [x] Validar e documentar a migração multiblog completa, incluindo trilhas, assinantes, leads e configurações sem registros órfãos.
+- [x] Adicionar testes e consultas de verificação da integridade do acervo e das configurações após a migração inicial.
 - [x] Cancelar a tarefa Heartbeat ao arquivar conteúdo contextual e cobrir o fluxo com teste de isolamento por publicação.
 - [x] Implementar atualização de trilhas e relações editoriais com contratos e interface contextuais isolados por publicação.
 - [x] Substituir o preview imperativo do editor contextual por ação React declarativa, religar governança e testar a jornada.
