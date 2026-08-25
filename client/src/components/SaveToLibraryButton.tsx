@@ -7,9 +7,11 @@ import { toast } from "sonner";
 export default function SaveToLibraryButton({ publicationSlug, contentId }: { publicationSlug: string; contentId: number }) {
   const { isAuthenticated, loading } = useAuth();
   const utils = trpc.useUtils();
+  const trackEvent = trpc.publications.trackContentEvent.useMutation();
   const save = trpc.publications.saveToLibrary.useMutation({
     onSuccess: () => {
       utils.publications.library.invalidate({ publicationSlug });
+      trackEvent.mutate({ publicationSlug, contentId, eventType: "library_save" });
       toast.success("Conteúdo salvo na sua biblioteca.");
     },
     onError: () => toast.error("Não foi possível salvar este conteúdo agora."),

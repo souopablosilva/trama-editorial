@@ -141,6 +141,13 @@
       "when": 1787658005178,
       "tag": "0019_lethal_sentry",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "5",
+      "when": 1787658673325,
+      "tag": "0020_yielding_pyro",
+      "breakpoints": true
     }
   ]
 }

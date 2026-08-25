@@ -1,7 +1,8 @@
-import { and, asc, desc, eq, inArray, isNull, like, lte, or } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, isNull, like, lte, or } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
 import {
   contentItems,
+  contentEvents,
   contentRelations,
   contentRevisions,
   contentTags,
@@ -280,6 +281,36 @@ export async function createTeamInterestLead(publicationId: number, input: {
   });
 
   return { success: true as const };
+}
+
+export async function createPublicationContentEvent(publicationId: number, contentItemId: number, eventType: "view" | "related_open" | "library_save", sessionKey?: string) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const content = await db.select({ id: contentItems.id }).from(contentItems).where(and(eq(contentItems.id, contentItemId), eq(contentItems.publicationId, publicationId), eq(contentItems.status, "published"))).limit(1);
+  if (!content[0]) throw new Error("Conteúdo não encontrado nesta publicação.");
+  await db.insert(contentEvents).values({ publicationId, contentItemId, eventType, sessionKey: sessionKey || null });
+  return { success: true };
+}
+
+export async function getPublicationEditorialAnalytics(publicationId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const rows = await db.select({ contentItemId: contentEvents.contentItemId, eventType: contentEvents.eventType, eventCount: count(contentEvents.id) }).from(contentEvents).where(eq(contentEvents.publicationId, publicationId)).groupBy(contentEvents.contentItemId, contentEvents.eventType);
+  const contentIds = Array.from(new Set(rows.map((row) => row.contentItemId)));
+  const content = contentIds.length ? await db.select({ id: contentItems.id, title: contentItems.title, type: contentItems.type, slug: contentItems.slug }).from(contentItems).where(and(eq(contentItems.publicationId, publicationId), inArray(contentItems.id, contentIds))) : [];
+  const contentById = new Map(content.map((item) => [item.id, item]));
+  const totals = { views: 0, relatedOpens: 0, librarySaves: 0 };
+  const metricsByContent = new Map<number, { views: number; relatedOpens: number; librarySaves: number }>();
+  for (const row of rows) {
+    const metric = metricsByContent.get(row.contentItemId) ?? { views: 0, relatedOpens: 0, librarySaves: 0 };
+    const eventCount = Number(row.eventCount);
+    if (row.eventType === "view") { metric.views += eventCount; totals.views += eventCount; }
+    if (row.eventType === "related_open") { metric.relatedOpens += eventCount; totals.relatedOpens += eventCount; }
+    if (row.eventType === "library_save") { metric.librarySaves += eventCount; totals.librarySaves += eventCount; }
+    metricsByContent.set(row.contentItemId, metric);
+  }
+  const topContent = Array.from(metricsByContent.entries()).map(([contentItemId, metrics]) => ({ content: contentById.get(contentItemId), ...metrics })).filter((entry): entry is { content: { id: number; title: string; type: "news" | "guide" | "workflow"; slug: string }; views: number; relatedOpens: number; librarySaves: number } => Boolean(entry.content)).sort((left, right) => right.views - left.views || right.relatedOpens - left.relatedOpens || right.librarySaves - left.librarySaves).slice(0, 12);
+  return { totals, topContent };
 }
 
 export type ContentInput = {

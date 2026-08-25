@@ -38,6 +38,11 @@ const checks = [
     expectedIndex: "newsletter_deliveries_publication_campaign_status_idx",
     sql: "EXPLAIN SELECT id, email FROM newsletterCampaignDeliveries WHERE publicationId = 1 AND campaignId = 1 AND status = 'pending' LIMIT 100",
   },
+  {
+    name: "analytics editorial",
+    expectedIndex: "content_events_publication_content_type_created_idx",
+    sql: "EXPLAIN SELECT contentItemId, eventType, COUNT(*) FROM contentEvents WHERE publicationId = 1 GROUP BY contentItemId, eventType",
+  },
 ];
 
 const connection = await mysql.createConnection(databaseUrl);

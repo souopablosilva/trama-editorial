@@ -24,6 +24,8 @@ const dbMocks = vi.hoisted(() => ({
   replacePublicationNewsletterSubscriberPreferences: vi.fn(),
   createPublicationNewsletterCampaign: vi.fn(),
   preparePublicationNewsletterCampaignRecipients: vi.fn(),
+  createPublicationContentEvent: vi.fn(),
+  getPublicationEditorialAnalytics: vi.fn(),
 }));
 const heartbeatMocks = vi.hoisted(() => ({ deleteHeartbeatJob: vi.fn(), listHeartbeatJobs: vi.fn() }));
 
@@ -63,6 +65,8 @@ describe("paridade administrativa contextual", () => {
     dbMocks.replacePublicationNewsletterSubscriberPreferences.mockResolvedValue([]);
     dbMocks.createPublicationNewsletterCampaign.mockResolvedValue({ id: 15, publicationId: 1, title: "Boletim", recipientCount: 0, pendingCount: 0 });
     dbMocks.preparePublicationNewsletterCampaignRecipients.mockResolvedValue({ campaignId: 15, preparedCount: 2 });
+    dbMocks.createPublicationContentEvent.mockResolvedValue({ success: true });
+    dbMocks.getPublicationEditorialAnalytics.mockResolvedValue({ totals: { views: 3, relatedOpens: 1, librarySaves: 1 }, topContent: [] });
     heartbeatMocks.listHeartbeatJobs.mockResolvedValue({ jobs: [{ taskUid: "task-21", isEnable: true, nextExecutionAt: "2030-01-02T12:00:00.000Z" }] });
   });
 
@@ -181,6 +185,16 @@ describe("paridade administrativa contextual", () => {
 
     expect(dbMocks.createPublicationNewsletterCampaign).toHaveBeenCalledWith(1, 7, campaign);
     expect(dbMocks.preparePublicationNewsletterCampaignRecipients).toHaveBeenCalledWith(1, 15);
+  });
+
+  it("registra eventos e expõe analytics somente no escopo da publicação selecionada", async () => {
+    const caller = appRouter.createCaller(context());
+
+    await expect(caller.publications.trackContentEvent({ publicationSlug: "tutoriais-de-ia", contentId: 21, eventType: "view", sessionKey: "sessao-editorial" })).resolves.toEqual({ success: true });
+    await expect(caller.publications.editorialAnalytics({ publicationSlug: "tutoriais-de-ia" })).resolves.toMatchObject({ totals: { views: 3 } });
+
+    expect(dbMocks.createPublicationContentEvent).toHaveBeenCalledWith(1, 21, "view", "sessao-editorial");
+    expect(dbMocks.getPublicationEditorialAnalytics).toHaveBeenCalledWith(1);
   });
 
   it("recusa a superfície administrativa global sem publicationId", async () => {

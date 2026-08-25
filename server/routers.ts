@@ -17,6 +17,7 @@ import {
   createPublication,
   createPublicationAudienceSegment,
   createPublicationNewsletterCampaign,
+  createPublicationContentEvent,
   createLearningPath,
   createPublicationLearningPath,
   duplicatePublicationLearningPath,
@@ -42,6 +43,7 @@ import {
   listPublicationNewsletterSubscriberPreferences,
   listPublicationAudienceSegments,
   listPublicationNewsletterCampaigns,
+  getPublicationEditorialAnalytics,
   listPublicationTemplates,
   restoreContentRevision,
   listPublicationNavigationItems,
@@ -313,6 +315,11 @@ export const appRouter = router({
       const publication = await getPublicationBySlug(input.publicationSlug);
       return publication ? listPublicationRelatedContent(publication.id, input.contentId) : [];
     }),
+    trackContentEvent: publicProcedure.input(z.object({ publicationSlug: publicationSlugSchema, contentId: z.number().int().positive(), eventType: z.enum(["view", "related_open", "library_save"]), sessionKey: z.string().trim().regex(/^[A-Za-z0-9_-]+$/).max(80).optional() })).mutation(async ({ input }) => {
+      const publication = await getPublicationBySlug(input.publicationSlug);
+      if (!publication) throw new Error("Publicação não encontrada.");
+      return createPublicationContentEvent(publication.id, input.contentId, input.eventType, input.sessionKey);
+    }),
     library: protectedProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(120) })).query(async ({ ctx, input }) => {
       const publication = await getPublicationBySlug(input.publicationSlug);
       return publication ? listReaderLibraryItems(publication.id, ctx.user.id) : [];
@@ -423,6 +430,11 @@ export const appRouter = router({
         listPublicationNewsletterSubscriberPreferences(publication.id),
       ]);
       return { teamLeads, subscribers, segments, preferences };
+    }),
+    editorialAnalytics: adminProcedure.input(z.object({ publicationSlug: publicationSlugSchema })).query(async ({ ctx, input }) => {
+      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor", "author"]);
+      const publication = await getPublicationBySlug(input.publicationSlug);
+      return publication ? getPublicationEditorialAnalytics(publication.id) : { totals: { views: 0, relatedOpens: 0, librarySaves: 0 }, topContent: [] };
     }),
     createAudienceSegment: adminProcedure.input(z.object({ publicationSlug: publicationSlugSchema, segment: audienceSegmentSchema })).mutation(async ({ ctx, input }) => {
       await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor"]);

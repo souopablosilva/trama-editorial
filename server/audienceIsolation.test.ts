@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createPublicationNewsletterCampaign, preparePublicationNewsletterCampaignRecipients, replacePublicationAudienceSegmentMembers, replacePublicationNewsletterSubscriberPreferences, setDbForTesting } from "./db";
+import { createPublicationContentEvent, createPublicationNewsletterCampaign, preparePublicationNewsletterCampaignRecipients, replacePublicationAudienceSegmentMembers, replacePublicationNewsletterSubscriberPreferences, setDbForTesting } from "./db";
 
 function selectResult(rows: unknown[]) {
   const terminal = Promise.resolve(rows) as Promise<unknown[]> & { limit: () => Promise<unknown[]> };
@@ -59,5 +59,13 @@ describe("isolamento de audiência por publicationId", () => {
     await expect(preparePublicationNewsletterCampaignRecipients(1, 30001)).rejects.toThrow(/campanha não encontrada nesta publicação/i);
     expect(tx.insert).not.toHaveBeenCalled();
     expect(tx.update).not.toHaveBeenCalled();
+  });
+
+  it("recusa registrar evento para conteúdo de outra publicação antes de gravar", async () => {
+    const insertEvent = vi.fn();
+    setDbForTesting({ select: vi.fn(() => selectResult([])), insert: insertEvent });
+
+    await expect(createPublicationContentEvent(1, 30001, "view", "sessao-editorial")).rejects.toThrow(/conteúdo não encontrado nesta publicação/i);
+    expect(insertEvent).not.toHaveBeenCalled();
   });
 });

@@ -183,6 +183,16 @@ export const contentItems = mysqlTable("contentItems", {
 
 export type ContentItem = typeof contentItems.$inferSelect;
 
+/** Anonymous editorial interaction event; no personal profile or IP address is persisted. */
+export const contentEvents = mysqlTable("contentEvents", {
+  id: int("id").autoincrement().primaryKey(),
+  publicationId: int("publicationId").notNull(),
+  contentItemId: int("contentItemId").notNull(),
+  eventType: mysqlEnum("eventType", ["view", "related_open", "library_save"]).notNull(),
+  sessionKey: varchar("sessionKey", { length: 80 }),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, (table) => [index("content_events_publication_content_type_created_idx").on(table.publicationId, table.contentItemId, table.eventType, table.createdAt), index("content_events_publication_type_created_idx").on(table.publicationId, table.eventType, table.createdAt)]);
+
 /** Private saved-reading library; every record is explicitly constrained to one publication context. */
 export const readerLibraryItems = mysqlTable("readerLibraryItems", {
   id: int("id").autoincrement().primaryKey(),
