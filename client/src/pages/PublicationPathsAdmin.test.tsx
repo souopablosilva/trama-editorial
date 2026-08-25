@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => ({
   duplicate: vi.fn(),
   replaceRelations: vi.fn(),
   invalidate: vi.fn(),
-  paths: { data: [], isLoading: false },
+  paths: { data: [] as any[], isLoading: false },
   content: { data: [{ id: 61, type: "guide", title: "Guia do Café", summary: "Conteúdo do caderno." }], isLoading: false },
   relations: { data: [], isLoading: false },
 }));
@@ -25,7 +25,7 @@ vi.mock("@/lib/trpc", () => ({
       createLearningPath: { useMutation: () => ({ mutate: mocks.create, isPending: false }) },
       updateLearningPath: { useMutation: () => ({ mutate: mocks.update, isPending: false }) },
       archiveLearningPath: { useMutation: () => ({ mutate: mocks.archive, isPending: false }) },
-      duplicateLearningPath: { useMutation: () => ({ mutate: mocks.duplicate, isPending: false }) },
+      duplicateLearningPath: { useMutation: (options: any) => ({ mutate: (input: any) => { mocks.duplicate(input); mocks.paths.data = [...mocks.paths.data, { id: 92, title: "Trilha do Café (cópia)", slug: "trilha-do-cafe-copia-teste", summary: "Jornada contextual", category: "Escrita", level: "Começando", estimatedDuration: "30 min", coverImageUrl: null, status: "draft", featured: false, items: [{ contentItemId: 61, note: null }] }]; options?.onSuccess?.({ success: true, id: 92 }); }, isPending: false }) },
       replaceRelations: { useMutation: () => ({ mutate: mocks.replaceRelations, isPending: false }) },
       relatedContent: { invalidate: mocks.invalidate },
     },
@@ -63,9 +63,14 @@ describe("PublicationPathsAdmin", () => {
   it("duplica uma trilha no mesmo blog como rascunho", async () => {
     const user = userEvent.setup();
     mocks.paths.data = [{ id: 91, title: "Trilha do Café", slug: "trilha-do-cafe", summary: "Jornada contextual", category: "Escrita", level: "Começando", estimatedDuration: "30 min", coverImageUrl: null, status: "published", featured: true, items: [{ contentItemId: 61, note: null }] }] as any;
-    render(<PublicationPathsAdmin />);
+    const view = render(<PublicationPathsAdmin />);
 
     await user.click(screen.getByRole("button", { name: "Duplicar como rascunho" }));
     expect(mocks.duplicate).toHaveBeenCalledWith({ publicationSlug: "o-cafe-que-te-dei", id: 91 });
+    expect(mocks.invalidate).toHaveBeenCalled();
+
+    view.rerender(<PublicationPathsAdmin />);
+    expect(screen.getByText("Trilha do Café (cópia)")).toBeInTheDocument();
+    expect(screen.getByText("Rascunho")).toBeInTheDocument();
   });
 });

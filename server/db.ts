@@ -26,6 +26,10 @@ import { ensureOCafePublication, O_CAFE_NAVIGATION, O_CAFE_PUBLICATION } from ".
 
 let _db: ReturnType<typeof drizzle> | null = null;
 
+export function setDbForTesting(database: any | null) {
+  _db = database;
+}
+
 // Lazily create the drizzle instance so local tooling can run without a DB.
 export async function getDb() {
   if (!_db && process.env.DATABASE_URL) {
@@ -601,24 +605,28 @@ export async function createPublicationLearningPath(publicationId: number, input
   return { success: true as const, id };
 }
 
+export function buildPublicationLearningPathDuplicateInput(source: { title: string; slug: string; summary: string; category: string; level: string; estimatedDuration: string; coverImageUrl: string | null }, items: Array<{ contentItemId: number; note: string | null }>, suffix: string) : LearningPathInput {
+  return {
+    title: `${source.title} (cópia)`,
+    slug: `${source.slug}-copia-${suffix}`.slice(0, 255),
+    summary: source.summary,
+    category: source.category,
+    level: source.level,
+    estimatedDuration: source.estimatedDuration,
+    coverImageUrl: source.coverImageUrl,
+    status: "draft",
+    featured: false,
+    items: items.map(item => ({ contentItemId: item.contentItemId, note: item.note })),
+  };
+}
+
 export async function duplicatePublicationLearningPath(publicationId: number, id: number) {
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível no momento.");
   const source = await db.select().from(learningPaths).where(and(eq(learningPaths.id, id), eq(learningPaths.publicationId, publicationId))).limit(1);
   if (!source[0]) throw new Error("Trilha não encontrada nesta publicação.");
   const items = await db.select().from(learningPathItems).where(eq(learningPathItems.learningPathId, id)).orderBy(asc(learningPathItems.sortOrder));
-  return createPublicationLearningPath(publicationId, {
-    title: `${source[0].title} (cópia)`,
-    slug: `${source[0].slug}-copia-${Date.now().toString(36)}`.slice(0, 255),
-    summary: source[0].summary,
-    category: source[0].category,
-    level: source[0].level,
-    estimatedDuration: source[0].estimatedDuration,
-    coverImageUrl: source[0].coverImageUrl,
-    status: "draft",
-    featured: false,
-    items: items.map(item => ({ contentItemId: item.contentItemId, note: item.note })),
-  });
+  return createPublicationLearningPath(publicationId, buildPublicationLearningPathDuplicateInput(source[0], items, Date.now().toString(36)));
 }
 
 export async function archivePublicationLearningPath(publicationId: number, id: number) {
