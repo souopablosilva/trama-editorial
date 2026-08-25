@@ -159,6 +159,7 @@
 - [ ] Adicionar auditoria de ações administrativas, histórico de configuração e retenção de dados.
 - [x] Criar eventos de auditoria administrativa vinculados à publicação, ao ator e à ação executada.
 - [ ] Adicionar central de status, saúde da publicação e alertas operacionais.
+- [x] Criar um resumo contextual de saúde para conteúdo, agenda, audiência e auditoria da publicação.
 - [ ] Cobrir as vinte capacidades com testes e sincronizar cada incremento concluído ao GitHub.
 - [x] Validar a publicação o-cafe-que-te-dei, seu workspace e o isolamento administrativo e público em relação ao Tutoriais de IA.
 - [x] Reestruturar /admin como painel central do Trama CMS e mover os painéis de publicação para /p/{slug}/admin.

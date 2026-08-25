@@ -519,6 +519,26 @@ export async function listPublicationAdminAuditEvents(publicationId: number, lim
   return db.select({ event: adminAuditEvents, actor: { id: users.id, name: users.name, email: users.email } }).from(adminAuditEvents).innerJoin(users, eq(adminAuditEvents.actorUserId, users.id)).where(eq(adminAuditEvents.publicationId, publicationId)).orderBy(desc(adminAuditEvents.createdAt)).limit(Math.min(Math.max(limit, 1), 200));
 }
 
+export async function getPublicationHealthSummary(publicationId: number) {
+  const [content, subscribers, campaigns, auditEvents] = await Promise.all([
+    listPublicationContentForAdmin(publicationId),
+    listPublicationNewsletterSubscribers(publicationId),
+    listPublicationNewsletterCampaigns(publicationId),
+    listPublicationAdminAuditEvents(publicationId, 1),
+  ]);
+  const publishedCount = content.filter((item) => item.status === "published").length;
+  const scheduledCount = content.filter((item) => item.status === "scheduled").length;
+  const draftCount = content.filter((item) => item.status === "draft").length;
+  const activeSubscriberCount = subscribers.filter((subscriber) => subscriber.status === "active").length;
+  const pendingDeliveryCount = campaigns.reduce((total, campaign) => total + Number(campaign.pendingCount ?? 0), 0);
+  const alerts = [
+    ...(publishedCount === 0 ? [{ level: "attention" as const, code: "no_published_content", title: "Nenhum conteúdo publicado", detail: "Esta publicação ainda não possui conteúdo público." }] : []),
+    ...(scheduledCount > 0 ? [{ level: "info" as const, code: "scheduled_content", title: `${scheduledCount} conteúdo(s) agendado(s)`, detail: "Acompanhe a agenda editorial para confirmar as tarefas." }] : []),
+    ...(pendingDeliveryCount > 0 ? [{ level: "attention" as const, code: "pending_newsletter_delivery", title: `${pendingDeliveryCount} destinatário(s) aguardando campanha`, detail: "A fila está preparada, mas o envio externo ainda não foi integrado." }] : []),
+  ];
+  return { status: alerts.some((alert) => alert.level === "attention") ? "attention" as const : "healthy" as const, content: { total: content.length, published: publishedCount, drafts: draftCount, scheduled: scheduledCount }, audience: { activeSubscribers: activeSubscriberCount, campaignDrafts: campaigns.length, pendingDeliveries: pendingDeliveryCount }, lastAuditAt: auditEvents[0]?.event.createdAt ?? null, alerts };
+}
+
 export async function saveReaderLibraryItem(publicationId: number, userId: number, contentItemId: number) {
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível no momento.");
