@@ -5,12 +5,13 @@ const dbMocks = vi.hoisted(() => ({
   getPublicationBySlug: vi.fn(),
   getPublicationByCustomDomain: vi.fn(),
   getPublicationContentForAdmin: vi.fn(),
+  listPublicationContentForAdmin: vi.fn(),
   getContentSchedule: vi.fn(),
   setContentScheduleTask: vi.fn(),
   archivePublicationContentItem: vi.fn(),
   replacePublicationContentRelations: vi.fn(),
 }));
-const heartbeatMocks = vi.hoisted(() => ({ deleteHeartbeatJob: vi.fn() }));
+const heartbeatMocks = vi.hoisted(() => ({ deleteHeartbeatJob: vi.fn(), listHeartbeatJobs: vi.fn() }));
 
 vi.mock("./db", () => dbMocks);
 vi.mock("./_core/heartbeat", () => heartbeatMocks);
@@ -31,8 +32,10 @@ describe("paridade administrativa contextual", () => {
     dbMocks.getPublicationByCustomDomain.mockResolvedValue({ id: 30001, slug: "o-cafe-que-te-dei", customDomain: "cafe.exemplo.com.br" });
     dbMocks.getPublicationContentForAdmin.mockResolvedValue({ id: 21, publicationId: 1 });
     dbMocks.getContentSchedule.mockResolvedValue({ id: 21, scheduleCronTaskUid: "task-21" });
+    dbMocks.listPublicationContentForAdmin.mockResolvedValue([{ id: 21, publicationId: 1, status: "scheduled", title: "Conteúdo programado", scheduledFor: new Date("2030-01-02T12:00:00.000Z") }]);
     dbMocks.archivePublicationContentItem.mockResolvedValue({ success: true });
     dbMocks.replacePublicationContentRelations.mockResolvedValue({ success: true });
+    heartbeatMocks.listHeartbeatJobs.mockResolvedValue({ jobs: [{ taskUid: "task-21", isEnable: true, nextExecutionAt: "2030-01-02T12:00:00.000Z" }] });
   });
 
   it("cancela a tarefa antes de arquivar conteúdo pertencente à publicação", async () => {
@@ -57,6 +60,14 @@ describe("paridade administrativa contextual", () => {
     await expect(caller.publications.replaceRelations({ publicationSlug: "tutoriais-de-ia", relations: { sourceContentId: 21, targets: [{ targetContentId: 22, relationType: "next" }] } })).resolves.toEqual({ success: true });
 
     expect(dbMocks.replacePublicationContentRelations).toHaveBeenCalledWith(1, { sourceContentId: 21, targets: [{ targetContentId: 22, relationType: "next" }] });
+  });
+
+  it("inspeciona tarefas apenas dos conteúdos agendados da publicação selecionada", async () => {
+    const caller = appRouter.createCaller(context());
+
+    await expect(caller.publications.scheduleTasks({ publicationSlug: "tutoriais-de-ia" })).resolves.toEqual([expect.objectContaining({ contentId: 21, taskUid: "task-21", taskState: "active" })]);
+    expect(heartbeatMocks.listHeartbeatJobs).toHaveBeenCalledWith("session-token");
+    expect(dbMocks.listPublicationContentForAdmin).toHaveBeenCalledWith(1);
   });
 
   it("resolve uma publicação pública pelo domínio personalizado normalizado", async () => {

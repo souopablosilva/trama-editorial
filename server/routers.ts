@@ -72,7 +72,7 @@ import {
   updatePublicationLearningPath,
   updateNavigationItems,
 } from "./db";
-import { createHeartbeatJob, deleteHeartbeatJob } from "./_core/heartbeat";
+import { createHeartbeatJob, deleteHeartbeatJob, listHeartbeatJobs } from "./_core/heartbeat";
 import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
 import { adminProcedure, protectedProcedure, publicProcedure, router } from "./_core/trpc";
@@ -318,6 +318,33 @@ export const appRouter = router({
       const publication = await getPublicationBySlug(input.publicationSlug);
       if (!publication) return [];
       return listPublicationContentForAdmin(publication.id);
+    }),
+    scheduleTasks: adminProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(120) })).query(async ({ ctx, input }) => {
+      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor", "author"]);
+      const publication = await getPublicationBySlug(input.publicationSlug);
+      if (!publication) return [];
+      const scheduledContent = (await listPublicationContentForAdmin(publication.id)).filter((content) => content.status === "scheduled");
+      const sessionToken = parseCookie(ctx.req.headers.cookie ?? "")[COOKIE_NAME] ?? "";
+      let jobs: Awaited<ReturnType<typeof listHeartbeatJobs>>["jobs"] = [];
+      let inspectionAvailable = true;
+      try {
+        jobs = (await listHeartbeatJobs(sessionToken)).jobs;
+      } catch {
+        inspectionAvailable = false;
+      }
+      return Promise.all(scheduledContent.map(async (content) => {
+        const schedule = await getContentSchedule(content.id);
+        const job = schedule?.scheduleCronTaskUid ? jobs.find((candidate) => candidate.taskUid === schedule.scheduleCronTaskUid) : undefined;
+        return {
+          contentId: content.id,
+          title: content.title,
+          scheduledFor: content.scheduledFor,
+          taskUid: schedule?.scheduleCronTaskUid ?? null,
+          inspectionAvailable,
+          taskState: !schedule?.scheduleCronTaskUid ? "missing" : !inspectionAvailable ? "unavailable" : !job ? "not_found" : job.isEnable ? "active" : "paused",
+          nextExecutionAt: job?.nextExecutionAt ?? null,
+        };
+      }));
     }),
     adminAudience: adminProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(120) })).query(async ({ ctx, input }) => {
       await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor"]);

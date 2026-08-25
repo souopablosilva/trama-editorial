@@ -174,6 +174,10 @@
 - [x] Substituir o seletor nativo de status por controles acessíveis e testáveis no editor contextual.
 - [x] Expor uma ação persistente de salvar ou agendar no cabeçalho do editor contextual.
 - [ ] Registrar a tarefa Heartbeat externa antes do arquivamento de um cenário agendado e observar sua remoção após o cancelamento.
+- [x] Expor na agenda contextual o estado das tarefas Heartbeat pertencentes aos conteúdos da própria publicação.
+- [x] Mover a home pública do Tutoriais de IA da raiz para `/tutoriaisdeia`, preservando seus fluxos e links internos.
+- [x] Criar na raiz uma página institucional de apresentação do Trama CMS, inspirada na referência visual da Magic Pages.
+- [x] Atualizar rotas, links e testes para distinguir a vitrine institucional do CMS das homes públicas das publicações.
 - [x] Conectar o backoffice multiblog à biblioteca, edição de itens existentes, navegação, trilhas, tags e módulos administrativos da publicação selecionada.
 - [ ] Adicionar testes de interface e integração para seleção de blogs e backoffice contextual completo por publicação.
 - [ ] Validar no Preview autenticado a administração isolada de uma publicação, incluindo edição de conteúdo existente e configuração contextual.

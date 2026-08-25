@@ -174,7 +174,7 @@ export default function Home() {
                 <button onClick={() => scrollTo("guias")} className="group inline-flex items-center justify-center gap-2 rounded-full bg-[#D7F052] px-6 py-3.5 font-semibold text-[#172126] transition-transform duration-200 hover:-translate-y-0.5 active:translate-y-0">
                   Explorar guias gratuitos <ArrowRight size={18} className="transition-transform group-hover:translate-x-1" />
                 </button>
-                <button onClick={() => setLocation("/workflows")} className="inline-flex items-center justify-center gap-2 rounded-full border border-white/20 bg-white/5 px-6 py-3.5 font-semibold text-white transition-colors hover:bg-white/10">
+                <button onClick={() => setLocation("/tutoriaisdeia/workflows")} className="inline-flex items-center justify-center gap-2 rounded-full border border-white/20 bg-white/5 px-6 py-3.5 font-semibold text-white transition-colors hover:bg-white/10">
                   Ver workflows <Layers3 size={18} />
                 </button>
               </div>
@@ -261,7 +261,7 @@ export default function Home() {
           </div>
           <div className="mt-7 flex items-center justify-between rounded-2xl border border-dashed border-[#006D77]/35 bg-[#E8F2F0] px-5 py-4 text-sm text-[#425057]">
             <span className="flex items-center gap-2"><FileText size={16} className="text-[#006D77]" /> Em cada guia: passos, ferramentas, tempo, artefato e revisão humana.</span>
-            <button onClick={() => setLocation("/news")} className="hidden font-semibold text-[#006D77] hover:underline sm:block">Ler News</button>
+            <button onClick={() => setLocation("/tutoriaisdeia/news")} className="hidden font-semibold text-[#006D77] hover:underline sm:block">Ler News</button>
           </div>
         </section>
 
@@ -309,7 +309,7 @@ export default function Home() {
                 <h3 className="font-display mt-3 text-3xl font-bold leading-[0.98] tracking-[-0.055em]">Sistema de reuniões que viram execução.</h3>
                 <p className="mt-4 text-sm leading-6 text-[#C9DDDA]">Pauta, decisões, follow-up, responsáveis e ritual semanal — para você nunca mais sair de uma reunião com “depois a gente vê”.</p>
                 <div className="mt-6 flex items-center gap-2 border-t border-white/15 pt-5 text-sm text-[#E2F0ED]"><Copy size={16} className="text-[#D7F052]" /> 6 templates duplicáveis incluídos</div>
-                <button onClick={() => setLocation("/news")} className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-full bg-white px-5 py-3 text-sm font-bold text-[#172126] transition-transform hover:-translate-y-0.5">Acompanhar as News <ArrowRight size={16} /></button>
+                <button onClick={() => setLocation("/tutoriaisdeia/news")} className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-full bg-white px-5 py-3 text-sm font-bold text-[#172126] transition-transform hover:-translate-y-0.5">Acompanhar as News <ArrowRight size={16} /></button>
               </div>
             </div>
           </div>
@@ -344,7 +344,7 @@ export default function Home() {
         <section className="bg-[#172126] py-20 text-white lg:py-24">
           <div className="mx-auto grid max-w-[1280px] gap-8 px-5 lg:grid-cols-[1fr_.82fr] lg:items-center lg:px-8">
             <div><div className="font-mono-brand text-[11px] uppercase tracking-[0.14em] text-[#D7F052]">News do Tutoriais de IA</div><h2 className="font-display mt-3 max-w-2xl text-4xl font-bold leading-[0.98] tracking-[-0.065em] sm:text-5xl">O que muda, para você aplicar melhor.</h2><p className="mt-5 max-w-xl text-lg leading-7 text-[#C9DDDA]">Atualizações curtas e úteis sobre IA, sempre conectadas a uma decisão, guia ou workflow que faça sentido no trabalho.</p></div>
-            <div className="rounded-[24px] border border-white/15 bg-white/[0.06] p-5 sm:p-6"><span className="font-display text-xl font-bold tracking-[-0.04em]">Acompanhe a publicação diretamente no portal</span><p className="mt-2 text-sm leading-6 text-[#C9DDDA]">A News é o ponto de partida editorial. Sem uma newsletter obrigatória neste primeiro momento.</p><button onClick={() => setLocation("/news")} className="mt-5 inline-flex items-center justify-center gap-2 rounded-full bg-[#D7F052] px-5 py-3.5 text-sm font-bold text-[#172126] transition-transform hover:-translate-y-0.5">Abrir News <ArrowRight size={16} /></button></div>
+            <div className="rounded-[24px] border border-white/15 bg-white/[0.06] p-5 sm:p-6"><span className="font-display text-xl font-bold tracking-[-0.04em]">Acompanhe a publicação diretamente no portal</span><p className="mt-2 text-sm leading-6 text-[#C9DDDA]">A News é o ponto de partida editorial. Sem uma newsletter obrigatória neste primeiro momento.</p><button onClick={() => setLocation("/tutoriaisdeia/news")} className="mt-5 inline-flex items-center justify-center gap-2 rounded-full bg-[#D7F052] px-5 py-3.5 text-sm font-bold text-[#172126] transition-transform hover:-translate-y-0.5">Abrir News <ArrowRight size={16} /></button></div>
           </div>
         </section>
       </main>

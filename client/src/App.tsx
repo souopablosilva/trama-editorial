@@ -8,6 +8,7 @@ import ContentDetail from "./pages/ContentDetail";
 import PublicationContentDetail from "./pages/PublicationContentDetail";
 import ContentPreview from "./pages/ContentPreview";
 import Home from "./pages/Home";
+import TramaHome from "./pages/TramaHome";
 import { LearningPathDetailPage, LearningPathsPage, TopicDetailPage, TopicsPage } from "./pages/LearningPaths";
 import PublicationPublic from "./pages/PublicationPublic";
 import { PublicationManager, PublicationWorkspace } from "./pages/PublicationManager";
@@ -31,17 +32,28 @@ function Router() {
   // make sure to consider if you need authentication for certain routes
   return (
     <Switch>
-      <Route path={"/"} component={Home} />
-      <Route path={"/news"} component={News} />
-      <Route path={"/guias"} component={GuidesPage} />
-      <Route path={"/workflows"} component={WorkflowLibrary} />
-      <Route path={"/trilhas"} component={LearningPathsPage} />
-      <Route path={"/trilhas/:slug"} component={LearningPathDetailPage} />
-      <Route path={"/topicos"} component={TopicsPage} />
-      <Route path={"/topicos/:category"} component={TopicDetailPage} />
-      <Route path={"/pro"} component={ProPage} />
-      <Route path={"/equipes"} component={TeamsPage} />
-      <Route path={"/conteudo/:slug"} component={ContentDetail} />
+      <Route path={"/"} component={TramaHome} />
+      <Route path={"/tutoriaisdeia"} component={Home} />
+      <Route path={"/tutoriaisdeia/news"} component={News} />
+      <Route path={"/tutoriaisdeia/guias"} component={GuidesPage} />
+      <Route path={"/tutoriaisdeia/workflows"} component={WorkflowLibrary} />
+      <Route path={"/tutoriaisdeia/trilhas"} component={LearningPathsPage} />
+      <Route path={"/tutoriaisdeia/trilhas/:slug"} component={LearningPathDetailPage} />
+      <Route path={"/tutoriaisdeia/topicos"} component={TopicsPage} />
+      <Route path={"/tutoriaisdeia/topicos/:category"} component={TopicDetailPage} />
+      <Route path={"/tutoriaisdeia/pro"} component={ProPage} />
+      <Route path={"/tutoriaisdeia/equipes"} component={TeamsPage} />
+      <Route path={"/tutoriaisdeia/conteudo/:slug"} component={ContentDetail} />
+      <Route path={"/news"}><Redirect to="/tutoriaisdeia/news" /></Route>
+      <Route path={"/guias"}><Redirect to="/tutoriaisdeia/guias" /></Route>
+      <Route path={"/workflows"}><Redirect to="/tutoriaisdeia/workflows" /></Route>
+      <Route path={"/trilhas"}><Redirect to="/tutoriaisdeia/trilhas" /></Route>
+      <Route path={"/trilhas/:slug"}>{({ slug }) => <Redirect to={`/tutoriaisdeia/trilhas/${slug}`} />}</Route>
+      <Route path={"/topicos"}><Redirect to="/tutoriaisdeia/topicos" /></Route>
+      <Route path={"/topicos/:category"}>{({ category }) => <Redirect to={`/tutoriaisdeia/topicos/${category}`} />}</Route>
+      <Route path={"/pro"}><Redirect to="/tutoriaisdeia/pro" /></Route>
+      <Route path={"/equipes"}><Redirect to="/tutoriaisdeia/equipes" /></Route>
+      <Route path={"/conteudo/:slug"}>{({ slug }) => <Redirect to={`/tutoriaisdeia/conteudo/${slug}`} />}</Route>
       <Route path={"/preview/:previewId"} component={ContentPreview} />
       <Route path={"/admin"} component={PublicationAdminEntry} />
       <Route path={"/admin/editorial-legado"}><Redirect to="/admin" /></Route>
