@@ -96,6 +96,7 @@ function Router() {
       <Route path={"/p/:publicationSlug/admin/audiencia/relatorio"} component={PublicationAudienceReport} />
       <Route path={"/p/:publicationSlug/admin/equipe"} component={PublicationTeam} />
       <Route path={"/p/:publicationSlug/preferencias"} component={ReaderNewsletterPreferences} />
+      <Route path={"/p/:publicationSlug/biblioteca"} component={ReaderLibrary} />
       <Route path={"/p/:publicationSlug/arquivo"} component={PublicationArchive} />
       <Route path={"/p/:publicationSlug/autora/:authorUserId"} component={PublicationAuthorArchive} />
       <Route path={"/p/:publicationSlug/admin/integracoes"} component={PublicationIntegrations} />

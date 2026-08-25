@@ -179,6 +179,7 @@
 - [x] Criar arquivos públicos por tipo e categoria sem misturar conteúdos entre publicações.
 - [x] Persistir metadados SEO por conteúdo, atualizar metatags públicas no cliente e expor sitemap, RSS, busca e relações isoladas por publicação.
 - [ ] Implementar membros leitores e biblioteca pessoal isolada por publicação, com conteúdos salvos e preferências de leitura.
+- [x] Expor a biblioteca pessoal em rota pública contextual para qualquer publicação do Trama.
 - [x] Permitir que o leitor autenticado consulte e altere suas preferências de newsletter somente na publicação atual.
 - [x] Adicionar estados de salvo, em leitura e concluído à biblioteca pessoal no escopo da publicação.
 - [x] Integrar sem perda a experiência paralela da home de publicação com a fundação local da biblioteca pessoal.
