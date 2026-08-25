@@ -45,6 +45,7 @@ const ProPage = lazy(() => import("./pages/SitePages").then(module => ({ default
 const TeamsPage = lazy(() => import("./pages/SitePages").then(module => ({ default: module.TeamsPage })));
 const WorkflowLibrary = lazy(() => import("./pages/WorkflowLibrary"));
 const ReaderLibrary = lazy(() => import("./pages/ReaderLibrary"));
+const ReaderNewsletterPreferences = lazy(() => import("./pages/ReaderNewsletterPreferences"));
 
 function Router() {
   // make sure to consider if you need authentication for certain routes
@@ -94,6 +95,7 @@ function Router() {
       <Route path={"/p/:publicationSlug/admin/exportar"} component={PublicationExport} />
       <Route path={"/p/:publicationSlug/admin/audiencia/relatorio"} component={PublicationAudienceReport} />
       <Route path={"/p/:publicationSlug/admin/equipe"} component={PublicationTeam} />
+      <Route path={"/p/:publicationSlug/preferencias"} component={ReaderNewsletterPreferences} />
       <Route path={"/p/:publicationSlug/arquivo"} component={PublicationArchive} />
       <Route path={"/p/:publicationSlug/autora/:authorUserId"} component={PublicationAuthorArchive} />
       <Route path={"/p/:publicationSlug/admin/integracoes"} component={PublicationIntegrations} />

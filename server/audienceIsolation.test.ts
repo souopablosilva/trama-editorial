@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { archivePublicationNewsletterCampaign, createPublicationContentEvent, createPublicationNewsletterCampaign, getPublicationContentBySlug, preparePublicationNewsletterCampaignRecipients, replacePublicationAudienceSegmentMembers, replacePublicationNewsletterSubscriberPreferences, setDbForTesting, updatePublicationNewsletterCampaign } from "./db";
+import { archivePublicationNewsletterCampaign, createPublicationContentEvent, createPublicationNewsletterCampaign, getPublicationContentBySlug, getReaderNewsletterPreferences, preparePublicationNewsletterCampaignRecipients, replacePublicationAudienceSegmentMembers, replacePublicationNewsletterSubscriberPreferences, replaceReaderNewsletterPreferences, setDbForTesting, updatePublicationNewsletterCampaign } from "./db";
 
 function selectResult(rows: unknown[]) {
   const terminal = Promise.resolve(rows) as Promise<unknown[]> & { limit: () => Promise<unknown[]> };
@@ -40,6 +40,22 @@ describe("isolamento de audiência por publicationId", () => {
     setDbForTesting({ transaction: async (callback: (transaction: typeof tx) => unknown) => callback(tx) });
 
     await expect(replacePublicationNewsletterSubscriberPreferences(1, 30001, [{ topic: "workflows", frequency: "weekly" }])).rejects.toThrow(/assinante não encontrado nesta publicação/i);
+    expect(tx.delete).not.toHaveBeenCalled();
+    expect(removePreferences).not.toHaveBeenCalled();
+  });
+
+  it("não encontra preferências quando o e-mail do leitor não está inscrito nesta publicação", async () => {
+    setDbForTesting({ select: vi.fn(() => selectResult([])) });
+
+    await expect(getReaderNewsletterPreferences(1, "leitora@outro-blog.example")).resolves.toEqual({ subscriber: null, preferences: [] });
+  });
+
+  it("recusa alterar preferências do leitor antes de apagar dados quando o e-mail não pertence à publicação", async () => {
+    const removePreferences = vi.fn();
+    const tx = { select: vi.fn(() => selectResult([])), delete: vi.fn(() => ({ where: removePreferences })), insert: vi.fn() };
+    setDbForTesting({ transaction: async (callback: (transaction: typeof tx) => unknown) => callback(tx) });
+
+    await expect(replaceReaderNewsletterPreferences(1, "leitora@outro-blog.example", [{ topic: "ensaios", frequency: "weekly" }])).rejects.toThrow(/ainda não está inscrito na newsletter desta publicação/i);
     expect(tx.delete).not.toHaveBeenCalled();
     expect(removePreferences).not.toHaveBeenCalled();
   });

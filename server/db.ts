@@ -1161,6 +1161,27 @@ export async function replacePublicationNewsletterSubscriberPreferences(publicat
   return listPublicationNewsletterSubscriberPreferences(publicationId);
 }
 
+export async function getReaderNewsletterPreferences(publicationId: number, email: string) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const subscriber = await db.select({ id: newsletterSubscribers.id, email: newsletterSubscribers.email, status: newsletterSubscribers.status, consentedAt: newsletterSubscribers.consentedAt }).from(newsletterSubscribers).where(and(eq(newsletterSubscribers.publicationId, publicationId), eq(newsletterSubscribers.email, email))).limit(1);
+  if (!subscriber[0]) return { subscriber: null, preferences: [] as Array<{ topic: string; frequency: "weekly" | "important" | "all" }> };
+  const preferences = await db.select({ topic: newsletterSubscriberPreferences.topic, frequency: newsletterSubscriberPreferences.frequency }).from(newsletterSubscriberPreferences).where(and(eq(newsletterSubscriberPreferences.publicationId, publicationId), eq(newsletterSubscriberPreferences.subscriberId, subscriber[0].id))).orderBy(asc(newsletterSubscriberPreferences.topic));
+  return { subscriber: subscriber[0], preferences };
+}
+
+export async function replaceReaderNewsletterPreferences(publicationId: number, email: string, preferences: Array<{ topic: string; frequency: "weekly" | "important" | "all" }>) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  await db.transaction(async (tx) => {
+    const subscriber = await tx.select({ id: newsletterSubscribers.id }).from(newsletterSubscribers).where(and(eq(newsletterSubscribers.publicationId, publicationId), eq(newsletterSubscribers.email, email))).limit(1);
+    if (!subscriber[0]) throw new Error("Você ainda não está inscrito na newsletter desta publicação.");
+    await tx.delete(newsletterSubscriberPreferences).where(and(eq(newsletterSubscriberPreferences.publicationId, publicationId), eq(newsletterSubscriberPreferences.subscriberId, subscriber[0].id)));
+    if (preferences.length) await tx.insert(newsletterSubscriberPreferences).values(preferences.map((preference) => ({ publicationId, subscriberId: subscriber[0].id, ...preference })));
+  });
+  return getReaderNewsletterPreferences(publicationId, email);
+}
+
 export type NewsletterCampaignInput = {
   title: string;
   subject: string;

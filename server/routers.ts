@@ -52,6 +52,7 @@ import {
   getPublicationAudienceReport,
   exportPublicationEditorialData,
   getPublicationHealthSummary,
+  getReaderNewsletterPreferences,
   listPublicationTemplates,
   restoreContentRevision,
   listPublicationNavigationItems,
@@ -85,6 +86,7 @@ import {
   replacePublicationContentRelations,
   replacePublicationAudienceSegmentMembers,
   replacePublicationNewsletterSubscriberPreferences,
+  replaceReaderNewsletterPreferences,
   preparePublicationNewsletterCampaignRecipients,
   updateContentItem,
   updatePublicationNavigationItems,
@@ -370,6 +372,23 @@ export const appRouter = router({
       const publication = await getPublicationBySlug(input.publicationSlug);
       if (!publication) throw new Error("Publicação não encontrada.");
       return updateReaderLibraryItemStatus(publication.id, ctx.user.id, input.contentId, input.status);
+    }),
+    readerNewsletterPreferences: protectedProcedure.input(z.object({ publicationSlug: publicationSlugSchema })).query(async ({ ctx, input }) => {
+      if (!ctx.user.email) throw new Error("Sua conta não possui um e-mail para identificar preferências de newsletter.");
+      const publication = await getPublicationBySlug(input.publicationSlug);
+      return publication ? getReaderNewsletterPreferences(publication.id, ctx.user.email) : { subscriber: null, preferences: [] };
+    }),
+    replaceReaderNewsletterPreferences: protectedProcedure.input(z.object({
+      publicationSlug: publicationSlugSchema,
+      preferences: z.array(newsletterPreferenceSchema).max(30).superRefine((preferences, ctx) => {
+        const topics = preferences.map((preference) => preference.topic.toLocaleLowerCase("pt-BR"));
+        if (new Set(topics).size !== topics.length) ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Tópicos duplicados não são permitidos." });
+      }),
+    })).mutation(async ({ ctx, input }) => {
+      if (!ctx.user.email) throw new Error("Sua conta não possui um e-mail para identificar preferências de newsletter.");
+      const publication = await getPublicationBySlug(input.publicationSlug);
+      if (!publication) throw new Error("Publicação não encontrada.");
+      return replaceReaderNewsletterPreferences(publication.id, ctx.user.email, input.preferences);
     }),
     readerEntitlements: adminProcedure.input(z.object({ publicationSlug: publicationSlugSchema })).query(async ({ ctx, input }) => {
       await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor"]);
