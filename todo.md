@@ -182,6 +182,7 @@
 - [x] Migrar as listas e os detalhes públicos sob `/tutoriaisdeia` para consultas de conteúdo contextualizadas por publicação.
 - [x] Conectar o backoffice multiblog à biblioteca, edição de itens existentes, navegação, trilhas, tags e módulos administrativos da publicação selecionada.
 - [x] Adicionar testes de interface e integração para seleção de blogs e backoffice contextual completo por publicação.
+- [x] Exibir um gate de autenticação no workspace contextual antes de consultar módulos administrativos protegidos.
 - [ ] Validar no Preview autenticado a administração isolada de uma publicação, incluindo edição de conteúdo existente e configuração contextual.
 - [x] Verificar e enviar ao GitHub todas as alterações locais ainda não presentes na branch principal.
 - [ ] Confirmar que a prévia ativa executa o commit que inclui o bootstrap de O café que te dei.

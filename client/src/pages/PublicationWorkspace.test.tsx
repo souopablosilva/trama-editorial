@@ -3,6 +3,7 @@ import React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const publication = { id: 1, slug: "tutoriais-de-ia", name: "Tutoriais de IA", description: "IA que vira trabalho feito." };
+const auth = { loading: false, isAuthenticated: true, user: { role: "admin" } as { role: string } | null };
 
 vi.mock("@/lib/trpc", () => ({
   trpc: {
@@ -15,11 +16,18 @@ vi.mock("@/lib/trpc", () => ({
     },
   },
 }));
+vi.mock("@/_core/hooks/useAuth", () => ({ useAuth: () => auth }));
+vi.mock("@/const", () => ({ startLogin: vi.fn() }));
 
 import { PublicationWorkspace } from "./PublicationManager";
 
 describe("PublicationWorkspace", () => {
-  beforeEach(() => window.history.pushState({}, "", "/p/tutoriais-de-ia/admin"));
+  beforeEach(() => {
+    auth.loading = false;
+    auth.isAuthenticated = true;
+    auth.user = { role: "admin" };
+    window.history.pushState({}, "", "/p/tutoriais-de-ia/admin");
+  });
 
   it("resolve a rota-base da publicação e exibe somente seus contadores", () => {
     render(<PublicationWorkspace />);
@@ -28,5 +36,14 @@ describe("PublicationWorkspace", () => {
     expect(screen.getByText("203 itens editoriais")).toBeInTheDocument();
     expect(screen.getByText("433 tags deste blog")).toBeInTheDocument();
     expect(screen.queryByText("O café que te dei")).not.toBeInTheDocument();
+  });
+
+  it("não consulta ou apresenta contadores administrativos sem sessão", () => {
+    auth.isAuthenticated = false;
+    auth.user = null;
+    render(<PublicationWorkspace />);
+
+    expect(screen.getByRole("heading", { name: "Entre para administrar seus blogs." })).toBeInTheDocument();
+    expect(screen.queryByText("203 itens editoriais")).not.toBeInTheDocument();
   });
 });

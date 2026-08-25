@@ -10,7 +10,7 @@ type PublicationDraft = { name: string; slug: string; description: string; logoU
 const emptyDraft: PublicationDraft = { name: "", slug: "", description: "", logoUrl: "", coverImageUrl: "", theme: "" };
 const slugify = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
-function AuthGate() { return <div className="grid min-h-screen place-items-center bg-[#172126] p-5 text-white"><div className="max-w-md rounded-[28px] border border-white/15 bg-white/[0.06] p-8"><div className="font-mono-brand text-[10px] uppercase tracking-[0.14em] text-[#D7F052]">Publicações</div><h1 className="font-display mt-3 text-4xl font-bold tracking-[-0.06em]">Entre para administrar seus blogs.</h1><button onClick={() => startLogin("/admin")} className="mt-6 rounded-full bg-[#C64C31] px-5 py-3 font-semibold text-white">Entrar</button></div></div>; }
+function AuthGate({ returnTo = "/admin" }: { returnTo?: string }) { return <div className="grid min-h-screen place-items-center bg-[#172126] p-5 text-white"><div className="max-w-md rounded-[28px] border border-white/15 bg-white/[0.06] p-8"><div className="font-mono-brand text-[10px] uppercase tracking-[0.14em] text-[#D7F052]">Publicações</div><h1 className="font-display mt-3 text-4xl font-bold tracking-[-0.06em]">Entre para administrar seus blogs.</h1><button onClick={() => startLogin(returnTo)} className="mt-6 rounded-full bg-[#C64C31] px-5 py-3 font-semibold text-white">Entrar</button></div></div>; }
 
 export function PublicationManager() {
   const { user, loading, isAuthenticated } = useAuth();
@@ -28,11 +28,17 @@ export function PublicationManager() {
 export function PublicationWorkspace() {
   const [, params] = useRoute("/p/:publicationSlug/admin");
   const [, setLocation] = useLocation();
-  const detail = trpc.publications.getBySlug.useQuery({ slug: params?.publicationSlug ?? "" }, { enabled: Boolean(params?.publicationSlug) });
-  const content = trpc.publications.adminContent.useQuery({ publicationSlug: params?.publicationSlug ?? "" }, { enabled: Boolean(params?.publicationSlug) });
+  const { user, loading, isAuthenticated } = useAuth();
+  const publicationSlug = params?.publicationSlug ?? "";
+  const canManage = Boolean(isAuthenticated && user?.role === "admin");
+  const detail = trpc.publications.getBySlug.useQuery({ slug: publicationSlug }, { enabled: Boolean(publicationSlug) });
+  const content = trpc.publications.adminContent.useQuery({ publicationSlug }, { enabled: Boolean(publicationSlug && canManage) });
   const tags = trpc.publications.tags.useQuery({ publicationSlug: params?.publicationSlug ?? "" }, { enabled: Boolean(params?.publicationSlug) });
-  const paths = trpc.publications.adminLearningPaths.useQuery({ publicationSlug: params?.publicationSlug ?? "" }, { enabled: Boolean(params?.publicationSlug) });
-  const audience = trpc.publications.adminAudience.useQuery({ publicationSlug: params?.publicationSlug ?? "" }, { enabled: Boolean(params?.publicationSlug) });
+  const paths = trpc.publications.adminLearningPaths.useQuery({ publicationSlug }, { enabled: Boolean(publicationSlug && canManage) });
+  const audience = trpc.publications.adminAudience.useQuery({ publicationSlug }, { enabled: Boolean(publicationSlug && canManage) });
+  if (loading) return <div className="min-h-screen bg-[#FFF9ED]" />;
+  if (!isAuthenticated) return <AuthGate returnTo={`/p/${publicationSlug}/admin`} />;
+  if (user?.role !== "admin") return <div className="grid min-h-screen place-items-center bg-[#172126] p-5 text-white"><div className="max-w-md rounded-[28px] border border-white/15 bg-white/[0.06] p-8"><h1 className="font-display text-4xl font-bold tracking-[-0.06em]">Acesso restrito</h1><p className="mt-3 leading-7 text-[#C9DDDA]">Este workspace exige uma conta administradora do Trama.</p><button onClick={() => setLocation("/")} className="mt-6 rounded-full bg-[#C64C31] px-5 py-3 font-semibold text-white">Voltar ao Trama</button></div></div>;
   if (detail.isLoading) return <div className="min-h-screen bg-[#FFF9ED]" />;
   if (!detail.data) return <div className="grid min-h-screen place-items-center bg-[#FFF9ED] p-6"><div className="max-w-md rounded-[28px] bg-white p-8 text-center"><h1 className="font-display text-3xl font-bold">Publicação não encontrada</h1><button onClick={() => setLocation("/admin")} className="mt-6 rounded-full bg-[#006D77] px-5 py-3 text-white">Voltar aos blogs</button></div></div>;
   const publication = detail.data;
