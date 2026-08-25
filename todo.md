@@ -95,7 +95,7 @@
 - [ ] Consolidar os aprimoramentos restantes do editor após a validação automatizada e interativa.
 - [ ] Preparar e executar uma validação operacional reversível do job de publicação agendada, após autorização explícita para publicação temporária.
 - [x] Pesquisar e priorizar mecanismos do Ghost que ampliem a operação editorial, distribuição e futura camada Pro do portal.
-- [ ] Mapear o modelo de dados e dependências das evoluções de trilhas, governança, SEO, analytics, Pro e newsletter.
+- [x] Mapear o modelo de dados e dependências das evoluções de trilhas, governança, SEO, analytics, Pro e newsletter.
 - [x] Implementar trilhas editoriais, relações entre conteúdos e páginas de tópico.
 - [ ] Adicionar revisões, autoria, aprovação e notas internas ao fluxo editorial.
 - [x] Implementar SEO por conteúdo, preview social e feeds de descoberta.
