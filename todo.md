@@ -167,6 +167,7 @@
 - [x] Redirecionar as entradas legadas globais de editorial e trilhas para o painel central do Trama CMS.
 - [x] Adicionar domínio personalizado à publicação e resolver o workspace administrativo pelo host, mantendo `/p/{slug}/admin` como fallback.
 - [x] Vincular tutoriaisdeia.com.br à publicação Tutoriais de IA para a futura resolução por host.
+- [x] Cobrir em teste de interface a exibição do domínio personalizado na configuração contextual da publicação.
 - [ ] Conectar o backoffice multiblog à biblioteca, edição de itens existentes, navegação, trilhas, tags e módulos administrativos da publicação selecionada.
 - [ ] Adicionar testes de interface e integração para seleção de blogs e backoffice contextual completo por publicação.
 - [ ] Validar no Preview autenticado a administração isolada de uma publicação, incluindo edição de conteúdo existente e configuração contextual.
