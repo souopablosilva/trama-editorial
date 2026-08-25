@@ -98,6 +98,21 @@ describe("PublicationEditor", () => {
     expect(preview).toHaveTextContent("Descrição social que aparece no cartão de compartilhamento.");
   });
 
+  it("mostra o checklist e bloqueia links locais antes de salvar", async () => {
+    const user = userEvent.setup();
+    render(<PublicationEditor />);
+    const checklist = screen.getByTestId("editorial-quality-checklist");
+    expect(checklist).toHaveTextContent("Inclua um título.");
+
+    await user.type(screen.getByPlaceholderText("Título do conteúdo"), "Guia com link local");
+    await user.type(screen.getByPlaceholderText("Resumo"), "Resumo suficiente para validar o checklist editorial.");
+    await user.type(screen.getByLabelText("Conteúdo rico"), "Confira http://localhost:3000 antes de publicar.");
+
+    expect(checklist).toHaveTextContent("não pode ser publicado");
+    await user.click(screen.getByTestId("editor-header-submit"));
+    expect(mocks.create).not.toHaveBeenCalled();
+  });
+
   it("aplica apenas o template listado para a publicação contextual", async () => {
     mocks.templates = { data: [{ id: 14, snapshot: JSON.stringify({ type: "workflow", title: "Modelo operacional", slug: "modelo-operacional", summary: "Resumo de template para um workflow operacional.", body: "Corpo inicial do template.", richContent: "", category: "Operações", tools: "", tags: "", level: "Intermediário", duration: "20 min", artifact: "Checklist", promptContent: "Prompt", skillContent: "# Skill", toolOptions: "", qaChecklist: "", featured: true, noIndex: false }) }] };
     window.history.pushState({}, "", "/p/tutoriais-de-ia/admin/editor?templateId=14");

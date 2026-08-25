@@ -116,7 +116,8 @@
 - [ ] Adicionar notas internas, comentários editoriais e tarefas de revisão por publicação.
 - [ ] Adicionar autoria visível, perfis de autor e trilha de aprovação editorial.
 - [ ] Adicionar templates de conteúdo e duplicação de posts, páginas e trilhas.
-- [ ] Adicionar validação de links, checklist de publicação e alertas de qualidade editorial.
+- [x] Adicionar validação de links, checklist de publicação e alertas de qualidade editorial.
+- [x] Exibir checklist de publicação e alertas de links no editor contextual antes de salvar ou publicar.
 - [x] Adicionar SEO por conteúdo, canônico, metadados sociais e prévia de compartilhamento.
 - [ ] Adicionar sitemap, RSS/Atom, páginas de arquivo e feeds por tag e autora.
 - [x] Adicionar busca pública contextual, conteúdos relacionados e recomendação de próxima leitura.
