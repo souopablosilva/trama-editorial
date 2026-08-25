@@ -20,3 +20,5 @@ A página raiz do Trama deve apresentar o CMS como uma plataforma editorial mult
 | `/p/:publicationSlug/admin` | Backoffice contextual e técnico de cada publicação. |
 
 > A rota com `/p/` é o identificador técnico de isolamento multiblog. Ela continuará como fallback e não será apresentada como entrada principal do Tutoriais de IA.
+
+As listas, os detalhes de conteúdo, os guias, os workflows, as trilhas e os tópicos sob `/tutoriaisdeia` usam contratos públicos com `publicationSlug: "tutoriais-de-ia"`, impedindo que o acervo de outra publicação apareça no portal.

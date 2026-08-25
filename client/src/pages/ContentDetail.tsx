@@ -3,12 +3,12 @@ import { trpc } from "@/lib/trpc";
 import { useRoute, useLocation } from "wouter";
 
 export default function ContentDetail() {
-  const [, params] = useRoute("/conteudo/:slug");
+  const [, params] = useRoute("/tutoriaisdeia/conteudo/:slug");
   const [, setLocation] = useLocation();
-  const { data: item, isLoading } = trpc.content.getBySlug.useQuery({ slug: params?.slug ?? "" });
+  const { data: item, isLoading } = trpc.publications.contentBySlug.useQuery({ publicationSlug: "tutoriais-de-ia", slug: params?.slug ?? "" });
 
   if (isLoading) return <div className="min-h-screen bg-[#FFF9ED] p-10"><div className="mx-auto h-80 max-w-3xl animate-pulse rounded-3xl bg-[#E7F1EF]" /></div>;
-  if (!item) return <div className="min-h-screen bg-[#FFF9ED] p-10"><div className="mx-auto max-w-xl rounded-3xl bg-white p-8"><h1 className="font-display text-3xl font-bold">Conteúdo não encontrado</h1><button onClick={() => setLocation("/news")} className="mt-5 font-semibold text-[#006D77]">Voltar para News</button></div></div>;
+  if (!item) return <div className="min-h-screen bg-[#FFF9ED] p-10"><div className="mx-auto max-w-xl rounded-3xl bg-white p-8"><h1 className="font-display text-3xl font-bold">Conteúdo não encontrado</h1><button onClick={() => setLocation("/tutoriaisdeia/news")} className="mt-5 font-semibold text-[#006D77]">Voltar para News</button></div></div>;
 
-  return <ContentPresentation item={item} />;
+  return <ContentPresentation item={item} basePath="/tutoriaisdeia" />;
 }

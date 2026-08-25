@@ -2,7 +2,6 @@ import { trpc } from "@/lib/trpc";
 import { ArrowUpRight, Clock3, Newspaper, Sparkles } from "lucide-react";
 import PublicHeader from "@/components/PublicHeader";
 import { UnavailablePage, usePageAvailability } from "@/components/PageAvailability";
-import { useMemo } from "react";
 import { useLocation } from "wouter";
 
 function formatDate(value: Date | string | null) {
@@ -12,9 +11,8 @@ function formatDate(value: Date | string | null) {
 
 export default function News() {
   const [, setLocation] = useLocation();
-  const query = useMemo(() => ({ type: "news" as const }), []);
   const access = usePageAvailability("news");
-  const { data: news, isLoading } = trpc.content.list.useQuery(query);
+  const { data: news, isLoading } = trpc.publications.content.useQuery({ publicationSlug: "tutoriais-de-ia", type: "news" });
 
   if (!access.isLoading && !access.isPublished) return <UnavailablePage pageKey="news" />;
   return (
@@ -42,7 +40,7 @@ export default function News() {
                 <div className="flex items-center justify-between text-xs font-semibold"><span className={`font-mono-brand uppercase tracking-[0.12em] ${index === 0 ? "text-[#D7F052]" : "text-[#006D77]"}`}>{item.category}</span><span className={index === 0 ? "text-[#C9DDDA]" : "text-[#68767B]"}>{formatDate(item.publishedAt)}</span></div>
                 <h2 className={`font-display mt-8 max-w-3xl text-3xl font-bold leading-[1] tracking-[-0.06em] ${index === 0 ? "sm:text-5xl" : ""}`}>{item.title}</h2>
                 <p className={`mt-4 max-w-2xl leading-7 ${index === 0 ? "text-[#C9DDDA]" : "text-[#536168]"}`}>{item.summary}</p>
-                <button onClick={() => setLocation(`/conteudo/${item.slug}`)} className={`mt-auto inline-flex w-fit items-center gap-2 pt-7 text-sm font-bold ${index === 0 ? "text-[#D7F052]" : "text-[#006D77]"}`}>Ler atualização <ArrowUpRight size={16} /></button>
+                <button onClick={() => setLocation(`/tutoriaisdeia/conteudo/${item.slug}`)} className={`mt-auto inline-flex w-fit items-center gap-2 pt-7 text-sm font-bold ${index === 0 ? "text-[#D7F052]" : "text-[#006D77]"}`}>Ler atualização <ArrowUpRight size={16} /></button>
               </article>
             ))}
           </div>

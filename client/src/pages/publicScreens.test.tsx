@@ -26,7 +26,11 @@ vi.mock("@/lib/trpc", () => ({
       getBySlug: { useQuery: () => mocks.detailResult },
     },
     navigation: { list: { useQuery: () => mocks.navigationResult } },
-    publications: { navigation: { useQuery: () => mocks.navigationResult } },
+    publications: {
+      navigation: { useQuery: () => mocks.navigationResult },
+      content: { useQuery: () => mocks.listResult },
+      contentBySlug: { useQuery: () => mocks.detailResult },
+    },
   },
 }));
 
@@ -108,19 +112,19 @@ describe("telas públicas", () => {
 
   it("cobre busca, listagem e estado vazio da biblioteca de workflows", async () => {
     const user = userEvent.setup();
-    mocks.workflowResult = { data: [workflow], isLoading: false };
+    mocks.listResult = { data: [workflow], isLoading: false };
     render(<WorkflowLibrary />);
 
     expect(screen.getByRole("heading", { name: workflow.title })).toBeInTheDocument();
-    await user.type(screen.getByPlaceholderText(/buscar por tarefa/i), "reunião");
-    expect(screen.getByDisplayValue("reunião")).toBeInTheDocument();
+    await user.type(screen.getByPlaceholderText(/buscar por tarefa/i), "decisões");
+    expect(screen.getByDisplayValue("decisões")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Operações e Projetos" }));
     expect(screen.getByRole("button", { name: /abrir workflow/i })).toBeInTheDocument();
   });
 
   it("cobre o detalhe de conteúdo, a prévia válida e a recuperação sem dados", () => {
     mocks.detailResult = { data: workflow, isLoading: false };
-    window.history.pushState({}, "", "/conteudo/transforme-reunioes-em-plano-de-acao");
+    window.history.pushState({}, "", "/tutoriaisdeia/conteudo/transforme-reunioes-em-plano-de-acao");
     const { unmount } = render(<ContentDetail />);
     expect(screen.getByRole("heading", { name: workflow.title })).toBeInTheDocument();
     expect(screen.getByText("Prompt copiável")).toBeInTheDocument();

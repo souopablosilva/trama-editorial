@@ -179,6 +179,7 @@
 - [x] Criar na raiz uma página institucional de apresentação do Trama CMS, inspirada na referência visual da Magic Pages.
 - [x] Atualizar rotas, links e testes para distinguir a vitrine institucional do CMS das homes públicas das publicações.
 - [x] Garantir que todas as telas públicas do Tutoriais de IA consultem exclusivamente sua própria navegação contextual sob `/tutoriaisdeia`.
+- [x] Migrar as listas e os detalhes públicos sob `/tutoriaisdeia` para consultas de conteúdo contextualizadas por publicação.
 - [x] Conectar o backoffice multiblog à biblioteca, edição de itens existentes, navegação, trilhas, tags e módulos administrativos da publicação selecionada.
 - [ ] Adicionar testes de interface e integração para seleção de blogs e backoffice contextual completo por publicação.
 - [ ] Validar no Preview autenticado a administração isolada de uma publicação, incluindo edição de conteúdo existente e configuração contextual.
