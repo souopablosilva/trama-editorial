@@ -97,6 +97,9 @@ import {
   previewPublicationContentImport,
   importPublicationContentAsDraft,
   getPublicationAuthorArchive,
+  listPublicationApiKeys,
+  createPublicationApiKey,
+  revokePublicationApiKey,
 } from "./db";
 import { createHeartbeatJob, deleteHeartbeatJob, listHeartbeatJobs } from "./_core/heartbeat";
 import { getSessionCookieOptions } from "./_core/cookies";
@@ -529,6 +532,29 @@ export const appRouter = router({
       const content = parseEditorialImport(input.packageJson);
       const result = await importPublicationContentAsDraft(publication.id, ctx.user.id, content);
       await createPublicationAdminAuditEvent({ publicationId: publication.id, actorUserId: ctx.user.id, action: "editorial_import.apply", entityType: "content_batch", entityId: null, summary: `${result.importedCount} conteúdo(s) importado(s) como rascunho.` });
+      return result;
+    }),
+    apiKeys: adminProcedure.input(z.object({ publicationSlug: publicationSlugSchema })).query(async ({ ctx, input }) => {
+      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner"]);
+      const publication = await getPublicationBySlug(input.publicationSlug);
+      return publication ? listPublicationApiKeys(publication.id) : [];
+    }),
+    createApiKey: adminProcedure.input(z.object({ publicationSlug: publicationSlugSchema, label: z.string().trim().min(2).max(120), expiresAt: z.string().datetime().nullable().optional() })).mutation(async ({ ctx, input }) => {
+      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner"]);
+      const publication = await getPublicationBySlug(input.publicationSlug);
+      if (!publication) throw new Error("Publicação não encontrada.");
+      const expiresAt = input.expiresAt ? new Date(input.expiresAt) : null;
+      if (expiresAt && expiresAt.getTime() <= Date.now()) throw new Error("A expiração precisa estar no futuro.");
+      const result = await createPublicationApiKey(publication.id, ctx.user.id, { label: input.label, expiresAt });
+      await createPublicationAdminAuditEvent({ publicationId: publication.id, actorUserId: ctx.user.id, action: "api_key.create", entityType: "api_key", entityId: result.apiKey?.id ?? null, summary: `Chave de integração criada: ${input.label} (${result.apiKey?.keyPrefix ?? "prefixo indisponível"}).` });
+      return result;
+    }),
+    revokeApiKey: adminProcedure.input(z.object({ publicationSlug: publicationSlugSchema, keyId: z.number().int().positive() })).mutation(async ({ ctx, input }) => {
+      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner"]);
+      const publication = await getPublicationBySlug(input.publicationSlug);
+      if (!publication) throw new Error("Publicação não encontrada.");
+      const result = await revokePublicationApiKey(publication.id, input.keyId);
+      await createPublicationAdminAuditEvent({ publicationId: publication.id, actorUserId: ctx.user.id, action: "api_key.revoke", entityType: "api_key", entityId: input.keyId, summary: "Chave de integração revogada." });
       return result;
     }),
     auditTrail: adminProcedure.input(z.object({ publicationSlug: publicationSlugSchema, limit: z.number().int().min(1).max(200).optional() })).query(async ({ ctx, input }) => {

@@ -209,6 +209,21 @@ export const adminAuditEvents = mysqlTable("adminAuditEvents", {
   createdAt: timestamp("createdAt").defaultNow().notNull(),
 }, (table) => [index("admin_audit_events_publication_created_idx").on(table.publicationId, table.createdAt), index("admin_audit_events_publication_actor_created_idx").on(table.publicationId, table.actorUserId, table.createdAt), index("admin_audit_events_publication_action_created_idx").on(table.publicationId, table.action, table.createdAt)]);
 
+/** Publication-scoped credentials; only the prefix and SHA-256 digest are persisted. */
+export const publicationApiKeys = mysqlTable("publicationApiKeys", {
+  id: int("id").autoincrement().primaryKey(),
+  publicationId: int("publicationId").notNull(),
+  createdByUserId: int("createdByUserId").notNull(),
+  label: varchar("label", { length: 120 }).notNull(),
+  keyPrefix: varchar("keyPrefix", { length: 32 }).notNull(),
+  secretHash: varchar("secretHash", { length: 64 }).notNull(),
+  status: mysqlEnum("status", ["active", "revoked"]).default("active").notNull(),
+  expiresAt: timestamp("expiresAt"),
+  lastUsedAt: timestamp("lastUsedAt"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, (table) => [uniqueIndex("publication_api_keys_publication_prefix_unique").on(table.publicationId, table.keyPrefix), index("publication_api_keys_publication_status_created_idx").on(table.publicationId, table.status, table.createdAt), index("publication_api_keys_publication_creator_created_idx").on(table.publicationId, table.createdByUserId, table.createdAt)]);
+
 /** Anonymous editorial interaction event; no personal profile or IP address is persisted. */
 export const contentEvents = mysqlTable("contentEvents", {
   id: int("id").autoincrement().primaryKey(),

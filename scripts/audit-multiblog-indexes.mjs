@@ -53,6 +53,11 @@ const checks = [
     expectedIndex: "admin_audit_events_publication_created_idx",
     sql: "EXPLAIN SELECT id, action, summary FROM adminAuditEvents WHERE publicationId = 1 ORDER BY createdAt DESC LIMIT 80",
   },
+  {
+    name: "chaves de integração",
+    expectedIndex: "publication_api_keys_publication_status_created_idx",
+    sql: "EXPLAIN SELECT id, label, keyPrefix FROM publicationApiKeys WHERE publicationId = 1 AND status = 'active' ORDER BY createdAt DESC LIMIT 80",
+  },
 ];
 
 const connection = await mysql.createConnection(databaseUrl);

@@ -35,6 +35,9 @@ const dbMocks = vi.hoisted(() => ({
   importPublicationContentAsDraft: vi.fn(),
   getPublicationAuthorArchive: vi.fn(),
   updateReaderLibraryItemStatus: vi.fn(),
+  listPublicationApiKeys: vi.fn(),
+  createPublicationApiKey: vi.fn(),
+  revokePublicationApiKey: vi.fn(),
   createPublicationAdminAuditEvent: vi.fn(),
   listPublicationAdminAuditEvents: vi.fn(),
   listPublicationReaderEntitlements: vi.fn(),
@@ -89,6 +92,9 @@ describe("paridade administrativa contextual", () => {
     dbMocks.importPublicationContentAsDraft.mockResolvedValue({ importedCount: 1, status: "draft" });
     dbMocks.getPublicationAuthorArchive.mockResolvedValue({ author: { id: 7, name: "Autora contextual", role: "author" }, content: [{ id: 9, publicationId: 1, title: "Texto contextual", slug: "texto-contextual", status: "published" }] });
     dbMocks.updateReaderLibraryItemStatus.mockResolvedValue({ success: true, status: "reading" });
+    dbMocks.listPublicationApiKeys.mockResolvedValue([{ id: 5, label: "Integração", keyPrefix: "trama_pk_test", status: "active" }]);
+    dbMocks.createPublicationApiKey.mockResolvedValue({ apiKey: { id: 5, label: "Integração", keyPrefix: "trama_pk_test", status: "active" }, secret: "trama_pk_once_only" });
+    dbMocks.revokePublicationApiKey.mockResolvedValue({ success: true });
     dbMocks.createPublicationAdminAuditEvent.mockResolvedValue({ id: 1 });
     dbMocks.listPublicationAdminAuditEvents.mockResolvedValue([{ event: { id: 1, publicationId: 1, action: "content.create", summary: "Conteúdo criado.", createdAt: new Date("2030-01-02T12:00:00.000Z") }, actor: { id: 7, name: "Editora do Trama", email: "editora@trama.example" } }]);
     dbMocks.listPublicationReaderEntitlements.mockResolvedValue([{ entitlement: { id: 1, publicationId: 1, userId: 41, level: "pro", status: "active", source: "beta" }, user: { id: 41, name: "Leitora", email: "leitora@exemplo.com" } }]);
@@ -290,6 +296,16 @@ describe("paridade administrativa contextual", () => {
     const caller = appRouter.createCaller(context());
     await expect(caller.publications.updateLibraryStatus({ publicationSlug: "tutoriais-de-ia", contentId: 21, status: "reading" })).resolves.toMatchObject({ status: "reading" });
     expect(dbMocks.updateReaderLibraryItemStatus).toHaveBeenCalledWith(1, expect.any(Number), 21, "reading");
+  });
+
+  it("gerencia chaves de integração somente no contexto da publicação selecionada", async () => {
+    const caller = appRouter.createCaller(context());
+    await expect(caller.publications.apiKeys({ publicationSlug: "tutoriais-de-ia" })).resolves.toEqual([expect.objectContaining({ keyPrefix: "trama_pk_test" })]);
+    await expect(caller.publications.createApiKey({ publicationSlug: "tutoriais-de-ia", label: "Integração" })).resolves.toMatchObject({ secret: "trama_pk_once_only" });
+    await expect(caller.publications.revokeApiKey({ publicationSlug: "tutoriais-de-ia", keyId: 5 })).resolves.toEqual({ success: true });
+    expect(dbMocks.listPublicationApiKeys).toHaveBeenCalledWith(1);
+    expect(dbMocks.createPublicationApiKey).toHaveBeenCalledWith(1, expect.any(Number), expect.objectContaining({ label: "Integração" }));
+    expect(dbMocks.revokePublicationApiKey).toHaveBeenCalledWith(1, 5);
   });
 
   it("recusa a superfície administrativa global sem publicationId", async () => {

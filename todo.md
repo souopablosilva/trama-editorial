@@ -152,6 +152,7 @@
 - [x] Adicionar coleta de interesses, opt-in e preferências de comunicação segmentadas.
 - [ ] Adicionar newsletter editorial por publicação com rascunho, segmentação e histórico de campanhas.
 - [ ] Adicionar webhooks, chaves de integração e log operacional por publicação.
+- [x] Criar chaves de integração revogáveis, armazenadas como hash e isoladas pela publicação.
 - [ ] Adicionar importação e exportação editorial portável por publicação.
 - [x] Criar prévia e importação validada do pacote editorial no escopo de uma publicação.
 - [x] Criar exportação JSON do acervo editorial e configurações não sensíveis no escopo de uma publicação.

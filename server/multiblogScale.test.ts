@@ -26,6 +26,9 @@ const dbMocks = vi.hoisted(() => ({
   importPublicationContentAsDraft: vi.fn(),
   getPublicationAuthorArchive: vi.fn(),
   updateReaderLibraryItemStatus: vi.fn(),
+  listPublicationApiKeys: vi.fn(),
+  createPublicationApiKey: vi.fn(),
+  revokePublicationApiKey: vi.fn(),
   getContentSchedule: vi.fn(),
 }));
 const heartbeatMocks = vi.hoisted(() => ({ listHeartbeatJobs: vi.fn() }));
@@ -95,6 +98,7 @@ describe("invariantes de escala multiblog", () => {
     dbMocks.importPublicationContentAsDraft.mockImplementation(async (publicationId: number, _userId: number, items: Array<{ slug: string }>) => ({ importedCount: items.length, status: "draft", publicationId }));
     dbMocks.getPublicationAuthorArchive.mockImplementation(async (publicationId: number, userId: number) => ({ author: { id: userId, name: `Autora ${publicationId}`, role: "author" }, content: [{ id: publicationId, publicationId, authorUserId: userId, title: `Texto ${publicationId}`, slug: `texto-${publicationId}` }] }));
     dbMocks.updateReaderLibraryItemStatus.mockImplementation(async (publicationId: number, _userId: number, contentId: number, status: string) => ({ success: true, publicationId, contentId, status }));
+    dbMocks.listPublicationApiKeys.mockImplementation(async (publicationId: number) => [{ id: publicationId, publicationId, label: `Integração ${publicationId}`, keyPrefix: `trama_pk_${publicationId}`, status: "active" }]);
     dbMocks.getContentSchedule.mockResolvedValue({ scheduleCronTaskUid: null });
     heartbeatMocks.listHeartbeatJobs.mockResolvedValue({ jobs: [] });
     const caller = appRouter.createCaller({ user: { id: 1, role: "admin" }, req: { headers: { cookie: "app_session_id=scale" } }, res: {} } as any);
@@ -117,6 +121,7 @@ describe("invariantes de escala multiblog", () => {
       importPreview: await caller.publications.previewEditorialImport({ publicationSlug: publication.slug, packageJson: JSON.stringify({ format: "trama-editorial-export/v1", content: [{ type: "guide", title: `Conteúdo importado ${publication.id}`, slug: `conteudo-importado-${publication.id}`, summary: "Resumo editorial importado para validar o isolamento em escala.", body: "Corpo editorial importado suficientemente detalhado para validar o isolamento em escala.", category: "IA", tools: "ChatGPT", level: "Inicial", duration: "10 min", artifact: "Checklist", featured: false }] }) }),
       authorArchive: await caller.publications.authorArchive({ publicationSlug: publication.slug, authorUserId: publication.id }),
       libraryStatus: await caller.publications.updateLibraryStatus({ publicationSlug: publication.slug, contentId: publication.id * 100, status: "reading" }),
+      apiKeys: await caller.publications.apiKeys({ publicationSlug: publication.slug }),
       schedule: await caller.publications.scheduleTasks({ publicationSlug: publication.slug }),
     })));
 
@@ -140,6 +145,7 @@ describe("invariantes de escala multiblog", () => {
       expect(response.importPreview).toMatchObject({ publicationId: response.id, newCount: 1 });
       expect(response.authorArchive).toMatchObject({ author: { name: `Autora ${response.id}` }, content: [expect.objectContaining({ publicationId: response.id })] });
       expect(response.libraryStatus).toMatchObject({ publicationId: response.id, contentId: response.id * 100, status: "reading" });
+      expect(response.apiKeys[0]).toMatchObject({ publicationId: response.id, keyPrefix: `trama_pk_${response.id}` });
       expect(response.schedule[0]).toMatchObject({ contentId: response.id * 100, taskState: "missing" });
     });
     expect(dbMocks.listPublicationContentForAdmin).toHaveBeenCalledTimes(240);

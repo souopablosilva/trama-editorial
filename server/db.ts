@@ -1,4 +1,5 @@
 import { and, asc, count, desc, eq, gt, inArray, isNull, like, lte, or } from "drizzle-orm";
+import { createHash, randomBytes } from "node:crypto";
 import { drizzle } from "drizzle-orm/mysql2";
 import {
   adminAuditEvents,
@@ -21,6 +22,7 @@ import {
   newsletterSubscribers,
   newsletterSubscriberPreferences,
   publicationMembers,
+  publicationApiKeys,
   publications,
   readerEntitlements,
   readerLibraryItems,
@@ -518,6 +520,32 @@ export async function updateReaderLibraryItemStatus(publicationId: number, userI
   const result = await db.update(readerLibraryItems).set({ status }).where(and(eq(readerLibraryItems.publicationId, publicationId), eq(readerLibraryItems.userId, userId), eq(readerLibraryItems.contentItemId, contentItemId)));
   if (!result[0]?.affectedRows) throw new Error("Este item não pertence à sua biblioteca nesta publicação.");
   return { success: true as const, status };
+}
+
+export async function listPublicationApiKeys(publicationId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  return db.select({ id: publicationApiKeys.id, label: publicationApiKeys.label, keyPrefix: publicationApiKeys.keyPrefix, status: publicationApiKeys.status, expiresAt: publicationApiKeys.expiresAt, lastUsedAt: publicationApiKeys.lastUsedAt, createdAt: publicationApiKeys.createdAt, createdByUserId: publicationApiKeys.createdByUserId }).from(publicationApiKeys).where(eq(publicationApiKeys.publicationId, publicationId)).orderBy(desc(publicationApiKeys.createdAt));
+}
+
+export async function createPublicationApiKey(publicationId: number, createdByUserId: number, input: { label: string; expiresAt?: Date | null }) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const entropy = randomBytes(24).toString("base64url");
+  const secret = `trama_pk_${entropy}`;
+  const keyPrefix = secret.slice(0, 22);
+  const secretHash = createHash("sha256").update(secret).digest("hex");
+  await db.insert(publicationApiKeys).values({ publicationId, createdByUserId, label: input.label, keyPrefix, secretHash, expiresAt: input.expiresAt ?? null });
+  const created = await db.select({ id: publicationApiKeys.id, label: publicationApiKeys.label, keyPrefix: publicationApiKeys.keyPrefix, status: publicationApiKeys.status, expiresAt: publicationApiKeys.expiresAt, createdAt: publicationApiKeys.createdAt }).from(publicationApiKeys).where(and(eq(publicationApiKeys.publicationId, publicationId), eq(publicationApiKeys.keyPrefix, keyPrefix))).limit(1);
+  return { apiKey: created[0], secret };
+}
+
+export async function revokePublicationApiKey(publicationId: number, keyId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const result = await db.update(publicationApiKeys).set({ status: "revoked" }).where(and(eq(publicationApiKeys.id, keyId), eq(publicationApiKeys.publicationId, publicationId), eq(publicationApiKeys.status, "active")));
+  if (!result[0]?.affectedRows) throw new Error("A chave não existe nesta publicação ou já foi revogada.");
+  return { success: true as const };
 }
 
 export async function listPublicationReaderEntitlements(publicationId: number) {
