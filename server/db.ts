@@ -503,6 +503,13 @@ export async function getPublicationContentBySlug(publicationId: number, slug: s
   return (await canReaderAccessContent(publicationId, userId, result[0].accessLevel, isSystemAdmin)) ? result[0] : undefined;
 }
 
+export async function getPublicationContentAccessPreview(publicationId: number, slug: string) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const result = await db.select({ title: contentItems.title, summary: contentItems.summary, slug: contentItems.slug, accessLevel: contentItems.accessLevel }).from(contentItems).where(and(eq(contentItems.publicationId, publicationId), eq(contentItems.slug, slug), eq(contentItems.status, "published"))).limit(1);
+  return result[0];
+}
+
 export async function listPublicationDiscoverableContent(publicationId: number) {
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível no momento.");

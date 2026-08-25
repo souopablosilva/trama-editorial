@@ -5,6 +5,7 @@ const dbMocks = vi.hoisted(() => ({
   getPublicationBySlug: vi.fn(),
   getPublicationByCustomDomain: vi.fn(),
   getPublicationContentBySlug: vi.fn(),
+  getPublicationContentAccessPreview: vi.fn(),
   getPublicationAuthor: vi.fn(),
   getPublicationContentForAdmin: vi.fn(),
   listPublicationContentForAdmin: vi.fn(),
@@ -66,6 +67,7 @@ describe("paridade administrativa contextual", () => {
     dbMocks.getPublicationBySlug.mockResolvedValue({ id: 1, slug: "tutoriais-de-ia" });
     dbMocks.getPublicationByCustomDomain.mockResolvedValue({ id: 30001, slug: "o-cafe-que-te-dei", customDomain: "cafe.exemplo.com.br" });
     dbMocks.getPublicationContentBySlug.mockResolvedValue({ id: 21, publicationId: 1, slug: "novo-guia", authorUserId: 7 });
+    dbMocks.getPublicationContentAccessPreview.mockResolvedValue({ title: "Guia Pro", slug: "guia-pro", summary: "Acesso contextual.", accessLevel: "pro" });
     dbMocks.getPublicationAuthor.mockResolvedValue({ id: 7, name: "Editora do Trama", role: "owner" });
     dbMocks.getPublicationContentForAdmin.mockResolvedValue({ id: 21, publicationId: 1 });
     dbMocks.getContentSchedule.mockResolvedValue({ id: 21, scheduleCronTaskUid: "task-21" });
@@ -113,6 +115,12 @@ describe("paridade administrativa contextual", () => {
 
     expect(heartbeatMocks.deleteHeartbeatJob).toHaveBeenCalledWith("task-21", "session-token");
     expect(dbMocks.archivePublicationContentItem).toHaveBeenCalledWith(1, 21);
+  });
+
+  it("resolve a prévia de acesso somente no blog informado", async () => {
+    const caller = appRouter.createCaller(context());
+    await expect(caller.publications.contentAccessPreview({ publicationSlug: "tutoriais-de-ia", slug: "guia-pro" })).resolves.toMatchObject({ accessLevel: "pro" });
+    expect(dbMocks.getPublicationContentAccessPreview).toHaveBeenCalledWith(1, "guia-pro");
   });
 
   it("registra configuração e navegação somente no histórico da publicação selecionada", async () => {

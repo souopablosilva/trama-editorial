@@ -147,6 +147,7 @@
 - [x] Exibir ação de salvar e página de biblioteca pessoal do leitor, sempre restritas à publicação atual.
 - [x] Cobrir em teste a biblioteca pessoal anônima e autenticada, além do salvamento contextual de conteúdo.
 - [ ] Adicionar níveis e benefícios Pro, controle de acesso por conteúdo e permissões de equipe.
+- [x] Exibir nível de acesso e um gate público para conteúdos de membro e Pro na publicação correta.
 - [x] Criar gestão de papéis de proprietária, editora e autora no escopo da publicação.
 - [x] Modelar entitlements de leitor e regras de acesso Pro vinculados à publicação, sem cobrança integrada.
 - [x] Adicionar coleta de interesses, opt-in e preferências de comunicação segmentadas.
