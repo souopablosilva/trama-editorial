@@ -31,6 +31,7 @@ const PublicationHealth = lazy(() => import("./pages/PublicationHealth"));
 const PublicationExport = lazy(() => import("./pages/PublicationExport"));
 const PublicationAudienceReport = lazy(() => import("./pages/PublicationAudienceReport"));
 const PublicationTeam = lazy(() => import("./pages/PublicationTeam"));
+const PublicationAuthorProfiles = lazy(() => import("./pages/PublicationAuthorProfiles"));
 const PublicationArchive = lazy(() => import("./pages/PublicationArchive"));
 const PublicationAuthorArchive = lazy(() => import("./pages/PublicationAuthorArchive"));
 const PublicationIntegrations = lazy(() => import("./pages/PublicationIntegrations"));
@@ -98,6 +99,7 @@ function Router() {
       <Route path={"/p/:publicationSlug/admin/exportar"} component={PublicationExport} />
       <Route path={"/p/:publicationSlug/admin/audiencia/relatorio"} component={PublicationAudienceReport} />
       <Route path={"/p/:publicationSlug/admin/equipe"} component={PublicationTeam} />
+      <Route path={"/p/:publicationSlug/admin/autoras"} component={PublicationAuthorProfiles} />
       <Route path={"/p/:publicationSlug/preferencias"} component={ReaderNewsletterPreferences} />
       <Route path={"/p/:publicationSlug/biblioteca"} component={ReaderLibrary} />
       <Route path={"/p/:publicationSlug/conta"} component={ReaderAccount} />

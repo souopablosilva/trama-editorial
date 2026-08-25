@@ -35,6 +35,8 @@ const dbMocks = vi.hoisted(() => ({
   previewPublicationContentImport: vi.fn(),
   importPublicationContentAsDraft: vi.fn(),
   getPublicationAuthorArchive: vi.fn(),
+  listPublicationAuthorProfiles: vi.fn(),
+  upsertPublicationAuthorProfile: vi.fn(),
   getPublicationTagArchive: vi.fn(),
   updateReaderLibraryItemStatus: vi.fn(),
   listPublicationApiKeys: vi.fn(),
@@ -101,6 +103,8 @@ describe("paridade administrativa contextual", () => {
     dbMocks.previewPublicationContentImport.mockResolvedValue({ incomingCount: 1, newCount: 1, conflicts: [] });
     dbMocks.importPublicationContentAsDraft.mockResolvedValue({ importedCount: 1, status: "draft" });
     dbMocks.getPublicationAuthorArchive.mockResolvedValue({ author: { id: 7, name: "Autora contextual", role: "author" }, content: [{ id: 9, publicationId: 1, title: "Texto contextual", slug: "texto-contextual", status: "published" }] });
+    dbMocks.listPublicationAuthorProfiles.mockResolvedValue([{ userId: 7, name: "Autora contextual", role: "author", headline: "Perfil no blog", bio: null, avatarUrl: null, websiteUrl: null, socialUrl: null }]);
+    dbMocks.upsertPublicationAuthorProfile.mockResolvedValue({ id: 7, name: "Autora contextual", role: "author", headline: "Perfil no blog" });
     dbMocks.getPublicationTagArchive.mockResolvedValue({ tag: { id: 4, publicationId: 1, name: "IA aplicada", slug: "ia-aplicada", group: "Tema" }, content: [{ id: 9, publicationId: 1, title: "Texto contextual", slug: "texto-contextual", status: "published" }] });
     dbMocks.updateReaderLibraryItemStatus.mockResolvedValue({ success: true, status: "reading" });
     dbMocks.listPublicationApiKeys.mockResolvedValue([{ id: 5, label: "Integração", keyPrefix: "trama_pk_test", status: "active" }]);
@@ -337,6 +341,17 @@ describe("paridade administrativa contextual", () => {
     await caller.publications.assignTeamRole({ publicationSlug: "tutoriais-de-ia", email: "editora@trama.example", role: "editor" });
     expect(dbMocks.listPublicationMembers).toHaveBeenCalledWith(1);
     expect(dbMocks.assignPublicationMemberRole).toHaveBeenCalledWith(1, "editora@trama.example", "editor");
+  });
+
+  it("lista e atualiza perfis editoriais somente no escopo da publicação selecionada", async () => {
+    const caller = appRouter.createCaller(context());
+
+    await expect(caller.publications.authorProfiles({ publicationSlug: "tutoriais-de-ia" })).resolves.toHaveLength(1);
+    await caller.publications.upsertAuthorProfile({ publicationSlug: "tutoriais-de-ia", profile: { userId: 7, headline: "Perfil no blog", bio: "Bio editorial", avatarUrl: null, websiteUrl: null, socialUrl: null } });
+
+    expect(dbMocks.listPublicationAuthorProfiles).toHaveBeenCalledWith(1);
+    expect(dbMocks.upsertPublicationAuthorProfile).toHaveBeenCalledWith(1, 7, expect.objectContaining({ headline: "Perfil no blog", bio: "Bio editorial" }));
+    expect(dbMocks.createPublicationAdminAuditEvent).toHaveBeenCalledWith(expect.objectContaining({ publicationId: 1, actorUserId: 7, action: "author_profile.update" }));
   });
 
   it("pré-visualiza e importa conteúdo somente como rascunho no blog selecionado", async () => {

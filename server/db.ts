@@ -22,6 +22,7 @@ import {
   newsletterSubscribers,
   newsletterSubscriberPreferences,
   publicationMembers,
+  publicationAuthorProfiles,
   publicationAccessOffers,
   publicationApiKeys,
   publications,
@@ -1003,8 +1004,23 @@ export async function importPublicationContentAsDraft(publicationId: number, aut
 export async function getPublicationAuthor(publicationId: number, userId: number) {
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível no momento.");
-  const author = await db.select({ id: users.id, name: users.name, role: publicationMembers.role }).from(users).innerJoin(publicationMembers, and(eq(publicationMembers.userId, users.id), eq(publicationMembers.publicationId, publicationId))).where(eq(users.id, userId)).limit(1);
+  const author = await db.select({ id: users.id, name: users.name, role: publicationMembers.role, headline: publicationAuthorProfiles.headline, bio: publicationAuthorProfiles.bio, avatarUrl: publicationAuthorProfiles.avatarUrl, websiteUrl: publicationAuthorProfiles.websiteUrl, socialUrl: publicationAuthorProfiles.socialUrl }).from(users).innerJoin(publicationMembers, and(eq(publicationMembers.userId, users.id), eq(publicationMembers.publicationId, publicationId))).leftJoin(publicationAuthorProfiles, and(eq(publicationAuthorProfiles.userId, users.id), eq(publicationAuthorProfiles.publicationId, publicationId))).where(eq(users.id, userId)).limit(1);
   return author[0];
+}
+
+export async function listPublicationAuthorProfiles(publicationId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  return db.select({ userId: users.id, name: users.name, email: users.email, role: publicationMembers.role, headline: publicationAuthorProfiles.headline, bio: publicationAuthorProfiles.bio, avatarUrl: publicationAuthorProfiles.avatarUrl, websiteUrl: publicationAuthorProfiles.websiteUrl, socialUrl: publicationAuthorProfiles.socialUrl }).from(publicationMembers).innerJoin(users, eq(users.id, publicationMembers.userId)).leftJoin(publicationAuthorProfiles, and(eq(publicationAuthorProfiles.publicationId, publicationId), eq(publicationAuthorProfiles.userId, users.id))).where(eq(publicationMembers.publicationId, publicationId)).orderBy(asc(users.name), asc(users.email));
+}
+
+export async function upsertPublicationAuthorProfile(publicationId: number, userId: number, input: { headline?: string | null; bio?: string | null; avatarUrl?: string | null; websiteUrl?: string | null; socialUrl?: string | null }) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const member = await db.select({ id: publicationMembers.id }).from(publicationMembers).where(and(eq(publicationMembers.publicationId, publicationId), eq(publicationMembers.userId, userId))).limit(1);
+  if (!member[0]) throw new Error("A autora precisa pertencer a esta publicação.");
+  await db.insert(publicationAuthorProfiles).values({ publicationId, userId, ...input }).onDuplicateKeyUpdate({ set: input });
+  return getPublicationAuthor(publicationId, userId);
 }
 
 export async function getPublicationAuthorArchive(publicationId: number, userId: number) {

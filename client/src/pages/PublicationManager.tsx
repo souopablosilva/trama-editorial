@@ -53,6 +53,7 @@ export function PublicationWorkspace() {
     { title: "Audiência", detail: `${audience.data?.subscribers.length ?? 0} assinantes · ${audience.data?.teamLeads.length ?? 0} contatos`, icon: <Users size={19} />, href: `/p/${publication.slug}/admin/audiencia`, action: "Ver contatos" },
     { title: "Relatório de audiência", detail: "Crescimento e campanhas", icon: <BarChart3 size={19} />, href: `/p/${publication.slug}/admin/audiencia/relatorio`, action: "Ver relatório" },
     { title: "Equipe", detail: "Papéis editoriais", icon: <Users size={19} />, href: `/p/${publication.slug}/admin/equipe`, action: "Gerenciar equipe" },
+    { title: "Autoras", detail: "Bios e links editoriais", icon: <PenLine size={19} />, href: `/p/${publication.slug}/admin/autoras`, action: "Editar perfis" },
     { title: "Analytics", detail: "Leituras e ações editoriais", icon: <BarChart3 size={19} />, href: `/p/${publication.slug}/admin/analytics`, action: "Abrir métricas" },
     { title: "Acesso Pro", detail: "Entitlements de leitores", icon: <ShieldCheck size={19} />, href: `/p/${publication.slug}/admin/acesso`, action: "Gerenciar acesso" },
     { title: "Histórico", detail: "Ações administrativas", icon: <ClipboardList size={19} />, href: `/p/${publication.slug}/admin/historico`, action: "Abrir histórico" },

@@ -50,6 +50,20 @@ export const publicationMembers = mysqlTable("publicationMembers", {
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
 }, (table) => [uniqueIndex("publication_members_publication_user_unique").on(table.publicationId, table.userId), index("publication_members_user_idx").on(table.userId)]);
 
+/** Editorial profile may vary for the same author across independent publications. */
+export const publicationAuthorProfiles = mysqlTable("publicationAuthorProfiles", {
+  id: int("id").autoincrement().primaryKey(),
+  publicationId: int("publicationId").notNull(),
+  userId: int("userId").notNull(),
+  headline: varchar("headline", { length: 160 }),
+  bio: text("bio"),
+  avatarUrl: varchar("avatarUrl", { length: 1200 }),
+  websiteUrl: varchar("websiteUrl", { length: 1200 }),
+  socialUrl: varchar("socialUrl", { length: 1200 }),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, (table) => [uniqueIndex("publication_author_profiles_publication_user_unique").on(table.publicationId, table.userId), index("publication_author_profiles_publication_updated_idx").on(table.publicationId, table.updatedAt)]);
+
 /** Newsletter contacts captured from the public portal. */
 export const newsletterSubscribers = mysqlTable("newsletterSubscribers", {
   id: int("id").autoincrement().primaryKey(),

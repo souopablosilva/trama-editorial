@@ -108,6 +108,8 @@ import {
   previewPublicationContentImport,
   importPublicationContentAsDraft,
   getPublicationAuthorArchive,
+  listPublicationAuthorProfiles,
+  upsertPublicationAuthorProfile,
   listPublicationApiKeys,
   createPublicationApiKey,
   revokePublicationApiKey,
@@ -142,6 +144,14 @@ const newsletterCampaignSchema = z.object({
 const contentTypeSchema = z.enum(["news", "guide", "workflow"]);
 const contentStatusSchema = z.enum(["draft", "scheduled", "published", "archived"]);
 const contentAccessLevelSchema = z.enum(["public", "member", "pro"]);
+const publicationAuthorProfileSchema = z.object({
+  userId: z.number().int().positive(),
+  headline: z.string().trim().max(160).nullable().optional(),
+  bio: z.string().trim().max(4000).nullable().optional(),
+  avatarUrl: z.string().trim().url().max(1200).nullable().optional(),
+  websiteUrl: z.string().trim().url().max(1200).nullable().optional(),
+  socialUrl: z.string().trim().url().max(1200).nullable().optional(),
+});
 const readerEntitlementSchema = z.object({ userId: z.number().int().positive(), level: z.enum(["member", "pro"]), status: z.enum(["active", "revoked"]), source: z.enum(["manual", "beta"]), expiresAt: z.string().datetime().nullable().optional() });
 const contentInputSchema = z.object({
   type: contentTypeSchema,
@@ -506,6 +516,20 @@ export const appRouter = router({
       const member = await assignPublicationMemberRole(publication.id, input.email, input.role);
       await createPublicationAdminAuditEvent({ publicationId: publication.id, actorUserId: ctx.user.id, action: "publication_member.role_assign", entityType: "publication_member", entityId: member.user.id, summary: `Papel ${input.role} atribuído a ${member.user.email}.` });
       return member;
+    }),
+    authorProfiles: adminProcedure.input(z.object({ publicationSlug: publicationSlugSchema })).query(async ({ ctx, input }) => {
+      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor", "author"]);
+      const publication = await getPublicationBySlug(input.publicationSlug);
+      return publication ? listPublicationAuthorProfiles(publication.id) : [];
+    }),
+    upsertAuthorProfile: adminProcedure.input(z.object({ publicationSlug: publicationSlugSchema, profile: publicationAuthorProfileSchema })).mutation(async ({ ctx, input }) => {
+      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor", "author"]);
+      if (input.profile.userId !== ctx.user.id) await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor"]);
+      const publication = await getPublicationBySlug(input.publicationSlug);
+      if (!publication) throw new Error("Publicação não encontrada.");
+      const profile = await upsertPublicationAuthorProfile(publication.id, input.profile.userId, input.profile);
+      await createPublicationAdminAuditEvent({ publicationId: publication.id, actorUserId: ctx.user.id, action: "author_profile.update", entityType: "author_profile", entityId: input.profile.userId, summary: `Perfil editorial atualizado para ${profile?.name ?? "autora"}.` });
+      return profile;
     }),
     create: adminProcedure.input(publicationInputSchema).mutation(({ ctx, input }) => createPublication(input, ctx.user.id)),
     update: adminProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(120), publication: publicationInputSchema.omit({ slug: true }) })).mutation(async ({ ctx, input }) => {

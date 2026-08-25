@@ -4,7 +4,7 @@ Este mapa registra o estado do modelo multiblog e orienta as próximas extensõe
 
 | Domínio | Entidades existentes | Chave de isolamento | Fluxos já suportados | Próxima dependência |
 | --- | --- | --- | --- | --- |
-| Identidade e acesso | `users`, `publications`, `publicationMembers` | `publicationId` + papel `owner`, `editor` ou `author` | Publicações independentes, domínio personalizado, workspaces e permissões contextuais | Perfis públicos de autor e convite de integrantes |
+| Identidade e acesso | `users`, `publications`, `publicationMembers`, `publicationAuthorProfiles` | `publicationId` + papel `owner`, `editor` ou `author` | Publicações independentes, domínio personalizado, workspaces, permissões e perfis editoriais públicos contextuais | Convite de integrantes |
 | Conteúdo e SEO | `contentItems`, `contentTemplates` | `contentItems.publicationId` | News, guias, workflows, SEO, canônico, social, agenda e templates | Checklist de publicação e validação de links |
 | Acesso Pro | `contentItems.accessLevel`, `readerEntitlements`, `publicationAccessOffers` | `publicationId` em conteúdo, entitlement e oferta, com verificação conjunta na leitura | Conteúdo público, para leitor autenticado ou Pro; concessão manual/beta, expiração, benefícios publicáveis e gate público contextual sem corpo restrito | Cobrança e sincronização de pagamentos |
 | Auditoria administrativa | `adminAuditEvents` | `publicationId` e `actorUserId` obrigatórios em cada evento | Histórico imutável de conteúdo, campanhas, entitlements, integrações, configurações, navegação e papéis de equipe | Política formal de retenção e exportação de logs |
