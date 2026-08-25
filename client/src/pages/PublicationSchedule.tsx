@@ -1,0 +1,27 @@
+import { ArrowLeft, CalendarClock, FileText, Newspaper, PenLine, Workflow } from "lucide-react";
+import { useLocation, useRoute } from "wouter";
+import { trpc } from "@/lib/trpc";
+
+function TypeIcon({ type }: { type: string }) {
+  return type === "news" ? <Newspaper size={18} /> : type === "workflow" ? <Workflow size={18} /> : <FileText size={18} />;
+}
+
+function formatSchedule(value: string | Date | null) {
+  if (!value) return "Data de publicação não definida";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "Data de publicação não definida" : new Intl.DateTimeFormat("pt-BR", { dateStyle: "long", timeStyle: "short" }).format(date);
+}
+
+export default function PublicationSchedule() {
+  const [, params] = useRoute("/p/:publicationSlug/admin/agenda");
+  const [, setLocation] = useLocation();
+  const publicationSlug = params?.publicationSlug ?? "";
+  const publication = trpc.publications.getBySlug.useQuery({ slug: publicationSlug }, { enabled: Boolean(publicationSlug) });
+  const content = trpc.publications.adminContent.useQuery({ publicationSlug }, { enabled: Boolean(publicationSlug) });
+  const scheduled = (content.data ?? []).filter((item) => item.status === "scheduled").sort((a, b) => new Date(a.scheduledFor ?? 0).getTime() - new Date(b.scheduledFor ?? 0).getTime());
+
+  if (publication.isLoading) return <div className="min-h-screen bg-[#FFF9ED]" />;
+  if (!publication.data) return <div className="grid min-h-screen place-items-center bg-[#FFF9ED] p-6"><div className="rounded-[28px] bg-white p-8 text-center"><h1 className="font-display text-3xl font-bold">Publicação não encontrada</h1><button onClick={() => setLocation("/admin")} className="mt-5 rounded-full bg-[#006D77] px-5 py-3 text-white">Voltar aos blogs</button></div></div>;
+
+  return <div className="min-h-screen bg-[#FFF9ED] text-[#172126]"><header className="flex min-h-[76px] items-center justify-between border-b border-[#172126]/10 bg-white px-5 sm:px-8"><div><div className="font-mono-brand text-[10px] uppercase tracking-[.13em] text-[#006D77]">Agenda editorial</div><h1 className="font-display text-xl font-bold">{publication.data.name}</h1></div><button onClick={() => setLocation(`/p/${publicationSlug}/admin`)} className="inline-flex items-center gap-2 rounded-full border border-[#172126]/15 px-4 py-2 text-sm font-semibold"><ArrowLeft size={15} /> Workspace</button></header><main className="mx-auto max-w-5xl p-5 sm:p-8"><section className="rounded-[28px] bg-[#172126] p-7 text-white sm:p-9"><div className="inline-flex items-center gap-2 rounded-full bg-[#D7F052] px-3 py-1.5 font-mono-brand text-[10px] font-bold uppercase tracking-[.13em] text-[#172126]"><CalendarClock size={14} /> Programação desta publicação</div><h2 className="font-display mt-5 text-4xl font-bold tracking-[-.06em]">{scheduled.length} {scheduled.length === 1 ? "conteúdo agendado" : "conteúdos agendados"}</h2><p className="mt-3 max-w-2xl text-sm leading-6 text-[#C9DDDA]">A agenda mostra somente conteúdos deste blog. Edite um item para ajustar, publicar ou cancelar o agendamento.</p><button onClick={() => setLocation(`/p/${publicationSlug}/admin/editor`)} className="mt-6 inline-flex items-center gap-2 rounded-full bg-white px-5 py-3 text-sm font-bold text-[#172126]"><PenLine size={16} /> Novo conteúdo</button></section><section className="mt-7 overflow-hidden rounded-[28px] border border-[#172126]/10 bg-white"><div className="border-b border-[#172126]/8 px-6 py-5"><h2 className="font-display text-2xl font-bold tracking-[-.04em]">Próximas publicações</h2></div>{content.isLoading ? <div className="p-8 text-sm text-[#536168]">Carregando agenda…</div> : scheduled.length === 0 ? <div className="p-10 text-center"><CalendarClock className="mx-auto text-[#006D77]" size={30} /><p className="mt-4 text-sm text-[#536168]">Nenhuma publicação está programada neste blog.</p></div> : <div className="divide-y divide-[#172126]/8">{scheduled.map((item) => <article key={item.id} className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center"><div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#CBE7E4] text-[#006D77]"><TypeIcon type={item.type} /></div><button onClick={() => setLocation(`/p/${publicationSlug}/admin/editor?contentId=${item.id}`)} className="min-w-0 flex-1 text-left"><div className="font-mono-brand text-[10px] font-bold uppercase tracking-[.12em] text-[#C64C31]">{formatSchedule(item.scheduledFor)}</div><h3 className="mt-1 truncate font-display text-xl font-bold tracking-[-.03em]">{item.title}</h3><p className="mt-1 truncate text-sm text-[#68767B]">{item.summary}</p></button><button onClick={() => setLocation(`/p/${publicationSlug}/admin/editor?contentId=${item.id}`)} className="rounded-lg border border-[#172126]/12 px-3 py-2 text-xs font-bold hover:bg-[#F2E9D8]">Editar agenda</button></article>)}</div>}</section></main></div>;
+}

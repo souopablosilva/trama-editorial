@@ -1,7 +1,7 @@
 import { startLogin } from "@/const";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { trpc } from "@/lib/trpc";
-import { ArrowLeft, ArrowRight, Check, ExternalLink, FileText, FolderKanban, Menu, PenLine, Plus, Settings2, ShieldCheck, Tags, Users, Workflow } from "lucide-react";
+import { ArrowLeft, ArrowRight, CalendarClock, Check, ExternalLink, FileText, FolderKanban, Menu, PenLine, Plus, Settings2, ShieldCheck, Tags, Users, Workflow } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
 import { useLocation, useRoute } from "wouter";
@@ -39,6 +39,7 @@ export function PublicationWorkspace() {
   const modules = [
     { title: "Conteúdo", detail: `${content.data?.length ?? 0} itens editoriais`, icon: <FileText size={19} />, href: `/p/${publication.slug}/admin/conteudo`, action: "Gerenciar conteúdo" },
     { title: "Novo conteúdo", detail: "News, guias e workflows", icon: <PenLine size={19} />, href: `/p/${publication.slug}/admin/editor`, action: "Abrir editor" },
+    { title: "Agenda", detail: `${(content.data ?? []).filter(item => item.status === "scheduled").length} publicações programadas`, icon: <CalendarClock size={19} />, href: `/p/${publication.slug}/admin/agenda`, action: "Abrir agenda" },
     { title: "Navegação", detail: "Ordem e visibilidade do menu", icon: <Menu size={19} />, href: `/p/${publication.slug}/admin/navegacao`, action: "Editar menu" },
     { title: "Trilhas", detail: `${paths.data?.length ?? 0} jornadas editoriais`, icon: <Workflow size={19} />, href: `/p/${publication.slug}/admin/trilhas`, action: "Gerenciar trilhas" },
     { title: "Templates", detail: "Estruturas reutilizáveis", icon: <FolderKanban size={19} />, href: `/p/${publication.slug}/admin/templates`, action: "Abrir biblioteca" },

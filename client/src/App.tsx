@@ -22,6 +22,7 @@ import PublicationTags from "./pages/PublicationTags";
 import PublicationPathsAdmin from "./pages/PublicationPathsAdmin";
 import PublicationTemplates from "./pages/PublicationTemplates";
 import PublicationAdminEntry from "./pages/PublicationAdminEntry";
+import PublicationSchedule from "./pages/PublicationSchedule";
 import News from "./pages/News";
 import { GuidesPage, ProPage, TeamsPage } from "./pages/SitePages";
 import WorkflowLibrary from "./pages/WorkflowLibrary";
@@ -47,6 +48,7 @@ function Router() {
       <Route path={"/admin/trilhas"}><Redirect to="/admin" /></Route>
       <Route path={"/p/:publicationSlug/admin"} component={PublicationWorkspace} />
       <Route path={"/p/:publicationSlug/admin/conteudo"} component={PublicationContentManager} />
+      <Route path={"/p/:publicationSlug/admin/agenda"} component={PublicationSchedule} />
       <Route path={"/p/:publicationSlug/admin/editor"} component={PublicationEditor} />
       <Route path={"/p/:publicationSlug/admin/navegacao"} component={PublicationNavigation} />
       <Route path={"/p/:publicationSlug/admin/configuracoes"} component={PublicationSettings} />

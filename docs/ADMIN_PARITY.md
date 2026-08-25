@@ -7,7 +7,7 @@ Este documento compara o backoffice legado do Tutoriais de IA com as rotas conte
 | Visão operacional e contadores | `/p/:publicationSlug/admin` | Concluído | A rota-base, os contadores e os atalhos dos módulos foram validados em ambas as publicações. |
 | Biblioteca editorial, filtros e arquivamento | `/p/:publicationSlug/admin/conteudo` | Concluído | Arquivamento cancela a tarefa agendada antes de limpar o conteúdo no escopo da publicação. |
 | Editor de News, guia e workflow | `/p/:publicationSlug/admin/editor` | Concluído | Preview React declarativo e governança contextual foram restaurados e testados. |
-| Agenda de publicação | Editor contextual | Parcial | Criação, atualização e cancelamento ao arquivar são cobertos; a execução real de um job em produção segue como validação operacional pendente. |
+| Agenda de publicação | `/p/:publicationSlug/admin/agenda` e editor contextual | Parcial | A agenda isolada, criação, atualização e cancelamento ao arquivar são cobertos; a execução real de um job em produção segue como validação operacional pendente. |
 | Tags | `/p/:publicationSlug/admin/tags` | Concluído | Validar visualmente sem vazamento de catálogo. |
 | Navegação | `/p/:publicationSlug/admin/navegacao` | Concluído | Validar visualmente sem vazamento de menu. |
 | Audiência: assinantes e contatos | `/p/:publicationSlug/admin/audiencia` | Concluído | Validar visualmente sem vazamento de dados. |

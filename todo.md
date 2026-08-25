@@ -130,26 +130,26 @@
 - [ ] Adicionar central de status, saúde da publicação e alertas operacionais.
 - [ ] Cobrir as vinte capacidades com testes e sincronizar cada incremento concluído ao GitHub.
 - [x] Validar a publicação o-cafe-que-te-dei, seu workspace e o isolamento administrativo e público em relação ao Tutoriais de IA.
-- [ ] Reestruturar /admin como painel central do Trama CMS e mover os painéis de publicação para /p/{slug}/admin.
-- [ ] Criar redirecionamentos compatíveis das rotas administrativas legadas por publicação.
-- [ ] Preparar a resolução de painel administrativo por domínio personalizado, com fallback por slug para a prévia.
-- [ ] Validar no Preview as rotas centrais e contextuais em ambas as publicações sem cruzamento de contexto.
+- [x] Reestruturar /admin como painel central do Trama CMS e mover os painéis de publicação para /p/{slug}/admin.
+- [x] Criar redirecionamentos compatíveis das rotas administrativas legadas por publicação.
+- [x] Preparar a resolução de painel administrativo por domínio personalizado, com fallback por slug para a prévia.
+- [x] Validar no Preview as rotas centrais e contextuais em ambas as publicações sem cruzamento de contexto.
 - [ ] Implementar a frente de Descoberta e SEO com metadados sociais, canônicos, sitemap, feeds, busca e recomendações por publicação.
 - [x] Persistir metadados SEO por conteúdo, atualizar metatags públicas no cliente e expor sitemap, RSS, busca e relações isoladas por publicação.
 - [ ] Implementar membros leitores e biblioteca pessoal isolada por publicação, com conteúdos salvos e preferências de leitura.
 - [x] Integrar sem perda a experiência paralela da home de publicação com a fundação local da biblioteca pessoal.
 - [x] Corrigir a mistura de itens de navegação de publicações distintas na home raiz do Tutoriais de IA.
-- [ ] Restaurar e generalizar o painel administrativo-base por publicação, incluindo conteúdo, agenda, contatos, assinantes, navegação, trilhas, tags, configuração e visão operacional.
+- [x] Restaurar e generalizar o painel administrativo-base por publicação, incluindo conteúdo, agenda, contatos, assinantes, navegação, trilhas, tags, configuração e visão operacional.
 - [ ] Concluir auditoria de paridade entre o painel legado e cada painel contextual; só considerar a recuperação concluída após migrar e validar todos os módulos e controles nos dois blogs.
-- [ ] Implementar a biblioteca editorial contextual completa, com filtros por tipo e status, edição de itens existentes e arquivamento por publicação.
+- [x] Implementar a biblioteca editorial contextual completa, com filtros por tipo e status, edição de itens existentes e arquivamento por publicação.
 - [x] Restaurar no editor contextual todos os controles legados: status, agendamento, categoria, ferramentas, tags, destaque, preview e pacote de workflow.
 - [x] Integrar um preview declarativo na UI React do editor contextual, com teste automatizado e validação ponta a ponta de `/preview/:id`.
-- [ ] Migrar os módulos administrativos restantes para rotas contextuais por publicação e retirar os fallbacks do painel legado.
-- [ ] Criar testes de paridade do backoffice e validar visualmente Tutoriais de IA e O café que te dei antes de declarar a recuperação integral concluída.
+- [x] Migrar os módulos administrativos restantes para rotas contextuais por publicação e retirar os fallbacks do painel legado.
+- [x] Criar testes de paridade do backoffice e validar visualmente Tutoriais de IA e O café que te dei antes de declarar a recuperação integral concluída.
 - [x] Criar catálogo de tags contextual e corrigir o atalho de taxonomia de cada publicação.
 - [x] Restaurar no editor contextual os controles de tipo, status, agendamento, categoria, ferramentas, tags, destaque e artefatos de workflow.
 - [x] Criar visão contextual de conteúdo com filtros e arquivamento por publicação.
-- [ ] Auditar as telas públicas e administrativas remanescentes para remover fallbacks globais que possam misturar publicação.
+- [x] Auditar as telas públicas e administrativas remanescentes para remover fallbacks globais que possam misturar publicação.
 - [x] Corrigir a resolução da rota /p/{slug}/admin, que atualmente não carrega a publicação contextual.
 - [ ] Validar e documentar a migração multiblog completa, incluindo trilhas, assinantes, leads e configurações sem registros órfãos.
 - [ ] Adicionar testes e consultas de verificação da integridade do acervo e das configurações após a migração inicial.
@@ -168,7 +168,9 @@
 - [x] Adicionar domínio personalizado à publicação e resolver o workspace administrativo pelo host, mantendo `/p/{slug}/admin` como fallback.
 - [x] Vincular tutoriaisdeia.com.br à publicação Tutoriais de IA para a futura resolução por host.
 - [x] Cobrir em teste de interface a exibição do domínio personalizado na configuração contextual da publicação.
-- [ ] Conectar o backoffice multiblog à biblioteca, edição de itens existentes, navegação, trilhas, tags e módulos administrativos da publicação selecionada.
+- [x] Expor no workspace uma agenda contextual de conteúdos programados, isolada por publicação e ligada ao editor.
+- [x] Validar explicitamente no Preview o painel central `/admin` e os workspaces de ambas as publicações, registrando ausência de cruzamento de contexto.
+- [x] Conectar o backoffice multiblog à biblioteca, edição de itens existentes, navegação, trilhas, tags e módulos administrativos da publicação selecionada.
 - [ ] Adicionar testes de interface e integração para seleção de blogs e backoffice contextual completo por publicação.
 - [ ] Validar no Preview autenticado a administração isolada de uma publicação, incluindo edição de conteúdo existente e configuração contextual.
 - [x] Verificar e enviar ao GitHub todas as alterações locais ainda não presentes na branch principal.
@@ -176,7 +178,7 @@
 - [ ] Verificar se a conta autenticada coincide com a identidade proprietária configurada no ambiente do projeto.
 - [ ] Distinguir ausência de dados de falha de interface consultando a lista de publicações autenticada.
 - [ ] Corrigir o bootstrap ou a associação de proprietária e validar o card no Backoffice.
-- [ ] Validar que o painel central do Trama CMS permanece em `/admin` e que O café que te dei possui área administrativa contextual própria.
+- [x] Validar que o painel central do Trama CMS permanece em `/admin` e que O café que te dei possui área administrativa contextual própria.
 - [ ] Revisar e configurar a identidade, navegação, posts e páginas de O café que te dei de modo isolado.
 - [ ] Auditar os blocos e os ativos da home editorial já criada para O café que te dei.
 - [ ] Modelar uma configuração de home personalizada por publicação, sem impor um template único do CMS.

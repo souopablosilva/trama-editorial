@@ -695,7 +695,7 @@ export async function listContentForAdmin() {
 export async function listPublicationContentForAdmin(publicationId: number) {
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível no momento.");
-  return db.select({ id: contentItems.id, type: contentItems.type, status: contentItems.status, title: contentItems.title, slug: contentItems.slug, summary: contentItems.summary, updatedAt: contentItems.updatedAt }).from(contentItems).where(eq(contentItems.publicationId, publicationId)).orderBy(desc(contentItems.updatedAt));
+  return db.select({ id: contentItems.id, type: contentItems.type, status: contentItems.status, title: contentItems.title, slug: contentItems.slug, summary: contentItems.summary, scheduledFor: contentItems.scheduledFor, updatedAt: contentItems.updatedAt }).from(contentItems).where(eq(contentItems.publicationId, publicationId)).orderBy(desc(contentItems.updatedAt));
 }
 
 export async function createPublicationContentItem(publicationId: number, input: ContentInput) {
