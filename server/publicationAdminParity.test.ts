@@ -31,6 +31,8 @@ const dbMocks = vi.hoisted(() => ({
   exportPublicationEditorialData: vi.fn(),
   listPublicationMembers: vi.fn(),
   assignPublicationMemberRole: vi.fn(),
+  previewPublicationContentImport: vi.fn(),
+  importPublicationContentAsDraft: vi.fn(),
   createPublicationAdminAuditEvent: vi.fn(),
   listPublicationAdminAuditEvents: vi.fn(),
   listPublicationReaderEntitlements: vi.fn(),
@@ -81,6 +83,8 @@ describe("paridade administrativa contextual", () => {
     dbMocks.exportPublicationEditorialData.mockResolvedValue({ format: "trama-editorial-export/v1", publication: { slug: "tutoriais-de-ia" }, content: [], templates: [], tags: [], navigation: [], paths: [], relations: [] });
     dbMocks.listPublicationMembers.mockResolvedValue([{ member: { id: 3, publicationId: 1, userId: 9, role: "editor" }, user: { id: 9, name: "Editora", email: "editora@trama.example" } }]);
     dbMocks.assignPublicationMemberRole.mockResolvedValue({ user: { id: 9, name: "Editora", email: "editora@trama.example" }, role: "editor" });
+    dbMocks.previewPublicationContentImport.mockResolvedValue({ incomingCount: 1, newCount: 1, conflicts: [] });
+    dbMocks.importPublicationContentAsDraft.mockResolvedValue({ importedCount: 1, status: "draft" });
     dbMocks.createPublicationAdminAuditEvent.mockResolvedValue({ id: 1 });
     dbMocks.listPublicationAdminAuditEvents.mockResolvedValue([{ event: { id: 1, publicationId: 1, action: "content.create", summary: "Conteúdo criado.", createdAt: new Date("2030-01-02T12:00:00.000Z") }, actor: { id: 7, name: "Editora do Trama", email: "editora@trama.example" } }]);
     dbMocks.listPublicationReaderEntitlements.mockResolvedValue([{ entitlement: { id: 1, publicationId: 1, userId: 41, level: "pro", status: "active", source: "beta" }, user: { id: 41, name: "Leitora", email: "leitora@exemplo.com" } }]);
@@ -260,6 +264,16 @@ describe("paridade administrativa contextual", () => {
     await caller.publications.assignTeamRole({ publicationSlug: "tutoriais-de-ia", email: "editora@trama.example", role: "editor" });
     expect(dbMocks.listPublicationMembers).toHaveBeenCalledWith(1);
     expect(dbMocks.assignPublicationMemberRole).toHaveBeenCalledWith(1, "editora@trama.example", "editor");
+  });
+
+  it("pré-visualiza e importa conteúdo somente como rascunho no blog selecionado", async () => {
+    const caller = appRouter.createCaller(context());
+    const packageJson = JSON.stringify({ format: "trama-editorial-export/v1", content: [{ type: "guide", title: "Guia importado de IA", slug: "guia-importado-de-ia", summary: "Resumo editorial detalhado para validar a importação.", body: "Corpo editorial suficientemente detalhado para validar a importação segura.", category: "IA", tools: "ChatGPT", level: "Inicial", duration: "10 min", artifact: "Checklist", featured: false }] });
+
+    await expect(caller.publications.previewEditorialImport({ publicationSlug: "tutoriais-de-ia", packageJson })).resolves.toMatchObject({ newCount: 1 });
+    await expect(caller.publications.applyEditorialImport({ publicationSlug: "tutoriais-de-ia", packageJson })).resolves.toMatchObject({ status: "draft" });
+    expect(dbMocks.previewPublicationContentImport).toHaveBeenCalledWith(1, expect.arrayContaining([expect.objectContaining({ slug: "guia-importado-de-ia", status: "draft" })]));
+    expect(dbMocks.importPublicationContentAsDraft).toHaveBeenCalledWith(1, expect.any(Number), expect.arrayContaining([expect.objectContaining({ slug: "guia-importado-de-ia", status: "draft" })]));
   });
 
   it("recusa a superfície administrativa global sem publicationId", async () => {

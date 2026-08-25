@@ -153,6 +153,7 @@
 - [ ] Adicionar newsletter editorial por publicação com rascunho, segmentação e histórico de campanhas.
 - [ ] Adicionar webhooks, chaves de integração e log operacional por publicação.
 - [ ] Adicionar importação e exportação editorial portável por publicação.
+- [x] Criar prévia e importação validada do pacote editorial no escopo de uma publicação.
 - [x] Criar exportação JSON do acervo editorial e configurações não sensíveis no escopo de uma publicação.
 - [ ] Adicionar analytics de ação, funil editorial e relatório por conteúdo, trilha e campanha.
 - [ ] Adicionar relatórios de audiência, crescimento de membros e desempenho de newsletter.

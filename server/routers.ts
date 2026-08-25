@@ -93,6 +93,8 @@ import {
   updateNavigationItems,
   assignPublicationMemberRole,
   listPublicationMembers,
+  previewPublicationContentImport,
+  importPublicationContentAsDraft,
 } from "./db";
 import { createHeartbeatJob, deleteHeartbeatJob, listHeartbeatJobs } from "./_core/heartbeat";
 import { getSessionCookieOptions } from "./_core/cookies";
@@ -161,6 +163,18 @@ const contentInputSchema = z.object({
   }
   if (new Date(input.scheduledFor).getTime() < Date.now() + 60_000) context.addIssue({ code: "custom", path: ["scheduledFor"], message: "O agendamento precisa estar pelo menos um minuto no futuro." });
 });
+const editorialImportEnvelopeSchema = z.object({ format: z.literal("trama-editorial-export/v1"), content: z.array(z.unknown()).min(1).max(200) });
+const parseEditorialImport = (packageJson: string) => {
+  let raw: unknown;
+  try { raw = JSON.parse(packageJson); } catch { throw new Error("O arquivo não contém um JSON válido."); }
+  const envelope = editorialImportEnvelopeSchema.safeParse(raw);
+  if (!envelope.success) throw new Error("O arquivo não segue o formato editorial exportável do Trama.");
+  return envelope.data.content.map((item, index) => {
+    const parsed = contentInputSchema.safeParse({ ...(typeof item === "object" && item ? item : {}), status: "draft", scheduledFor: null });
+    if (!parsed.success) throw new Error(`Conteúdo ${index + 1} inválido: ${parsed.error.issues[0]?.message ?? "verifique os campos."}`);
+    return { ...parsed.data, scheduledFor: null };
+  });
+};
 const navigationItemKeySchema = z.enum(NAVIGATION_ITEM_KEYS);
 const navigationUpdateSchema = z.array(z.object({
   key: navigationItemKeySchema,
@@ -490,6 +504,21 @@ export const appRouter = router({
       const publication = await getPublicationBySlug(input.publicationSlug);
       if (!publication) throw new Error("Publicação não encontrada.");
       return exportPublicationEditorialData(publication);
+    }),
+    previewEditorialImport: adminProcedure.input(z.object({ publicationSlug: publicationSlugSchema, packageJson: z.string().min(20).max(3_000_000) })).mutation(async ({ ctx, input }) => {
+      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner"]);
+      const publication = await getPublicationBySlug(input.publicationSlug);
+      if (!publication) throw new Error("Publicação não encontrada.");
+      return previewPublicationContentImport(publication.id, parseEditorialImport(input.packageJson));
+    }),
+    applyEditorialImport: adminProcedure.input(z.object({ publicationSlug: publicationSlugSchema, packageJson: z.string().min(20).max(3_000_000) })).mutation(async ({ ctx, input }) => {
+      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner"]);
+      const publication = await getPublicationBySlug(input.publicationSlug);
+      if (!publication) throw new Error("Publicação não encontrada.");
+      const content = parseEditorialImport(input.packageJson);
+      const result = await importPublicationContentAsDraft(publication.id, ctx.user.id, content);
+      await createPublicationAdminAuditEvent({ publicationId: publication.id, actorUserId: ctx.user.id, action: "editorial_import.apply", entityType: "content_batch", entityId: null, summary: `${result.importedCount} conteúdo(s) importado(s) como rascunho.` });
+      return result;
     }),
     auditTrail: adminProcedure.input(z.object({ publicationSlug: publicationSlugSchema, limit: z.number().int().min(1).max(200).optional() })).query(async ({ ctx, input }) => {
       await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor"]);

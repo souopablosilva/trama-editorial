@@ -22,6 +22,8 @@ const dbMocks = vi.hoisted(() => ({
   exportPublicationEditorialData: vi.fn(),
   getPublicationAudienceReport: vi.fn(),
   listPublicationMembers: vi.fn(),
+  previewPublicationContentImport: vi.fn(),
+  importPublicationContentAsDraft: vi.fn(),
   getContentSchedule: vi.fn(),
 }));
 const heartbeatMocks = vi.hoisted(() => ({ listHeartbeatJobs: vi.fn() }));
@@ -87,6 +89,8 @@ describe("invariantes de escala multiblog", () => {
     dbMocks.exportPublicationEditorialData.mockImplementation(async (publication: { id: number; slug: string }) => ({ format: "trama-editorial-export/v1", publication: { slug: publication.slug }, content: [{ title: `Conteúdo ${publication.id}` }], templates: [], tags: [], navigation: [], paths: [], relations: [] }));
     dbMocks.getPublicationAudienceReport.mockImplementation(async (publicationId: number) => ({ periodStart: "2030-01-01T00:00:00.000Z", totals: { subscribers: publicationId, activeSubscribers: publicationId, newSubscribersLast30Days: 0, consentedSubscribers: publicationId, unsubscribedSubscribers: 0 }, interests: [{ topic: `Tema ${publicationId}`, count: 1 }], segments: [{ id: publicationId, name: `Segmento ${publicationId}`, memberCount: 1 }], campaigns: { total: 0, byStatus: [], recipientsPrepared: 0, pendingDeliveries: 0 } }));
     dbMocks.listPublicationMembers.mockImplementation(async (publicationId: number) => [{ member: { id: publicationId, publicationId, userId: publicationId, role: "owner" }, user: { id: publicationId, email: `owner-${publicationId}@exemplo.com` } }]);
+    dbMocks.previewPublicationContentImport.mockImplementation(async (publicationId: number, items: Array<{ slug: string }>) => ({ incomingCount: items.length, newCount: items.length, conflicts: [], publicationId }));
+    dbMocks.importPublicationContentAsDraft.mockImplementation(async (publicationId: number, _userId: number, items: Array<{ slug: string }>) => ({ importedCount: items.length, status: "draft", publicationId }));
     dbMocks.getContentSchedule.mockResolvedValue({ scheduleCronTaskUid: null });
     heartbeatMocks.listHeartbeatJobs.mockResolvedValue({ jobs: [] });
     const caller = appRouter.createCaller({ user: { id: 1, role: "admin" }, req: { headers: { cookie: "app_session_id=scale" } }, res: {} } as any);
@@ -106,6 +110,7 @@ describe("invariantes de escala multiblog", () => {
       exportData: await caller.publications.exportEditorialData({ publicationSlug: publication.slug }),
       audienceReport: await caller.publications.audienceReport({ publicationSlug: publication.slug }),
       team: await caller.publications.teamMembers({ publicationSlug: publication.slug }),
+      importPreview: await caller.publications.previewEditorialImport({ publicationSlug: publication.slug, packageJson: JSON.stringify({ format: "trama-editorial-export/v1", content: [{ type: "guide", title: `Conteúdo importado ${publication.id}`, slug: `conteudo-importado-${publication.id}`, summary: "Resumo editorial importado para validar o isolamento em escala.", body: "Corpo editorial importado suficientemente detalhado para validar o isolamento em escala.", category: "IA", tools: "ChatGPT", level: "Inicial", duration: "10 min", artifact: "Checklist", featured: false }] }) }),
       schedule: await caller.publications.scheduleTasks({ publicationSlug: publication.slug }),
     })));
 
@@ -126,6 +131,7 @@ describe("invariantes de escala multiblog", () => {
       expect(response.exportData).toMatchObject({ publication: { slug: `tenant-${response.id}` }, content: [{ title: `Conteúdo ${response.id}` }] });
       expect(response.audienceReport).toMatchObject({ totals: { activeSubscribers: response.id }, interests: [{ topic: `Tema ${response.id}` }] });
       expect(response.team[0]).toMatchObject({ member: { publicationId: response.id, userId: response.id } });
+      expect(response.importPreview).toMatchObject({ publicationId: response.id, newCount: 1 });
       expect(response.schedule[0]).toMatchObject({ contentId: response.id * 100, taskState: "missing" });
     });
     expect(dbMocks.listPublicationContentForAdmin).toHaveBeenCalledTimes(240);

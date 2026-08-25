@@ -563,19 +563,20 @@ export async function getPublicationHealthSummary(publicationId: number) {
 }
 
 export async function exportPublicationEditorialData(publication: { id: number; name: string; slug: string; description: string; logoUrl?: string | null; coverImageUrl?: string | null; theme?: string | null }) {
-  const [content, templates, tags, navigation, paths] = await Promise.all([
+  const [contentIndex, templates, tags, navigation, paths] = await Promise.all([
     listPublicationContentForAdmin(publication.id),
     listPublicationTemplates(publication.id),
     listPublicationContentTags(publication.id),
     listPublicationNavigationItems(publication.id),
     listPublicationLearningPathsForAdmin(publication.id),
   ]);
-  const relations = await Promise.all(content.map(async (item) => ({ sourceContentId: item.id, items: await listPublicationContentRelationsForAdmin(publication.id, item.id) })));
+  const content = (await Promise.all(contentIndex.map((item) => getPublicationContentForAdmin(publication.id, item.id)))).filter((item): item is NonNullable<typeof item> => Boolean(item));
+  const relations = await Promise.all(content.map(async (item) => ({ sourceContentSlug: item.slug, targets: (await listPublicationContentRelationsForAdmin(publication.id, item.id)).map((relation) => ({ relationType: relation.relationType, targetContentId: relation.targetContentId })) })));
   return {
     format: "trama-editorial-export/v1",
     exportedAt: new Date().toISOString(),
     publication: { name: publication.name, slug: publication.slug, description: publication.description, logoUrl: publication.logoUrl ?? null, coverImageUrl: publication.coverImageUrl ?? null, theme: publication.theme ?? null },
-    content: content.map(({ id: _id, ...item }) => item),
+    content: content.map(({ id: _id, publicationId: _publicationId, authorUserId: _authorUserId, publishedAt: _publishedAt, createdAt: _createdAt, updatedAt: _updatedAt, scheduleCronTaskUid: _scheduleCronTaskUid, ...item }) => item),
     templates: templates.map(({ id: _id, publicationId: _publicationId, ...template }) => template),
     tags: tags.map(({ id: _id, publicationId: _publicationId, ...tag }) => tag),
     navigation: navigation.map(({ id: _id, publicationId: _publicationId, ...item }) => item),
@@ -850,6 +851,28 @@ export async function createPublicationContentItem(publicationId: number, author
   });
   const created = await db.select({ id: contentItems.id }).from(contentItems).where(and(eq(contentItems.publicationId, publicationId), eq(contentItems.slug, input.slug))).limit(1);
   return { success: true as const, id: created[0]?.id };
+}
+
+export async function previewPublicationContentImport(publicationId: number, items: Array<Pick<ContentInput, "slug" | "title">>) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const slugs = Array.from(new Set(items.map((item) => item.slug)));
+  if (slugs.length !== items.length) throw new Error("O pacote contém slugs de conteúdo duplicados.");
+  const existing = slugs.length ? await db.select({ slug: contentItems.slug, title: contentItems.title }).from(contentItems).where(and(eq(contentItems.publicationId, publicationId), inArray(contentItems.slug, slugs))) : [];
+  return { incomingCount: items.length, newCount: items.length - existing.length, conflicts: existing };
+}
+
+export async function importPublicationContentAsDraft(publicationId: number, authorUserId: number, items: ContentInput[]) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  await db.transaction(async (tx) => {
+    const slugs = items.map((item) => item.slug);
+    if (new Set(slugs).size !== slugs.length) throw new Error("O pacote contém slugs de conteúdo duplicados.");
+    const conflicts = slugs.length ? await tx.select({ slug: contentItems.slug }).from(contentItems).where(and(eq(contentItems.publicationId, publicationId), inArray(contentItems.slug, slugs))) : [];
+    if (conflicts.length) throw new Error(`Existem ${conflicts.length} slug(s) que já pertencem a esta publicação.`);
+    if (items.length) await tx.insert(contentItems).values(items.map((item) => ({ ...item, publicationId, authorUserId, status: "draft" as const, scheduledFor: null, publishedAt: null })));
+  });
+  return { importedCount: items.length, status: "draft" as const };
 }
 
 export async function getPublicationAuthor(publicationId: number, userId: number) {
