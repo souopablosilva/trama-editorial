@@ -114,6 +114,7 @@
 - [x] Formalizar a identidade Trama CMS e documentar a matriz priorizada de vinte capacidades inspiradas no Ghost.
 - [ ] Adicionar revisão versionada de conteúdo com restauração segura.
 - [ ] Criar snapshot versionado também na criação de conteúdo e validar restauração ponta a ponta de uma revisão persistida.
+- [x] Validar em transação a restauração de revisão e a rejeição de snapshots de outra publicação.
 - [x] Adicionar notas internas, comentários editoriais e tarefas de revisão por publicação.
 - [x] Permitir solicitar alterações e visualizar a tarefa de revisão atual no painel editorial contextual.
 - [ ] Adicionar autoria visível, perfis de autor e trilha de aprovação editorial.
