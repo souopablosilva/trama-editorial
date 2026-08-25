@@ -15,6 +15,7 @@ import {
   createContentTag,
   createPublicationContentTag,
   createPublication,
+  createPublicationAudienceSegment,
   createLearningPath,
   createPublicationLearningPath,
   duplicatePublicationLearningPath,
@@ -37,6 +38,8 @@ import {
   listPublicationContent,
   listPublicationContentForAdmin,
   listPublicationNewsletterSubscribers,
+  listPublicationNewsletterSubscriberPreferences,
+  listPublicationAudienceSegments,
   listPublicationTemplates,
   restoreContentRevision,
   listPublicationNavigationItems,
@@ -66,6 +69,8 @@ import {
   setContentScheduleTask,
   replaceContentRelations,
   replacePublicationContentRelations,
+  replacePublicationAudienceSegmentMembers,
+  replacePublicationNewsletterSubscriberPreferences,
   updateContentItem,
   updatePublicationNavigationItems,
   updatePublication,
@@ -82,6 +87,15 @@ import { adminProcedure, protectedProcedure, publicProcedure, router } from "./_
 import { storagePut } from "./storage";
 
 const emailSchema = z.string().trim().toLowerCase().email("Informe um e-mail válido.");
+const publicationSlugSchema = z.string().trim().min(1).max(120);
+const newsletterPreferenceSchema = z.object({
+  topic: z.string().trim().min(2).max(100),
+  frequency: z.enum(["weekly", "important", "all"]),
+});
+const audienceSegmentSchema = z.object({
+  name: z.string().trim().min(2).max(120),
+  description: z.string().trim().max(2000).optional(),
+});
 const contentTypeSchema = z.enum(["news", "guide", "workflow"]);
 const contentStatusSchema = z.enum(["draft", "scheduled", "published", "archived"]);
 const contentInputSchema = z.object({
@@ -372,12 +386,48 @@ export const appRouter = router({
         };
       }));
     }),
-    adminAudience: adminProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(120) })).query(async ({ ctx, input }) => {
+    adminAudience: adminProcedure.input(z.object({ publicationSlug: publicationSlugSchema })).query(async ({ ctx, input }) => {
       await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor"]);
       const publication = await getPublicationBySlug(input.publicationSlug);
-      if (!publication) return { teamLeads: [], subscribers: [] };
-      const [teamLeads, subscribers] = await Promise.all([listPublicationTeamInterestLeads(publication.id), listPublicationNewsletterSubscribers(publication.id)]);
-      return { teamLeads, subscribers };
+      if (!publication) return { teamLeads: [], subscribers: [], segments: [], preferences: [] };
+      const [teamLeads, subscribers, segments, preferences] = await Promise.all([
+        listPublicationTeamInterestLeads(publication.id),
+        listPublicationNewsletterSubscribers(publication.id),
+        listPublicationAudienceSegments(publication.id),
+        listPublicationNewsletterSubscriberPreferences(publication.id),
+      ]);
+      return { teamLeads, subscribers, segments, preferences };
+    }),
+    createAudienceSegment: adminProcedure.input(z.object({ publicationSlug: publicationSlugSchema, segment: audienceSegmentSchema })).mutation(async ({ ctx, input }) => {
+      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor"]);
+      const publication = await getPublicationBySlug(input.publicationSlug);
+      if (!publication) throw new Error("Publicação não encontrada.");
+      return createPublicationAudienceSegment(publication.id, input.segment);
+    }),
+    replaceAudienceSegmentMembers: adminProcedure.input(z.object({
+      publicationSlug: publicationSlugSchema,
+      segmentId: z.number().int().positive(),
+      subscriberIds: z.array(z.number().int().positive()).max(500).superRefine((subscriberIds, ctx) => {
+        if (new Set(subscriberIds).size !== subscriberIds.length) ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Assinantes duplicados não são permitidos." });
+      }),
+    })).mutation(async ({ ctx, input }) => {
+      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor"]);
+      const publication = await getPublicationBySlug(input.publicationSlug);
+      if (!publication) throw new Error("Publicação não encontrada.");
+      return replacePublicationAudienceSegmentMembers(publication.id, input.segmentId, input.subscriberIds);
+    }),
+    replaceNewsletterSubscriberPreferences: adminProcedure.input(z.object({
+      publicationSlug: publicationSlugSchema,
+      subscriberId: z.number().int().positive(),
+      preferences: z.array(newsletterPreferenceSchema).max(30).superRefine((preferences, ctx) => {
+        const topics = preferences.map((preference) => preference.topic.toLocaleLowerCase("pt-BR"));
+        if (new Set(topics).size !== topics.length) ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Tópicos duplicados não são permitidos." });
+      }),
+    })).mutation(async ({ ctx, input }) => {
+      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor"]);
+      const publication = await getPublicationBySlug(input.publicationSlug);
+      if (!publication) throw new Error("Publicação não encontrada.");
+      return replacePublicationNewsletterSubscriberPreferences(publication.id, input.subscriberId, input.preferences);
     }),
     createContent: adminProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(120), content: contentInputSchema })).mutation(async ({ ctx, input }) => {
       await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor", "author"]);

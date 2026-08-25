@@ -8,7 +8,7 @@ Este mapa registra o estado do modelo multiblog e orienta as próximas extensõe
 | Conteúdo e SEO | `contentItems`, `contentTemplates` | `contentItems.publicationId` | News, guias, workflows, SEO, canônico, social, agenda e templates | Checklist de publicação e validação de links |
 | Governança | `contentRevisions`, `editorialNotes`, `editorialReviews` | `publicationId` e `contentItemId` | Snapshots, notas, pedido e aprovação de revisão | Restauração explícita de revisão e atribuição pública de autoria |
 | Descoberta | `contentRelations`, `learningPaths`, `learningPathItems`, `contentTags`, `siteNavigationItems` | A publicação é validada nos itens de origem e destino | Relações, próxima leitura, trilhas, taxonomia e navegação | Arquivos por tag/autora e recomendações com sinal de leitura |
-| Audiência | `newsletterSubscribers`, `teamInterestLeads`, `readerLibraryItems` | `publicationId` | Inscrição, leads de equipe e biblioteca pessoal com ação de salvar e rota pública contextual | Preferências, segmentos, campanhas e métricas de envio |
+| Audiência | `newsletterSubscribers`, `newsletterSubscriberPreferences`, `audienceSegments`, `audienceSegmentMembers`, `teamInterestLeads`, `readerLibraryItems` | `publicationId` em todas as entidades e validação de assinante/segmento no mesmo escopo | Inscrição, leads de equipe, biblioteca pessoal, preferências temáticas/frequência e segmentos manuais por publicação | Opt-in público de interesses, campanhas e métricas de envio |
 
 ## Dependências das próximas extensões
 
@@ -16,7 +16,7 @@ Este mapa registra o estado do modelo multiblog e orienta as próximas extensõe
 | --- | --- | --- | --- |
 | Analytics editorial | `contentEvents`, `publicationMetricRollups` | `contentItems`, `publications` | Eventos incluem `publicationId`; agregações nunca combinam blogs sem filtro explícito. |
 | Camada Pro | `publicationPlans`, `contentAccessRules`, `readerEntitlements` | `publications`, `contentItems`, `users` | Acesso deve ser decidido por publicação e pelo vínculo do leitor. |
-| Newsletter segmentada | `subscriberInterests`, `audienceSegments`, `newsletterCampaigns`, `campaignDeliveries` | `newsletterSubscribers`, `publications` | Segmentos e campanhas são inteiramente contextuais. |
+| Newsletter segmentada | `newsletterCampaigns`, `campaignDeliveries` | `newsletterSubscribers`, `newsletterSubscriberPreferences`, `audienceSegments`, `publications` | Preferências e membros são validados contra `publicationId` antes da escrita; campanhas futuras devem usar a mesma chave, sem associação cross-publication. |
 | Autoria pública | `authorProfiles` ou extensão de `publicationMembers` | `users`, `publicationMembers` | Um perfil pode variar por publicação; não usar dados globais como fallback. |
 | Integrações e auditoria | `publicationApiKeys`, `webhookEndpoints`, `adminAuditEvents` | `publications`, `users` | Segredos e logs precisam portar `publicationId` e ator responsável. |
 

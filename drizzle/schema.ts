@@ -62,6 +62,39 @@ export const newsletterSubscribers = mysqlTable("newsletterSubscribers", {
 
 export type NewsletterSubscriber = typeof newsletterSubscribers.$inferSelect;
 
+/** Newsletter topics and desired cadence chosen by each subscriber within one publication. */
+export const newsletterSubscriberPreferences = mysqlTable("newsletterSubscriberPreferences", {
+  id: int("id").autoincrement().primaryKey(),
+  publicationId: int("publicationId").notNull(),
+  subscriberId: int("subscriberId").notNull(),
+  topic: varchar("topic", { length: 100 }).notNull(),
+  frequency: mysqlEnum("frequency", ["weekly", "important", "all"]).default("weekly").notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, (table) => [uniqueIndex("newsletter_preferences_publication_subscriber_topic_unique").on(table.publicationId, table.subscriberId, table.topic), index("newsletter_preferences_publication_topic_idx").on(table.publicationId, table.topic)]);
+
+/** Named editorial audience groups, always scoped to a single publication. */
+export const audienceSegments = mysqlTable("audienceSegments", {
+  id: int("id").autoincrement().primaryKey(),
+  publicationId: int("publicationId").notNull(),
+  name: varchar("name", { length: 120 }).notNull(),
+  description: text("description"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, (table) => [uniqueIndex("audience_segments_publication_name_unique").on(table.publicationId, table.name), index("audience_segments_publication_created_idx").on(table.publicationId, table.createdAt)]);
+
+/** Explicit membership allows a subscriber to participate in segments from their own publication only. */
+export const audienceSegmentMembers = mysqlTable("audienceSegmentMembers", {
+  id: int("id").autoincrement().primaryKey(),
+  publicationId: int("publicationId").notNull(),
+  segmentId: int("segmentId").notNull(),
+  subscriberId: int("subscriberId").notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, (table) => [uniqueIndex("audience_segment_members_publication_segment_subscriber_unique").on(table.publicationId, table.segmentId, table.subscriberId), index("audience_segment_members_publication_subscriber_idx").on(table.publicationId, table.subscriberId)]);
+
+export type NewsletterSubscriberPreference = typeof newsletterSubscriberPreferences.$inferSelect;
+export type AudienceSegment = typeof audienceSegments.$inferSelect;
+
 /** Contact requests from companies interested in a team offering. */
 export const teamInterestLeads = mysqlTable("teamInterestLeads", {
   id: int("id").autoincrement().primaryKey(),

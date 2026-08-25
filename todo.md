@@ -103,6 +103,7 @@
 - [ ] Construir analytics de ação no conteúdo e relatórios editoriais no backoffice.
 - [ ] Implementar contas, benefícios Pro, níveis de acesso e permissões de equipe.
 - [ ] Criar newsletter segmentada por interesse, opt-in e campanhas editoriais.
+- [x] Adicionar preferências de newsletter e segmentos de audiência isolados por publicação.
 - [ ] Testar, publicar e sincronizar cada etapa do pacote de evolução no GitHub.
 - [x] Definir o modelo multiblog com publicação, membros, papéis e isolamento de dados por publicationId.
 - [x] Criar a publicação Tutoriais de IA e migrar o acervo, páginas e configurações atuais sem perda de dados.

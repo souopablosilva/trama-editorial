@@ -19,6 +19,9 @@ const dbMocks = vi.hoisted(() => ({
   restoreContentRevision: vi.fn(),
   createNewsletterSubscriber: vi.fn(),
   createTeamInterestLead: vi.fn(),
+  createPublicationAudienceSegment: vi.fn(),
+  replacePublicationAudienceSegmentMembers: vi.fn(),
+  replacePublicationNewsletterSubscriberPreferences: vi.fn(),
 }));
 const heartbeatMocks = vi.hoisted(() => ({ deleteHeartbeatJob: vi.fn(), listHeartbeatJobs: vi.fn() }));
 
@@ -53,6 +56,9 @@ describe("paridade administrativa contextual", () => {
     dbMocks.restoreContentRevision.mockResolvedValue({ success: true });
     dbMocks.createNewsletterSubscriber.mockResolvedValue({ status: "created" });
     dbMocks.createTeamInterestLead.mockResolvedValue({ success: true });
+    dbMocks.createPublicationAudienceSegment.mockResolvedValue({ id: 11, publicationId: 1, name: "Leitores recorrentes", memberCount: 0, subscriberIds: [] });
+    dbMocks.replacePublicationAudienceSegmentMembers.mockResolvedValue([]);
+    dbMocks.replacePublicationNewsletterSubscriberPreferences.mockResolvedValue([]);
     heartbeatMocks.listHeartbeatJobs.mockResolvedValue({ jobs: [{ taskUid: "task-21", isEnable: true, nextExecutionAt: "2030-01-02T12:00:00.000Z" }] });
   });
 
@@ -138,6 +144,27 @@ describe("paridade administrativa contextual", () => {
 
     expect(dbMocks.createNewsletterSubscriber).toHaveBeenCalledWith(1, { email: "leitor@exemplo.com", source: "homepage" });
     expect(dbMocks.createTeamInterestLead).toHaveBeenCalledWith(1, expect.objectContaining({ email: "equipe@exemplo.com", company: "Trama" }));
+  });
+
+  it("encaminha segmentos, membros e preferências somente para a publicação selecionada", async () => {
+    const caller = appRouter.createCaller(context());
+
+    await caller.publications.createAudienceSegment({ publicationSlug: "tutoriais-de-ia", segment: { name: "Leitores recorrentes", description: "Preferem a edição semanal" } });
+    await caller.publications.replaceAudienceSegmentMembers({ publicationSlug: "tutoriais-de-ia", segmentId: 11, subscriberIds: [101, 102] });
+    await caller.publications.replaceNewsletterSubscriberPreferences({ publicationSlug: "tutoriais-de-ia", subscriberId: 101, preferences: [{ topic: "workflows", frequency: "weekly" }] });
+
+    expect(dbMocks.createPublicationAudienceSegment).toHaveBeenCalledWith(1, { name: "Leitores recorrentes", description: "Preferem a edição semanal" });
+    expect(dbMocks.replacePublicationAudienceSegmentMembers).toHaveBeenCalledWith(1, 11, [101, 102]);
+    expect(dbMocks.replacePublicationNewsletterSubscriberPreferences).toHaveBeenCalledWith(1, 101, [{ topic: "workflows", frequency: "weekly" }]);
+  });
+
+  it("rejeita ids duplicados antes de atingir a escrita contextual de audiência", async () => {
+    const caller = appRouter.createCaller(context());
+
+    await expect(caller.publications.replaceAudienceSegmentMembers({ publicationSlug: "tutoriais-de-ia", segmentId: 11, subscriberIds: [101, 101] })).rejects.toThrow(/duplicados/i);
+    await expect(caller.publications.replaceNewsletterSubscriberPreferences({ publicationSlug: "tutoriais-de-ia", subscriberId: 101, preferences: [{ topic: "workflows", frequency: "weekly" }, { topic: "WORKFLOWS", frequency: "all" }] })).rejects.toThrow(/duplicados/i);
+    expect(dbMocks.replacePublicationAudienceSegmentMembers).not.toHaveBeenCalled();
+    expect(dbMocks.replacePublicationNewsletterSubscriberPreferences).not.toHaveBeenCalled();
   });
 
   it("recusa a superfície administrativa global sem publicationId", async () => {

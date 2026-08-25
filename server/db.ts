@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, isNull, like, lte, or } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, like, lte, or } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
 import {
   contentItems,
@@ -6,6 +6,8 @@ import {
   contentRevisions,
   contentTags,
   contentTemplates,
+  audienceSegmentMembers,
+  audienceSegments,
   editorialNotes,
   editorialReviews,
   ContentItem,
@@ -13,6 +15,7 @@ import {
   learningPathItems,
   learningPaths,
   newsletterSubscribers,
+  newsletterSubscriberPreferences,
   publicationMembers,
   publications,
   readerLibraryItems,
@@ -884,6 +887,61 @@ export async function listPublicationNewsletterSubscribers(publicationId: number
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível no momento.");
   return db.select().from(newsletterSubscribers).where(eq(newsletterSubscribers.publicationId, publicationId)).orderBy(desc(newsletterSubscribers.createdAt));
+}
+
+export async function listPublicationAudienceSegments(publicationId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const [segments, members] = await Promise.all([
+    db.select().from(audienceSegments).where(eq(audienceSegments.publicationId, publicationId)).orderBy(desc(audienceSegments.createdAt)),
+    db.select({ segmentId: audienceSegmentMembers.segmentId, subscriberId: audienceSegmentMembers.subscriberId }).from(audienceSegmentMembers).where(eq(audienceSegmentMembers.publicationId, publicationId)),
+  ]);
+  const membersBySegment = new Map<number, number[]>();
+  for (const member of members) membersBySegment.set(member.segmentId, [...(membersBySegment.get(member.segmentId) ?? []), member.subscriberId]);
+  return segments.map((segment) => ({ ...segment, memberCount: membersBySegment.get(segment.id)?.length ?? 0, subscriberIds: membersBySegment.get(segment.id) ?? [] }));
+}
+
+export async function createPublicationAudienceSegment(publicationId: number, input: { name: string; description?: string }) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  await db.insert(audienceSegments).values({ publicationId, name: input.name, description: input.description?.trim() || null });
+  const created = await db.select().from(audienceSegments).where(and(eq(audienceSegments.publicationId, publicationId), eq(audienceSegments.name, input.name))).limit(1);
+  if (!created[0]) throw new Error("Não foi possível criar o segmento.");
+  return { ...created[0], memberCount: 0, subscriberIds: [] };
+}
+
+export async function replacePublicationAudienceSegmentMembers(publicationId: number, segmentId: number, subscriberIds: number[]) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  await db.transaction(async (tx) => {
+    const segment = await tx.select({ id: audienceSegments.id }).from(audienceSegments).where(and(eq(audienceSegments.id, segmentId), eq(audienceSegments.publicationId, publicationId))).limit(1);
+    if (!segment[0]) throw new Error("Segmento não encontrado nesta publicação.");
+    if (subscriberIds.length) {
+      const subscribers = await tx.select({ id: newsletterSubscribers.id }).from(newsletterSubscribers).where(and(eq(newsletterSubscribers.publicationId, publicationId), inArray(newsletterSubscribers.id, subscriberIds)));
+      if (subscribers.length !== subscriberIds.length) throw new Error("Um ou mais assinantes não pertencem a esta publicação.");
+    }
+    await tx.delete(audienceSegmentMembers).where(and(eq(audienceSegmentMembers.publicationId, publicationId), eq(audienceSegmentMembers.segmentId, segmentId)));
+    if (subscriberIds.length) await tx.insert(audienceSegmentMembers).values(subscriberIds.map((subscriberId) => ({ publicationId, segmentId, subscriberId })));
+  });
+  return listPublicationAudienceSegments(publicationId);
+}
+
+export async function listPublicationNewsletterSubscriberPreferences(publicationId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  return db.select().from(newsletterSubscriberPreferences).where(eq(newsletterSubscriberPreferences.publicationId, publicationId)).orderBy(asc(newsletterSubscriberPreferences.topic));
+}
+
+export async function replacePublicationNewsletterSubscriberPreferences(publicationId: number, subscriberId: number, preferences: Array<{ topic: string; frequency: "weekly" | "important" | "all" }>) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  await db.transaction(async (tx) => {
+    const subscriber = await tx.select({ id: newsletterSubscribers.id }).from(newsletterSubscribers).where(and(eq(newsletterSubscribers.id, subscriberId), eq(newsletterSubscribers.publicationId, publicationId))).limit(1);
+    if (!subscriber[0]) throw new Error("Assinante não encontrado nesta publicação.");
+    await tx.delete(newsletterSubscriberPreferences).where(and(eq(newsletterSubscriberPreferences.publicationId, publicationId), eq(newsletterSubscriberPreferences.subscriberId, subscriberId)));
+    if (preferences.length) await tx.insert(newsletterSubscriberPreferences).values(preferences.map((preference) => ({ publicationId, subscriberId, ...preference })));
+  });
+  return listPublicationNewsletterSubscriberPreferences(publicationId);
 }
 
 export async function listPublicNavigationItems() {
