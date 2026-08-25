@@ -121,6 +121,7 @@
 - [x] Exibir um bloco de perfil de autora no detalhe público, com nome, papel contextual e metadados editoriais apropriados.
 - [x] Adicionar cobertura e validação visual do bloco público de autora no detalhe de conteúdo.
 - [ ] Adicionar templates de conteúdo e duplicação de posts, páginas e trilhas.
+- [x] Permitir duplicar um conteúdo existente como rascunho no mesmo blog, preservando autoria e isolamento contextual.
 - [x] Adicionar validação de links, checklist de publicação e alertas de qualidade editorial.
 - [x] Exibir checklist de publicação e alertas de links no editor contextual antes de salvar ou publicar.
 - [x] Adicionar SEO por conteúdo, canônico, metadados sociais e prévia de compartilhamento.

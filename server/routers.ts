@@ -368,6 +368,38 @@ export const appRouter = router({
       if (snapshot) await createContentRevision({ publicationId: publication.id, contentItemId: content.id, snapshot: JSON.stringify(snapshot), authorUserId: ctx.user.id, changeNote: "Criação editorial" });
       return content;
     }),
+    duplicateContent: adminProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(120), contentId: z.number().int().positive() })).mutation(async ({ ctx, input }) => {
+      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor", "author"]);
+      const publication = await getPublicationBySlug(input.publicationSlug);
+      if (!publication) throw new Error("Publicação não encontrada.");
+      const source = await getPublicationContentForAdmin(publication.id, input.contentId);
+      if (!source) throw new Error("Conteúdo não encontrado nesta publicação.");
+      const title = `${source.title} (cópia)`;
+      const content = await createPublicationContentItem(publication.id, ctx.user.id, {
+        type: source.type,
+        status: "draft",
+        title,
+        slug: `${source.slug}-copia-${Date.now().toString(36)}`.slice(0, 255),
+        summary: source.summary,
+        body: source.body,
+        richContent: source.richContent ?? "",
+        category: source.category,
+        tools: source.tools,
+        level: source.level,
+        duration: source.duration,
+        artifact: source.artifact,
+        promptContent: source.promptContent ?? "",
+        skillContent: source.skillContent ?? "",
+        toolOptions: source.toolOptions ?? "",
+        tags: source.tags,
+        qaChecklist: source.qaChecklist ?? "",
+        featured: false,
+        scheduledFor: null,
+      });
+      const snapshot = await getPublicationContentForAdmin(publication.id, content.id);
+      if (snapshot) await createContentRevision({ publicationId: publication.id, contentItemId: content.id, snapshot: JSON.stringify(snapshot), authorUserId: ctx.user.id, changeNote: "Duplicação editorial" });
+      return content;
+    }),
     contentForAdmin: adminProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(120), contentId: z.number().int().positive() })).query(async ({ ctx, input }) => {
       await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor", "author"]);
       const publication = await getPublicationBySlug(input.publicationSlug);

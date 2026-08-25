@@ -76,6 +76,18 @@ describe("paridade administrativa contextual", () => {
     expect(dbMocks.createContentRevision).toHaveBeenCalledWith(expect.objectContaining({ publicationId: 1, contentItemId: 31, authorUserId: 7, changeNote: "Criação editorial", snapshot: expect.stringContaining("Novo guia") }));
   });
 
+  it("duplica conteúdo como rascunho com autoria contextual no mesmo blog", async () => {
+    const source = { id: 21, publicationId: 1, type: "guide", status: "published", title: "Guia original", slug: "guia-original", summary: "Resumo", body: "Corpo", richContent: "", category: "Prática", tools: "ChatGPT", level: "Iniciante", duration: "5 min", artifact: "Checklist", promptContent: "", skillContent: "", toolOptions: "", tags: "", qaChecklist: "", featured: true };
+    dbMocks.getPublicationContentForAdmin.mockResolvedValueOnce(source).mockResolvedValueOnce({ ...source, id: 32, title: "Guia original (cópia)", status: "draft" });
+    dbMocks.createPublicationContentItem.mockResolvedValue({ id: 32, publicationId: 1 });
+    const caller = appRouter.createCaller(context());
+
+    await expect(caller.publications.duplicateContent({ publicationSlug: "tutoriais-de-ia", contentId: 21 })).resolves.toMatchObject({ id: 32 });
+
+    expect(dbMocks.createPublicationContentItem).toHaveBeenCalledWith(1, 7, expect.objectContaining({ status: "draft", title: "Guia original (cópia)", slug: expect.stringMatching(/^guia-original-copia-/), featured: false }));
+    expect(dbMocks.createContentRevision).toHaveBeenCalledWith(expect.objectContaining({ publicationId: 1, contentItemId: 32, authorUserId: 7, changeNote: "Duplicação editorial" }));
+  });
+
   it("restaura uma revisão somente dentro da publicação e do conteúdo selecionados", async () => {
     const caller = appRouter.createCaller(context());
     await expect(caller.publications.restoreRevision({ publicationSlug: "tutoriais-de-ia", contentId: 21, revisionId: 9 })).resolves.toEqual({ success: true });

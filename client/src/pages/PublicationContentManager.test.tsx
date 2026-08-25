@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   archive: vi.fn(),
+  duplicate: vi.fn(),
   invalidate: vi.fn(),
   publication: { data: { id: 30001, name: "O café que te dei" }, isLoading: false },
   content: { data: [
@@ -19,6 +20,7 @@ vi.mock("@/lib/trpc", () => ({
       getBySlug: { useQuery: () => mocks.publication },
       adminContent: { useQuery: () => mocks.content },
       archiveContent: { useMutation: () => ({ mutate: mocks.archive, isPending: false }) },
+      duplicateContent: { useMutation: () => ({ mutate: mocks.duplicate, isPending: false }) },
     },
     useUtils: () => ({ publications: { adminContent: { invalidate: mocks.invalidate } } }),
   },
@@ -45,6 +47,8 @@ describe("PublicationContentManager", () => {
     expect(screen.queryByText("Rascunho do Café")).not.toBeInTheDocument();
 
     await user.selectOptions(screen.getByLabelText("Tipo"), "all");
+    await user.click(screen.getByRole("button", { name: "Duplicar Rascunho do Café" }));
+    expect(mocks.duplicate).toHaveBeenCalledWith({ publicationSlug: "o-cafe-que-te-dei", contentId: 41 });
     await user.click(screen.getByRole("button", { name: "Arquivar Rascunho do Café" }));
     expect(mocks.archive).toHaveBeenCalledWith({ publicationSlug: "o-cafe-que-te-dei", contentId: 41 });
   });
