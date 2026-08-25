@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ track: vi.fn(), login: vi.fn(), content: { data: { id: 9, title: "O gesto de coar", slug: "o-gesto-de-coar", type: "news", category: "Cafés", summary: "Uma leitura.", duration: "5 min", body: "Conteúdo", richContent: "" }, isLoading: false, isSuccess: true }, preview: { data: undefined, isLoading: false } }));
+const mocks = vi.hoisted(() => ({ track: vi.fn(), login: vi.fn(), content: { data: { id: 9, title: "O gesto de coar", slug: "o-gesto-de-coar", type: "news", category: "Cafés", summary: "Uma leitura.", duration: "5 min", body: "Conteúdo", richContent: "", author: { id: 17, name: "Helena Café", role: "author" } }, isLoading: false, isSuccess: true }, preview: { data: undefined, isLoading: false } }));
 vi.mock("@/lib/documentMeta", () => ({ useDocumentMeta: vi.fn() }));
 vi.mock("@/const", () => ({ startLogin: mocks.login }));
 vi.mock("@/lib/trpc", () => ({ trpc: { publications: {
@@ -16,7 +16,7 @@ vi.mock("@/lib/trpc", () => ({ trpc: { publications: {
 import PublicationContentDetail from "./PublicationContentDetail";
 
 describe("PublicationContentDetail", () => {
-  beforeEach(() => { mocks.track.mockReset(); mocks.login.mockReset(); mocks.content = { data: { id: 9, title: "O gesto de coar", slug: "o-gesto-de-coar", type: "news", category: "Cafés", summary: "Uma leitura.", duration: "5 min", body: "Conteúdo", richContent: "" }, isLoading: false, isSuccess: true }; mocks.preview = { data: undefined, isLoading: false }; window.history.pushState({}, "", "/p/o-cafe-que-te-dei/conteudo/o-gesto-de-coar"); });
+  beforeEach(() => { mocks.track.mockReset(); mocks.login.mockReset(); mocks.content = { data: { id: 9, title: "O gesto de coar", slug: "o-gesto-de-coar", type: "news", category: "Cafés", summary: "Uma leitura.", duration: "5 min", body: "Conteúdo", richContent: "", author: { id: 17, name: "Helena Café", role: "author" } }, isLoading: false, isSuccess: true }; mocks.preview = { data: undefined, isLoading: false }; window.history.pushState({}, "", "/p/o-cafe-que-te-dei/conteudo/o-gesto-de-coar"); });
 
   it("registra leitura e abertura de recomendação com o slug da publicação", () => {
     render(<PublicationContentDetail />);
@@ -24,6 +24,8 @@ describe("PublicationContentDetail", () => {
     expect(mocks.track).toHaveBeenCalledWith(expect.objectContaining({ publicationSlug: "o-cafe-que-te-dei", contentId: 9, eventType: "view" }));
     fireEvent.click(screen.getByRole("button", { name: /a pausa/i }));
     expect(mocks.track).toHaveBeenCalledWith(expect.objectContaining({ publicationSlug: "o-cafe-que-te-dei", contentId: 11, eventType: "related_open" }));
+    fireEvent.click(screen.getByRole("button", { name: "Ver arquivo de Helena Café" }));
+    expect(window.location.pathname).toBe("/p/o-cafe-que-te-dei/autora/17");
   });
 
   it("mostra gate contextual de conteúdo Pro sem renderizar o corpo restrito", () => {
