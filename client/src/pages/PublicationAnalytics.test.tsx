@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   auth: { user: { role: "admin" }, loading: false, isAuthenticated: true },
   publication: { data: { id: 30001, name: "O café que te dei" }, isLoading: false },
-  analytics: { data: { totals: { views: 21, relatedOpens: 5, librarySaves: 3 }, funnel: { viewEvents: 21, relatedOpenEvents: 5, librarySaveEvents: 3, actionEvents: 8, actionRate: 0.381, librarySaveRate: 0.143 }, topContent: [{ content: { id: 8, title: "O gesto de coar", type: "news", slug: "o-gesto-de-coar" }, views: 13, relatedOpens: 4, librarySaves: 2, actionCount: 6, actionRate: 0.462, librarySaveRate: 0.154 }] }, isLoading: false },
+  analytics: { data: { totals: { views: 21, relatedOpens: 5, librarySaves: 3 }, funnel: { viewEvents: 21, relatedOpenEvents: 5, librarySaveEvents: 3, actionEvents: 8, actionRate: 0.381, librarySaveRate: 0.143 }, topContent: [{ content: { id: 8, title: "O gesto de coar", type: "news", slug: "o-gesto-de-coar" }, views: 13, relatedOpens: 4, librarySaves: 2, actionCount: 6, actionRate: 0.462, librarySaveRate: 0.154 }], pathMetrics: [{ path: { id: 4, title: "Rituais de café", slug: "rituais-de-cafe", status: "published" }, contentCount: 2, views: 17, relatedOpens: 4, librarySaves: 3, actionCount: 7, actionRate: 0.412 }] }, isLoading: false },
 }));
 
 vi.mock("@/lib/trpc", () => ({ trpc: { publications: { getBySlug: { useQuery: () => mocks.publication }, editorialAnalytics: { useQuery: () => mocks.analytics } } } }));
@@ -26,6 +26,9 @@ describe("PublicationAnalytics", () => {
     expect(screen.getByText("38.1% de ações por leitura")).toBeInTheDocument();
     expect(screen.getByText("O gesto de coar")).toBeInTheDocument();
     expect(screen.getByText("46.2% ação")).toBeInTheDocument();
+    expect(screen.getByText("Desempenho por trilha")).toBeInTheDocument();
+    expect(screen.getByText("Rituais de café")).toBeInTheDocument();
+    expect(screen.getByText("41.2% ação")).toBeInTheDocument();
     expect(screen.queryByText("Guia de automação externo")).not.toBeInTheDocument();
   });
 

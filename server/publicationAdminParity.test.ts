@@ -87,7 +87,7 @@ describe("paridade administrativa contextual", () => {
     dbMocks.createPublicationNewsletterCampaign.mockResolvedValue({ id: 15, publicationId: 1, title: "Boletim", recipientCount: 0, pendingCount: 0 });
     dbMocks.preparePublicationNewsletterCampaignRecipients.mockResolvedValue({ campaignId: 15, preparedCount: 2 });
     dbMocks.createPublicationContentEvent.mockResolvedValue({ success: true });
-    dbMocks.getPublicationEditorialAnalytics.mockResolvedValue({ totals: { views: 3, relatedOpens: 1, librarySaves: 1 }, topContent: [] });
+    dbMocks.getPublicationEditorialAnalytics.mockResolvedValue({ totals: { views: 3, relatedOpens: 1, librarySaves: 1 }, topContent: [], pathMetrics: [{ path: { id: 6, title: "Trilha contextual", slug: "trilha-contextual", status: "published" }, contentCount: 2, views: 3, relatedOpens: 1, librarySaves: 1, actionCount: 2, actionRate: 0.6667 }] });
     dbMocks.getPublicationHealthSummary.mockResolvedValue({ status: "healthy", content: { total: 3, published: 2, drafts: 1, scheduled: 0 }, audience: { activeSubscribers: 12, campaignDrafts: 1, pendingDeliveries: 0 }, lastAuditAt: null, alerts: [] });
     dbMocks.getPublicationAudienceReport.mockResolvedValue({ periodStart: "2030-01-01T00:00:00.000Z", totals: { subscribers: 12, activeSubscribers: 10, newSubscribersLast30Days: 3, consentedSubscribers: 9, unsubscribedSubscribers: 2 }, interests: [{ topic: "IA aplicada", count: 6 }], segments: [{ id: 4, name: "Leitores Pro", memberCount: 5 }], campaigns: { total: 1, byStatus: [{ status: "draft", count: 1 }], recipientsPrepared: 5, pendingDeliveries: 5 } });
     dbMocks.exportPublicationEditorialData.mockResolvedValue({ format: "trama-editorial-export/v1", publication: { slug: "tutoriais-de-ia" }, content: [], templates: [], tags: [], navigation: [], paths: [], relations: [] });
@@ -246,7 +246,7 @@ describe("paridade administrativa contextual", () => {
     const caller = appRouter.createCaller(context());
 
     await expect(caller.publications.trackContentEvent({ publicationSlug: "tutoriais-de-ia", contentId: 21, eventType: "view", sessionKey: "sessao-editorial" })).resolves.toEqual({ success: true });
-    await expect(caller.publications.editorialAnalytics({ publicationSlug: "tutoriais-de-ia" })).resolves.toMatchObject({ totals: { views: 3 } });
+    await expect(caller.publications.editorialAnalytics({ publicationSlug: "tutoriais-de-ia" })).resolves.toMatchObject({ totals: { views: 3 }, pathMetrics: [{ path: { id: 6, title: "Trilha contextual" } }] });
 
     expect(dbMocks.createPublicationContentEvent).toHaveBeenCalledWith(1, 21, "view", "sessao-editorial");
     expect(dbMocks.getPublicationEditorialAnalytics).toHaveBeenCalledWith(1);

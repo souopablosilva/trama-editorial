@@ -534,7 +534,7 @@ export const appRouter = router({
     editorialAnalytics: adminProcedure.input(z.object({ publicationSlug: publicationSlugSchema })).query(async ({ ctx, input }) => {
       await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor", "author"]);
       const publication = await getPublicationBySlug(input.publicationSlug);
-      return publication ? getPublicationEditorialAnalytics(publication.id) : { totals: { views: 0, relatedOpens: 0, librarySaves: 0 }, funnel: { viewEvents: 0, relatedOpenEvents: 0, librarySaveEvents: 0, actionEvents: 0, actionRate: 0, librarySaveRate: 0 }, topContent: [] };
+      return publication ? getPublicationEditorialAnalytics(publication.id) : { totals: { views: 0, relatedOpens: 0, librarySaves: 0 }, funnel: { viewEvents: 0, relatedOpenEvents: 0, librarySaveEvents: 0, actionEvents: 0, actionRate: 0, librarySaveRate: 0 }, topContent: [], pathMetrics: [] };
     }),
     healthSummary: adminProcedure.input(z.object({ publicationSlug: publicationSlugSchema })).query(async ({ ctx, input }) => {
       await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor", "author"]);

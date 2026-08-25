@@ -159,6 +159,7 @@
 - [x] Criar prévia e importação validada do pacote editorial no escopo de uma publicação.
 - [x] Criar exportação JSON do acervo editorial e configurações não sensíveis no escopo de uma publicação.
 - [ ] Adicionar analytics de ação, funil editorial e relatório por conteúdo, trilha e campanha.
+- [x] Agregar leituras e ações de conteúdos pertencentes a cada trilha no escopo da publicação.
 - [x] Criar funil de leitura, recomendação e salvamento por conteúdo no escopo de cada publicação.
 - [ ] Adicionar relatórios de audiência, crescimento de membros e desempenho de newsletter.
 - [x] Criar resumo de crescimento, interesses, segmentos e filas de campanha no escopo de cada publicação.
