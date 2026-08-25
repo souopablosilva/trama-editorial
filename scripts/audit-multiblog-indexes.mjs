@@ -48,6 +48,11 @@ const checks = [
     expectedIndex: "reader_entitlements_publication_status_level_idx",
     sql: "EXPLAIN SELECT userId FROM readerEntitlements WHERE publicationId = 1 AND status = 'active' AND level = 'pro'",
   },
+  {
+    name: "auditoria administrativa",
+    expectedIndex: "admin_audit_events_publication_created_idx",
+    sql: "EXPLAIN SELECT id, action, summary FROM adminAuditEvents WHERE publicationId = 1 ORDER BY createdAt DESC LIMIT 80",
+  },
 ];
 
 const connection = await mysql.createConnection(databaseUrl);

@@ -1,6 +1,7 @@
 import { and, asc, count, desc, eq, gt, inArray, isNull, like, lte, or } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
 import {
+  adminAuditEvents,
   contentItems,
   contentEvents,
   contentRelations,
@@ -503,6 +504,19 @@ export async function setPublicationReaderEntitlement(publicationId: number, use
   const entitlement = await db.select().from(readerEntitlements).where(and(eq(readerEntitlements.publicationId, publicationId), eq(readerEntitlements.userId, userId))).limit(1);
   if (!entitlement[0]) throw new Error("Não foi possível salvar o acesso do leitor.");
   return entitlement[0];
+}
+
+export async function createPublicationAdminAuditEvent(input: { publicationId: number; actorUserId: number; action: string; entityType: string; entityId?: number | null; summary: string }) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const result = await db.insert(adminAuditEvents).values({ ...input, entityId: input.entityId ?? null, action: input.action.slice(0, 100), entityType: input.entityType.slice(0, 80), summary: input.summary.slice(0, 500) });
+  return { id: Number(result[0].insertId) };
+}
+
+export async function listPublicationAdminAuditEvents(publicationId: number, limit = 80) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  return db.select({ event: adminAuditEvents, actor: { id: users.id, name: users.name, email: users.email } }).from(adminAuditEvents).innerJoin(users, eq(adminAuditEvents.actorUserId, users.id)).where(eq(adminAuditEvents.publicationId, publicationId)).orderBy(desc(adminAuditEvents.createdAt)).limit(Math.min(Math.max(limit, 1), 200));
 }
 
 export async function saveReaderLibraryItem(publicationId: number, userId: number, contentItemId: number) {

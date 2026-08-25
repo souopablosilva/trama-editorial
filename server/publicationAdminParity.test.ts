@@ -26,6 +26,8 @@ const dbMocks = vi.hoisted(() => ({
   preparePublicationNewsletterCampaignRecipients: vi.fn(),
   createPublicationContentEvent: vi.fn(),
   getPublicationEditorialAnalytics: vi.fn(),
+  createPublicationAdminAuditEvent: vi.fn(),
+  listPublicationAdminAuditEvents: vi.fn(),
   listPublicationReaderEntitlements: vi.fn(),
   setPublicationReaderEntitlement: vi.fn(),
 }));
@@ -69,6 +71,8 @@ describe("paridade administrativa contextual", () => {
     dbMocks.preparePublicationNewsletterCampaignRecipients.mockResolvedValue({ campaignId: 15, preparedCount: 2 });
     dbMocks.createPublicationContentEvent.mockResolvedValue({ success: true });
     dbMocks.getPublicationEditorialAnalytics.mockResolvedValue({ totals: { views: 3, relatedOpens: 1, librarySaves: 1 }, topContent: [] });
+    dbMocks.createPublicationAdminAuditEvent.mockResolvedValue({ id: 1 });
+    dbMocks.listPublicationAdminAuditEvents.mockResolvedValue([{ event: { id: 1, publicationId: 1, action: "content.create", summary: "Conteúdo criado.", createdAt: new Date("2030-01-02T12:00:00.000Z") }, actor: { id: 7, name: "Editora do Trama", email: "editora@trama.example" } }]);
     dbMocks.listPublicationReaderEntitlements.mockResolvedValue([{ entitlement: { id: 1, publicationId: 1, userId: 41, level: "pro", status: "active", source: "beta" }, user: { id: 41, name: "Leitora", email: "leitora@exemplo.com" } }]);
     dbMocks.setPublicationReaderEntitlement.mockResolvedValue({ id: 1, publicationId: 1, userId: 41, level: "pro", status: "active" });
     heartbeatMocks.listHeartbeatJobs.mockResolvedValue({ jobs: [{ taskUid: "task-21", isEnable: true, nextExecutionAt: "2030-01-02T12:00:00.000Z" }] });
@@ -209,6 +213,13 @@ describe("paridade administrativa contextual", () => {
 
     expect(dbMocks.listPublicationReaderEntitlements).toHaveBeenCalledWith(1);
     expect(dbMocks.setPublicationReaderEntitlement).toHaveBeenCalledWith(1, 41, { level: "pro", status: "active", source: "beta", expiresAt: null });
+  });
+
+  it("expõe a trilha de auditoria somente no escopo da publicação selecionada", async () => {
+    const caller = appRouter.createCaller(context());
+
+    await expect(caller.publications.auditTrail({ publicationSlug: "tutoriais-de-ia", limit: 20 })).resolves.toHaveLength(1);
+    expect(dbMocks.listPublicationAdminAuditEvents).toHaveBeenCalledWith(1, 20);
   });
 
   it("recusa a superfície administrativa global sem publicationId", async () => {

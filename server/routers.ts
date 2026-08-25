@@ -16,6 +16,7 @@ import {
   createPublicationContentTag,
   createPublication,
   createPublicationAudienceSegment,
+  createPublicationAdminAuditEvent,
   createPublicationNewsletterCampaign,
   createPublicationContentEvent,
   createLearningPath,
@@ -39,6 +40,7 @@ import {
   listContentForAdmin,
   listPublicationContent,
   listPublicationContentForAdmin,
+  listPublicationAdminAuditEvents,
   listPublicationNewsletterSubscribers,
   listPublicationNewsletterSubscriberPreferences,
   listPublicationAudienceSegments,
@@ -344,7 +346,9 @@ export const appRouter = router({
       const publication = await getPublicationBySlug(input.publicationSlug);
       if (!publication) throw new Error("Publicação não encontrada.");
       const { userId, ...entitlement } = input.entitlement;
-      return setPublicationReaderEntitlement(publication.id, userId, { ...entitlement, expiresAt: entitlement.expiresAt ? new Date(entitlement.expiresAt) : null });
+      const result = await setPublicationReaderEntitlement(publication.id, userId, { ...entitlement, expiresAt: entitlement.expiresAt ? new Date(entitlement.expiresAt) : null });
+      await createPublicationAdminAuditEvent({ publicationId: publication.id, actorUserId: ctx.user.id, action: "reader_entitlement.set", entityType: "reader_entitlement", entityId: result.id, summary: `Acesso ${result.level} ${result.status} para leitor #${userId}.` });
+      return result;
     }),
     learningPaths: publicProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(120) })).query(async ({ input }) => {
       const publication = await getPublicationBySlug(input.publicationSlug);
@@ -453,6 +457,11 @@ export const appRouter = router({
       const publication = await getPublicationBySlug(input.publicationSlug);
       return publication ? getPublicationEditorialAnalytics(publication.id) : { totals: { views: 0, relatedOpens: 0, librarySaves: 0 }, topContent: [] };
     }),
+    auditTrail: adminProcedure.input(z.object({ publicationSlug: publicationSlugSchema, limit: z.number().int().min(1).max(200).optional() })).query(async ({ ctx, input }) => {
+      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor"]);
+      const publication = await getPublicationBySlug(input.publicationSlug);
+      return publication ? listPublicationAdminAuditEvents(publication.id, input.limit) : [];
+    }),
     createAudienceSegment: adminProcedure.input(z.object({ publicationSlug: publicationSlugSchema, segment: audienceSegmentSchema })).mutation(async ({ ctx, input }) => {
       await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor"]);
       const publication = await getPublicationBySlug(input.publicationSlug);
@@ -493,7 +502,9 @@ export const appRouter = router({
       await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor"]);
       const publication = await getPublicationBySlug(input.publicationSlug);
       if (!publication) throw new Error("Publicação não encontrada.");
-      return createPublicationNewsletterCampaign(publication.id, ctx.user.id, input.campaign);
+      const campaign = await createPublicationNewsletterCampaign(publication.id, ctx.user.id, input.campaign);
+      await createPublicationAdminAuditEvent({ publicationId: publication.id, actorUserId: ctx.user.id, action: "newsletter_campaign.create", entityType: "newsletter_campaign", entityId: campaign.id, summary: `Rascunho de campanha “${campaign.title}” criado.` });
+      return campaign;
     }),
     prepareNewsletterCampaignRecipients: adminProcedure.input(z.object({ publicationSlug: publicationSlugSchema, campaignId: z.number().int().positive() })).mutation(async ({ ctx, input }) => {
       await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor"]);
@@ -509,6 +520,7 @@ export const appRouter = router({
       if (input.content.status === "scheduled" && input.content.scheduledFor && content.id) await createPublicationSchedule(content.id, new Date(input.content.scheduledFor), ctx.req.headers.cookie);
       const snapshot = await getPublicationContentForAdmin(publication.id, content.id);
       if (snapshot) await createContentRevision({ publicationId: publication.id, contentItemId: content.id, snapshot: JSON.stringify(snapshot), authorUserId: ctx.user.id, changeNote: "Criação editorial" });
+      await createPublicationAdminAuditEvent({ publicationId: publication.id, actorUserId: ctx.user.id, action: "content.create", entityType: "content", entityId: content.id, summary: `Conteúdo “${input.content.title}” criado como ${input.content.status}.` });
       return content;
     }),
     duplicateContent: adminProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(120), contentId: z.number().int().positive() })).mutation(async ({ ctx, input }) => {
@@ -561,6 +573,7 @@ export const appRouter = router({
       if (input.content.status === "scheduled" && input.content.scheduledFor) await createPublicationSchedule(input.contentId, new Date(input.content.scheduledFor), ctx.req.headers.cookie);
       const snapshot = await getPublicationContentForAdmin(publication.id, input.contentId);
       if (snapshot) await createContentRevision({ publicationId: publication.id, contentItemId: input.contentId, snapshot: JSON.stringify(snapshot), authorUserId: ctx.user.id, changeNote: "Atualização editorial" });
+      await createPublicationAdminAuditEvent({ publicationId: publication.id, actorUserId: ctx.user.id, action: "content.update", entityType: "content", entityId: input.contentId, summary: `Conteúdo “${input.content.title}” atualizado como ${input.content.status}.` });
       return updated;
     }),
     archiveContent: adminProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(120), contentId: z.number().int().positive() })).mutation(async ({ ctx, input }) => {
@@ -571,7 +584,9 @@ export const appRouter = router({
       if (!existing) throw new Error("Conteúdo não encontrado nesta publicação.");
       const schedule = await getContentSchedule(input.contentId);
       if (schedule?.scheduleCronTaskUid) await cancelPublicationSchedule(input.contentId, schedule.scheduleCronTaskUid, ctx.req.headers.cookie);
-      return archivePublicationContentItem(publication.id, input.contentId);
+      const result = await archivePublicationContentItem(publication.id, input.contentId);
+      await createPublicationAdminAuditEvent({ publicationId: publication.id, actorUserId: ctx.user.id, action: "content.archive", entityType: "content", entityId: input.contentId, summary: `Conteúdo “${existing.title}” arquivado.` });
+      return result;
     }),
     revisions: adminProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(120), contentId: z.number().int().positive() })).query(async ({ ctx, input }) => {
       await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor", "author"]);

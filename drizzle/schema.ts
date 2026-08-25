@@ -197,6 +197,18 @@ export const readerEntitlements = mysqlTable("readerEntitlements", {
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
 }, (table) => [uniqueIndex("reader_entitlements_publication_user_unique").on(table.publicationId, table.userId), index("reader_entitlements_publication_status_level_idx").on(table.publicationId, table.status, table.level), index("reader_entitlements_user_idx").on(table.userId)]);
 
+/** Immutable administrative trail. Details are intentionally concise and never include secrets or content bodies. */
+export const adminAuditEvents = mysqlTable("adminAuditEvents", {
+  id: int("id").autoincrement().primaryKey(),
+  publicationId: int("publicationId").notNull(),
+  actorUserId: int("actorUserId").notNull(),
+  action: varchar("action", { length: 100 }).notNull(),
+  entityType: varchar("entityType", { length: 80 }).notNull(),
+  entityId: int("entityId"),
+  summary: varchar("summary", { length: 500 }).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, (table) => [index("admin_audit_events_publication_created_idx").on(table.publicationId, table.createdAt), index("admin_audit_events_publication_actor_created_idx").on(table.publicationId, table.actorUserId, table.createdAt), index("admin_audit_events_publication_action_created_idx").on(table.publicationId, table.action, table.createdAt)]);
+
 /** Anonymous editorial interaction event; no personal profile or IP address is persisted. */
 export const contentEvents = mysqlTable("contentEvents", {
   id: int("id").autoincrement().primaryKey(),
