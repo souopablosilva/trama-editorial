@@ -49,6 +49,7 @@ import {
   listPublicationNewsletterSubscriberPreferences,
   listPublicationAudienceSegments,
   listPublicationNewsletterCampaigns,
+  listPublicationNewsletterCampaignRecipients,
   listPublicationReaderEntitlements,
   getReaderPublicationEntitlement,
   getPublicationEditorialAnalytics,
@@ -665,6 +666,12 @@ export const appRouter = router({
       const publication = await getPublicationBySlug(input.publicationSlug);
       if (!publication) throw new Error("Publicação não encontrada.");
       return preparePublicationNewsletterCampaignRecipients(publication.id, input.campaignId);
+    }),
+    newsletterCampaignRecipients: adminProcedure.input(z.object({ publicationSlug: publicationSlugSchema, campaignId: z.number().int().positive() })).query(async ({ ctx, input }) => {
+      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner"]);
+      const publication = await getPublicationBySlug(input.publicationSlug);
+      if (!publication) throw new Error("Publicação não encontrada.");
+      return listPublicationNewsletterCampaignRecipients(publication.id, input.campaignId);
     }),
     createContent: adminProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(120), content: contentInputSchema })).mutation(async ({ ctx, input }) => {
       await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor", "author"]);

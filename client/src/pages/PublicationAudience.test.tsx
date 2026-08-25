@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   prepareCampaign: vi.fn(),
   updateCampaign: vi.fn(),
   archiveCampaign: vi.fn(),
+  recipientQuery: { data: { campaign: { id: 9, title: "Fila do café", status: "queued" }, recipients: [{ email: "leitora@cafe.example", status: "pending", createdAt: new Date() }] }, isFetching: false, refetch: vi.fn() },
   auth: { user: { role: "admin" }, loading: false, isAuthenticated: true },
   audience: { data: {
     subscribers: [{ id: 1, email: "leitora@cafe.example", status: "active", source: "site" }],
@@ -36,6 +37,7 @@ vi.mock("@/lib/trpc", () => ({
       prepareNewsletterCampaignRecipients: { useMutation: () => ({ mutate: mocks.prepareCampaign, isPending: false }) },
       updateNewsletterCampaign: { useMutation: () => ({ mutate: mocks.updateCampaign, isPending: false }) },
       archiveNewsletterCampaign: { useMutation: () => ({ mutate: mocks.archiveCampaign, isPending: false }) },
+      newsletterCampaignRecipients: { useQuery: () => mocks.recipientQuery },
     },
   },
 }));
@@ -44,7 +46,7 @@ vi.mock("@/_core/hooks/useAuth", () => ({ useAuth: () => mocks.auth }));
 import PublicationAudience from "./PublicationAudience";
 
 describe("PublicationAudience", () => {
-  beforeEach(() => { mocks.auth = { user: { role: "admin" }, loading: false, isAuthenticated: true }; window.history.pushState({}, "", "/p/o-cafe-que-te-dei/admin/audiencia"); });
+  beforeEach(() => { Object.assign(URL, { createObjectURL: vi.fn(() => "blob:recipients"), revokeObjectURL: vi.fn() }); mocks.auth = { user: { role: "admin" }, loading: false, isAuthenticated: true }; mocks.campaigns.data = [{ id: 8, publicationId: 30001, title: "Carta de outono", subject: "Uma leitura para a semana", previewText: "Prévia", body: "Uma carta editorial que pode ser revisada.", audienceType: "segment", segmentId: 7, status: "draft", recipientCount: 0, pendingCount: 0 }]; mocks.recipientQuery.refetch.mockClear(); window.history.pushState({}, "", "/p/o-cafe-que-te-dei/admin/audiencia"); });
   afterEach(cleanup);
 
   it("exibe somente assinantes e contatos da publicação contextual", () => {
@@ -88,6 +90,14 @@ describe("PublicationAudience", () => {
     expect(mocks.updateCampaign).toHaveBeenCalledWith({ publicationSlug: "o-cafe-que-te-dei", campaignId: 8, campaign: expect.objectContaining({ title: "Carta revisada", segmentId: 7 }) });
     fireEvent.click(screen.getByRole("button", { name: "Arquivar" }));
     expect(mocks.archiveCampaign).toHaveBeenCalledWith({ publicationSlug: "o-cafe-que-te-dei", campaignId: 8 });
+  });
+
+  it("exporta somente a fila já preparada da campanha contextual", async () => {
+    mocks.campaigns.data = [{ id: 9, publicationId: 30001, title: "Fila do café", subject: "Leituras", previewText: "", body: "Uma campanha já enfileirada.", audienceType: "all_active", segmentId: 0, status: "queued", recipientCount: 1, pendingCount: 1 }];
+    mocks.recipientQuery.refetch.mockResolvedValue({ data: mocks.recipientQuery.data });
+    render(<PublicationAudience />);
+    fireEvent.click(screen.getByRole("button", { name: /exportar destinatários csv/i }));
+    await waitFor(() => expect(mocks.recipientQuery.refetch).toHaveBeenCalled());
   });
 
   it("não renderiza controles de audiência para uma sessão ausente", () => {

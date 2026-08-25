@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { archivePublicationNewsletterCampaign, createPublicationContentEvent, createPublicationNewsletterCampaign, getPublicationContentBySlug, getReaderNewsletterPreferences, preparePublicationNewsletterCampaignRecipients, replacePublicationAudienceSegmentMembers, replacePublicationNewsletterSubscriberPreferences, replaceReaderNewsletterPreferences, setDbForTesting, updatePublicationNewsletterCampaign } from "./db";
+import { archivePublicationNewsletterCampaign, createPublicationContentEvent, createPublicationNewsletterCampaign, getPublicationContentBySlug, getReaderNewsletterPreferences, listPublicationNewsletterCampaignRecipients, preparePublicationNewsletterCampaignRecipients, replacePublicationAudienceSegmentMembers, replacePublicationNewsletterSubscriberPreferences, replaceReaderNewsletterPreferences, setDbForTesting, updatePublicationNewsletterCampaign } from "./db";
 
 function selectResult(rows: unknown[]) {
   const terminal = Promise.resolve(rows) as Promise<unknown[]> & { limit: () => Promise<unknown[]> };
@@ -75,6 +75,12 @@ describe("isolamento de audiência por publicationId", () => {
     await expect(preparePublicationNewsletterCampaignRecipients(1, 30001)).rejects.toThrow(/campanha não encontrada nesta publicação/i);
     expect(tx.insert).not.toHaveBeenCalled();
     expect(tx.update).not.toHaveBeenCalled();
+  });
+
+  it("recusa exportar destinatários de uma campanha pertencente a outra publicação", async () => {
+    setDbForTesting({ select: vi.fn(() => selectResult([])) });
+
+    await expect(listPublicationNewsletterCampaignRecipients(1, 30001)).rejects.toThrow(/campanha não encontrada nesta publicação/i);
   });
 
   it("recusa editar uma campanha de outra publicação", async () => {

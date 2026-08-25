@@ -1338,6 +1338,15 @@ export async function preparePublicationNewsletterCampaignRecipients(publication
   return { campaignId, preparedCount };
 }
 
+export async function listPublicationNewsletterCampaignRecipients(publicationId: number, campaignId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const campaign = await db.select({ id: newsletterCampaigns.id, title: newsletterCampaigns.title, status: newsletterCampaigns.status }).from(newsletterCampaigns).where(and(eq(newsletterCampaigns.id, campaignId), eq(newsletterCampaigns.publicationId, publicationId))).limit(1);
+  if (!campaign[0]) throw new Error("Campanha não encontrada nesta publicação.");
+  const recipients = await db.select({ email: newsletterCampaignDeliveries.email, status: newsletterCampaignDeliveries.status, createdAt: newsletterCampaignDeliveries.createdAt }).from(newsletterCampaignDeliveries).where(and(eq(newsletterCampaignDeliveries.publicationId, publicationId), eq(newsletterCampaignDeliveries.campaignId, campaignId)));
+  return { campaign: campaign[0], recipients };
+}
+
 export async function listPublicNavigationItems() {
   return [] as Array<typeof siteNavigationItems.$inferSelect>;
 }
