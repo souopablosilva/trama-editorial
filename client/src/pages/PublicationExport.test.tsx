@@ -1,0 +1,22 @@
+import { fireEvent, render, screen } from "@testing-library/react";
+import React from "react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({ auth: { user: { role: "admin" }, loading: false, isAuthenticated: true }, publication: { data: { id: 30001, name: "O café que te dei" } }, exportQuery: { data: undefined as any, isFetching: false, error: null, refetch: vi.fn() }, exportInput: vi.fn() }));
+vi.mock("@/_core/hooks/useAuth", () => ({ useAuth: () => mocks.auth }));
+vi.mock("@/lib/trpc", () => ({ trpc: { publications: { getBySlug: { useQuery: () => mocks.publication }, exportEditorialData: { useQuery: (input: unknown) => { mocks.exportInput(input); return mocks.exportQuery; } } } } }));
+
+import PublicationExport from "./PublicationExport";
+
+describe("PublicationExport", () => {
+  beforeEach(() => { mocks.auth = { user: { role: "admin" }, loading: false, isAuthenticated: true }; mocks.exportInput.mockReset(); mocks.exportQuery.refetch.mockReset(); window.history.pushState({}, "", "/p/o-cafe-que-te-dei/admin/exportar"); });
+
+  it("prepara exportação somente com o slug da publicação selecionada e explica os limites de privacidade", () => {
+    render(<PublicationExport />);
+    expect(screen.getByText("O café que te dei")).toBeInTheDocument();
+    expect(screen.getByText(/Leitores, assinantes, histórico de auditoria/)).toBeInTheDocument();
+    expect(mocks.exportInput).toHaveBeenCalledWith({ publicationSlug: "o-cafe-que-te-dei" });
+    fireEvent.click(screen.getByRole("button", { name: "Preparar exportação" }));
+    expect(mocks.exportQuery.refetch).toHaveBeenCalled();
+  });
+});

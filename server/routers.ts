@@ -47,6 +47,7 @@ import {
   listPublicationNewsletterCampaigns,
   listPublicationReaderEntitlements,
   getPublicationEditorialAnalytics,
+  exportPublicationEditorialData,
   getPublicationHealthSummary,
   listPublicationTemplates,
   restoreContentRevision,
@@ -462,6 +463,12 @@ export const appRouter = router({
       await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor", "author"]);
       const publication = await getPublicationBySlug(input.publicationSlug);
       return publication ? getPublicationHealthSummary(publication.id) : { status: "attention" as const, content: { total: 0, published: 0, drafts: 0, scheduled: 0 }, audience: { activeSubscribers: 0, campaignDrafts: 0, pendingDeliveries: 0 }, lastAuditAt: null, alerts: [] };
+    }),
+    exportEditorialData: adminProcedure.input(z.object({ publicationSlug: publicationSlugSchema })).query(async ({ ctx, input }) => {
+      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner"]);
+      const publication = await getPublicationBySlug(input.publicationSlug);
+      if (!publication) throw new Error("Publicação não encontrada.");
+      return exportPublicationEditorialData(publication);
     }),
     auditTrail: adminProcedure.input(z.object({ publicationSlug: publicationSlugSchema, limit: z.number().int().min(1).max(200).optional() })).query(async ({ ctx, input }) => {
       await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor"]);

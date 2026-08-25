@@ -27,6 +27,7 @@ const dbMocks = vi.hoisted(() => ({
   createPublicationContentEvent: vi.fn(),
   getPublicationEditorialAnalytics: vi.fn(),
   getPublicationHealthSummary: vi.fn(),
+  exportPublicationEditorialData: vi.fn(),
   createPublicationAdminAuditEvent: vi.fn(),
   listPublicationAdminAuditEvents: vi.fn(),
   listPublicationReaderEntitlements: vi.fn(),
@@ -73,6 +74,7 @@ describe("paridade administrativa contextual", () => {
     dbMocks.createPublicationContentEvent.mockResolvedValue({ success: true });
     dbMocks.getPublicationEditorialAnalytics.mockResolvedValue({ totals: { views: 3, relatedOpens: 1, librarySaves: 1 }, topContent: [] });
     dbMocks.getPublicationHealthSummary.mockResolvedValue({ status: "healthy", content: { total: 3, published: 2, drafts: 1, scheduled: 0 }, audience: { activeSubscribers: 12, campaignDrafts: 1, pendingDeliveries: 0 }, lastAuditAt: null, alerts: [] });
+    dbMocks.exportPublicationEditorialData.mockResolvedValue({ format: "trama-editorial-export/v1", publication: { slug: "tutoriais-de-ia" }, content: [], templates: [], tags: [], navigation: [], paths: [], relations: [] });
     dbMocks.createPublicationAdminAuditEvent.mockResolvedValue({ id: 1 });
     dbMocks.listPublicationAdminAuditEvents.mockResolvedValue([{ event: { id: 1, publicationId: 1, action: "content.create", summary: "Conteúdo criado.", createdAt: new Date("2030-01-02T12:00:00.000Z") }, actor: { id: 7, name: "Editora do Trama", email: "editora@trama.example" } }]);
     dbMocks.listPublicationReaderEntitlements.mockResolvedValue([{ entitlement: { id: 1, publicationId: 1, userId: 41, level: "pro", status: "active", source: "beta" }, user: { id: 41, name: "Leitora", email: "leitora@exemplo.com" } }]);
@@ -229,6 +231,13 @@ describe("paridade administrativa contextual", () => {
 
     await expect(caller.publications.healthSummary({ publicationSlug: "tutoriais-de-ia" })).resolves.toMatchObject({ content: { published: 2 } });
     expect(dbMocks.getPublicationHealthSummary).toHaveBeenCalledWith(1);
+  });
+
+  it("exporta somente o acervo editorial da publicação selecionada", async () => {
+    const caller = appRouter.createCaller(context());
+
+    await expect(caller.publications.exportEditorialData({ publicationSlug: "tutoriais-de-ia" })).resolves.toMatchObject({ publication: { slug: "tutoriais-de-ia" } });
+    expect(dbMocks.exportPublicationEditorialData).toHaveBeenCalledWith(expect.objectContaining({ id: 1, slug: "tutoriais-de-ia" }));
   });
 
   it("recusa a superfície administrativa global sem publicationId", async () => {

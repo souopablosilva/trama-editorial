@@ -539,6 +539,28 @@ export async function getPublicationHealthSummary(publicationId: number) {
   return { status: alerts.some((alert) => alert.level === "attention") ? "attention" as const : "healthy" as const, content: { total: content.length, published: publishedCount, drafts: draftCount, scheduled: scheduledCount }, audience: { activeSubscribers: activeSubscriberCount, campaignDrafts: campaigns.length, pendingDeliveries: pendingDeliveryCount }, lastAuditAt: auditEvents[0]?.event.createdAt ?? null, alerts };
 }
 
+export async function exportPublicationEditorialData(publication: { id: number; name: string; slug: string; description: string; logoUrl?: string | null; coverImageUrl?: string | null; theme?: string | null }) {
+  const [content, templates, tags, navigation, paths] = await Promise.all([
+    listPublicationContentForAdmin(publication.id),
+    listPublicationTemplates(publication.id),
+    listPublicationContentTags(publication.id),
+    listPublicationNavigationItems(publication.id),
+    listPublicationLearningPathsForAdmin(publication.id),
+  ]);
+  const relations = await Promise.all(content.map(async (item) => ({ sourceContentId: item.id, items: await listPublicationContentRelationsForAdmin(publication.id, item.id) })));
+  return {
+    format: "trama-editorial-export/v1",
+    exportedAt: new Date().toISOString(),
+    publication: { name: publication.name, slug: publication.slug, description: publication.description, logoUrl: publication.logoUrl ?? null, coverImageUrl: publication.coverImageUrl ?? null, theme: publication.theme ?? null },
+    content: content.map(({ id: _id, ...item }) => item),
+    templates: templates.map(({ id: _id, publicationId: _publicationId, ...template }) => template),
+    tags: tags.map(({ id: _id, publicationId: _publicationId, ...tag }) => tag),
+    navigation: navigation.map(({ id: _id, publicationId: _publicationId, ...item }) => item),
+    paths: paths.map(({ id: _id, publicationId: _publicationId, ...path }) => path),
+    relations,
+  };
+}
+
 export async function saveReaderLibraryItem(publicationId: number, userId: number, contentItemId: number) {
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível no momento.");

@@ -19,6 +19,7 @@ const dbMocks = vi.hoisted(() => ({
   listPublicationReaderEntitlements: vi.fn(),
   listPublicationAdminAuditEvents: vi.fn(),
   getPublicationHealthSummary: vi.fn(),
+  exportPublicationEditorialData: vi.fn(),
   getContentSchedule: vi.fn(),
 }));
 const heartbeatMocks = vi.hoisted(() => ({ listHeartbeatJobs: vi.fn() }));
@@ -81,6 +82,7 @@ describe("invariantes de escala multiblog", () => {
     dbMocks.listPublicationReaderEntitlements.mockImplementation(async (publicationId: number) => [{ entitlement: { id: publicationId, publicationId, userId: publicationId, level: "pro", status: "active", source: "beta" }, user: { id: publicationId, email: `pro-${publicationId}@exemplo.com` } }]);
     dbMocks.listPublicationAdminAuditEvents.mockImplementation(async (publicationId: number) => [{ event: { id: publicationId, publicationId, action: "content.create", summary: `Conteúdo ${publicationId} criado` }, actor: { id: publicationId, email: `editora-${publicationId}@exemplo.com` } }]);
     dbMocks.getPublicationHealthSummary.mockImplementation(async (publicationId: number) => ({ status: "healthy", content: { total: publicationId, published: publicationId, drafts: 0, scheduled: 0 }, audience: { activeSubscribers: publicationId, campaignDrafts: 0, pendingDeliveries: 0 }, lastAuditAt: null, alerts: [] }));
+    dbMocks.exportPublicationEditorialData.mockImplementation(async (publication: { id: number; slug: string }) => ({ format: "trama-editorial-export/v1", publication: { slug: publication.slug }, content: [{ title: `Conteúdo ${publication.id}` }], templates: [], tags: [], navigation: [], paths: [], relations: [] }));
     dbMocks.getContentSchedule.mockResolvedValue({ scheduleCronTaskUid: null });
     heartbeatMocks.listHeartbeatJobs.mockResolvedValue({ jobs: [] });
     const caller = appRouter.createCaller({ user: { id: 1, role: "admin" }, req: { headers: { cookie: "app_session_id=scale" } }, res: {} } as any);
@@ -97,6 +99,7 @@ describe("invariantes de escala multiblog", () => {
       entitlements: await caller.publications.readerEntitlements({ publicationSlug: publication.slug }),
       auditTrail: await caller.publications.auditTrail({ publicationSlug: publication.slug }),
       health: await caller.publications.healthSummary({ publicationSlug: publication.slug }),
+      exportData: await caller.publications.exportEditorialData({ publicationSlug: publication.slug }),
       schedule: await caller.publications.scheduleTasks({ publicationSlug: publication.slug }),
     })));
 
@@ -114,6 +117,7 @@ describe("invariantes de escala multiblog", () => {
       expect(response.entitlements[0]).toMatchObject({ entitlement: { publicationId: response.id, userId: response.id } });
       expect(response.auditTrail[0]).toMatchObject({ event: { publicationId: response.id } });
       expect(response.health).toMatchObject({ content: { published: response.id }, audience: { activeSubscribers: response.id } });
+      expect(response.exportData).toMatchObject({ publication: { slug: `tenant-${response.id}` }, content: [{ title: `Conteúdo ${response.id}` }] });
       expect(response.schedule[0]).toMatchObject({ contentId: response.id * 100, taskState: "missing" });
     });
     expect(dbMocks.listPublicationContentForAdmin).toHaveBeenCalledTimes(240);
