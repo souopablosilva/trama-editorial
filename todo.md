@@ -171,6 +171,8 @@
 - [x] Preparar a resolução de painel administrativo por domínio personalizado, com fallback por slug para a prévia.
 - [x] Validar no Preview as rotas centrais e contextuais em ambas as publicações sem cruzamento de contexto.
 - [ ] Implementar a frente de Descoberta e SEO com metadados sociais, canônicos, sitemap, feeds, busca e recomendações por publicação.
+- [ ] Adicionar feed Atom e arquivos públicos de conteúdo no escopo de cada publicação.
+- [x] Criar arquivos públicos por tipo e categoria sem misturar conteúdos entre publicações.
 - [x] Persistir metadados SEO por conteúdo, atualizar metatags públicas no cliente e expor sitemap, RSS, busca e relações isoladas por publicação.
 - [ ] Implementar membros leitores e biblioteca pessoal isolada por publicação, com conteúdos salvos e preferências de leitura.
 - [x] Integrar sem perda a experiência paralela da home de publicação com a fundação local da biblioteca pessoal.

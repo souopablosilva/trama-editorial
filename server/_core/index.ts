@@ -77,7 +77,7 @@ async function startServer() {
     if (!publication) return res.status(404).type("text/plain").send("Publicação não encontrada.");
     const origin = originForRequest(req);
     const items = await listPublicationDiscoverableContent(publication.id);
-    const urls = [`<url><loc>${escapeXml(`${origin}/p/${publication.slug}`)}</loc></url>`, ...items.map(item => `<url><loc>${escapeXml(`${origin}/p/${publication.slug}/conteudo/${item.slug}`)}</loc>${item.updatedAt ? `<lastmod>${item.updatedAt.toISOString()}</lastmod>` : ""}</url>`)];
+    const urls = [`<url><loc>${escapeXml(`${origin}/p/${publication.slug}`)}</loc></url>`, `<url><loc>${escapeXml(`${origin}/p/${publication.slug}/arquivo`)}</loc></url>`, ...items.map(item => `<url><loc>${escapeXml(`${origin}/p/${publication.slug}/conteudo/${item.slug}`)}</loc>${item.updatedAt ? `<lastmod>${item.updatedAt.toISOString()}</lastmod>` : ""}</url>`)];
     return res.type("application/xml").send(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.join("")}</urlset>`);
   });
   app.get("/p/:publicationSlug/feed.xml", async (req, res) => {
