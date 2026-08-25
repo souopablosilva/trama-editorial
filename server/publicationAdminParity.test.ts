@@ -56,7 +56,7 @@ describe("paridade administrativa contextual", () => {
     dbMocks.createContentRevision.mockResolvedValue({ success: true, version: 1 });
     dbMocks.serializePublicationCatalogTags.mockResolvedValue("");
     dbMocks.restoreContentRevision.mockResolvedValue({ success: true });
-    dbMocks.createNewsletterSubscriber.mockResolvedValue({ status: "created" });
+    dbMocks.createNewsletterSubscriber.mockResolvedValue({ status: "created", subscriberId: 41 });
     dbMocks.createTeamInterestLead.mockResolvedValue({ success: true });
     dbMocks.createPublicationAudienceSegment.mockResolvedValue({ id: 11, publicationId: 1, name: "Leitores recorrentes", memberCount: 0, subscriberIds: [] });
     dbMocks.replacePublicationAudienceSegmentMembers.mockResolvedValue([]);
@@ -143,10 +143,11 @@ describe("paridade administrativa contextual", () => {
   it("vincula newsletter e interesse de equipe à publicação informada", async () => {
     const caller = appRouter.createCaller(context());
 
-    await expect(caller.newsletter.subscribe({ publicationSlug: "tutoriais-de-ia", email: "leitor@exemplo.com", source: "homepage" })).resolves.toEqual({ status: "created" });
+    await expect(caller.newsletter.subscribe({ publicationSlug: "tutoriais-de-ia", email: "leitor@exemplo.com", source: "homepage", consent: true, interests: ["workflows"], frequency: "weekly" })).resolves.toEqual({ status: "created" });
     await expect(caller.teams.requestContact({ publicationSlug: "tutoriais-de-ia", name: "Equipe Exemplo", email: "equipe@exemplo.com", company: "Trama", teamSize: "10", challenge: "Escalar workflows" })).resolves.toEqual({ success: true });
 
-    expect(dbMocks.createNewsletterSubscriber).toHaveBeenCalledWith(1, { email: "leitor@exemplo.com", source: "homepage" });
+    expect(dbMocks.createNewsletterSubscriber).toHaveBeenCalledWith(1, { email: "leitor@exemplo.com", source: "homepage", consentSource: "homepage" });
+    expect(dbMocks.replacePublicationNewsletterSubscriberPreferences).toHaveBeenCalledWith(1, 41, [{ topic: "workflows", frequency: "weekly" }]);
     expect(dbMocks.createTeamInterestLead).toHaveBeenCalledWith(1, expect.objectContaining({ email: "equipe@exemplo.com", company: "Trama" }));
   });
 

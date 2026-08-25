@@ -235,7 +235,7 @@ export async function updatePublication(publicationId: number, input: Publicatio
   return updated[0];
 }
 
-export async function createNewsletterSubscriber(publicationId: number, input: { email: string; source: string }) {
+export async function createNewsletterSubscriber(publicationId: number, input: { email: string; source: string; consentSource: string }) {
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível no momento.");
 
@@ -249,15 +249,18 @@ export async function createNewsletterSubscriber(publicationId: number, input: {
     if (existing[0]?.status === "unsubscribed") {
       await db
         .update(newsletterSubscribers)
-        .set({ status: "active", source: input.source })
+        .set({ status: "active", source: input.source, consentedAt: new Date(), consentSource: input.consentSource })
         .where(eq(newsletterSubscribers.id, existing[0].id));
-      return { status: "reactivated" as const };
+      return { status: "reactivated" as const, subscriberId: existing[0].id };
     }
-    return { status: "existing" as const };
+    await db.update(newsletterSubscribers).set({ consentedAt: new Date(), consentSource: input.consentSource }).where(eq(newsletterSubscribers.id, existing[0].id));
+    return { status: "existing" as const, subscriberId: existing[0].id };
   }
 
-  await db.insert(newsletterSubscribers).values({ ...input, publicationId });
-  return { status: "created" as const };
+  await db.insert(newsletterSubscribers).values({ publicationId, email: input.email, source: input.source, consentedAt: new Date(), consentSource: input.consentSource });
+  const created = await db.select({ id: newsletterSubscribers.id }).from(newsletterSubscribers).where(and(eq(newsletterSubscribers.publicationId, publicationId), eq(newsletterSubscribers.email, input.email))).limit(1);
+  if (!created[0]) throw new Error("Não foi possível registrar a inscrição.");
+  return { status: "created" as const, subscriberId: created[0].id };
 }
 
 export async function createTeamInterestLead(publicationId: number, input: {

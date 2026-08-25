@@ -253,11 +253,23 @@ export const appRouter = router({
   }),
   newsletter: router({
     subscribe: publicProcedure
-      .input(z.object({ publicationSlug: z.string().trim().min(1).max(120), email: emailSchema, source: z.string().max(100).default("homepage") }))
+      .input(z.object({
+        publicationSlug: publicationSlugSchema,
+        email: emailSchema,
+        source: z.string().trim().min(1).max(100).default("homepage"),
+        consent: z.literal(true, { message: "É necessário consentir para receber a newsletter." }),
+        interests: z.array(z.string().trim().min(2).max(100)).max(12).superRefine((interests, ctx) => {
+          const normalized = interests.map((interest) => interest.toLocaleLowerCase("pt-BR"));
+          if (new Set(normalized).size !== normalized.length) ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Interesses duplicados não são permitidos." });
+        }).default([]),
+        frequency: z.enum(["weekly", "important", "all"]).default("weekly"),
+      }))
       .mutation(async ({ input }) => {
         const publication = await getPublicationBySlug(input.publicationSlug);
         if (!publication) throw new Error("Publicação não encontrada.");
-        return createNewsletterSubscriber(publication.id, { email: input.email, source: input.source });
+        const subscription = await createNewsletterSubscriber(publication.id, { email: input.email, source: input.source, consentSource: input.source });
+        await replacePublicationNewsletterSubscriberPreferences(publication.id, subscription.subscriberId, input.interests.map((topic) => ({ topic, frequency: input.frequency })));
+        return { status: subscription.status };
       }),
   }),
   teams: router({

@@ -57,6 +57,8 @@ export const newsletterSubscribers = mysqlTable("newsletterSubscribers", {
   email: varchar("email", { length: 320 }).notNull(),
   source: varchar("source", { length: 100 }).default("homepage").notNull(),
   status: mysqlEnum("status", ["active", "unsubscribed"]).default("active").notNull(),
+  consentedAt: timestamp("consentedAt"),
+  consentSource: varchar("consentSource", { length: 100 }),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
 }, (table) => [uniqueIndex("newsletter_subscribers_publication_email_unique").on(table.publicationId, table.email), index("newsletter_subscribers_publication_status_idx").on(table.publicationId, table.status)]);
 

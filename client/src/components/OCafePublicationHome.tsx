@@ -5,12 +5,13 @@
 import { useState, type FormEvent } from "react";
 import { ArrowDown, ArrowUpRight, BookOpen, ChevronRight, Coffee, Leaf, Mail, MapPin, MoveRight, PenLine } from "lucide-react";
 import { toast } from "sonner";
+import { trpc } from "@/lib/trpc";
 
 type PublicationHomeContent = { id: number; type: string; title: string; summary: string; slug: string; category: string };
 type PublicationHomeNavigation = { key: string; label: string };
 
 export type OCafePublicationHomeProps = {
-  publication: { name: string; description: string; logoUrl?: string | null; coverImageUrl?: string | null };
+  publication: { name: string; slug: string; description: string; logoUrl?: string | null; coverImageUrl?: string | null };
   content: PublicationHomeContent[];
   navigation: PublicationHomeNavigation[];
   isContentLoading: boolean;
@@ -50,6 +51,15 @@ function MarginNote({ children }: { children: React.ReactNode }) {
 
 export default function OCafePublicationHome({ publication, content, navigation, isContentLoading, onOpenContent, onOpenAdmin }: OCafePublicationHomeProps) {
   const [email, setEmail] = useState("");
+  const [consent, setConsent] = useState(false);
+  const [interests, setInterests] = useState<string[]>([]);
+  const subscribeMutation = trpc.newsletter.subscribe.useMutation({
+    onSuccess: () => {
+      toast.success("Seu lugar à mesa está reservado.", { description: "O próximo Bilhete com café chegará por aqui." });
+      setEmail(""); setConsent(false); setInterests([]);
+    },
+    onError: (error) => toast.error(error.message),
+  });
   const featured = content.slice(0, 2);
   const firstEntry = featured[0] ? { ...fallbackEntries[0], label: featured[0].category || fallbackEntries[0].label, title: featured[0].title, copy: featured[0].summary, slug: featured[0].slug } : fallbackEntries[0];
   const secondEntry = featured[1] ? { ...fallbackEntries[1], label: featured[1].category || fallbackEntries[1].label, title: featured[1].title, copy: featured[1].summary, slug: featured[1].slug } : fallbackEntries[1];
@@ -57,9 +67,10 @@ export default function OCafePublicationHome({ publication, content, navigation,
   const subscribe = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!email.includes("@")) return toast.error("Escreva um e-mail válido para receber o bilhete.");
-    toast.success("Seu lugar à mesa está reservado.", { description: "O próximo Bilhete com café chegará por aqui." });
-    setEmail("");
+    if (!consent) return toast.error("Confirme que deseja receber o bilhete antes de assinar.");
+    subscribeMutation.mutate({ publicationSlug: publication.slug, email, source: "ocafe-home", consent: true, interests, frequency: "important" });
   };
+  const toggleInterest = (interest: string) => setInterests((current) => current.includes(interest) ? current.filter((item) => item !== interest) : [...current, interest]);
 
   return <div className="ocafe-home min-h-screen overflow-x-hidden bg-[#f7f2e8] text-[#2e241d]">
     <header className="sticky top-0 z-50 border-b border-[#2e241d]/10 bg-[#f7f2e8]/92 backdrop-blur-md">
@@ -98,7 +109,7 @@ export default function OCafePublicationHome({ publication, content, navigation,
 
       <section className="mx-auto grid max-w-[1440px] gap-10 px-5 py-20 sm:px-8 lg:grid-cols-[0.82fr_1.18fr] lg:px-12 lg:py-28"><div className="border-l-2 border-[#b8472e] pl-6 pt-1"><p className="ocafe-eyebrow">uma regra da casa</p><p className="ocafe-display mt-5 max-w-[390px] text-3xl leading-[1.02] tracking-[-0.035em] text-[#372a20]">“Uma recomendação só começa depois da escuta.”</p></div><div><h2 className="ocafe-display text-[clamp(2.5rem,4.2vw,4.4rem)] leading-[0.93] tracking-[-0.055em]">Conhecimento sem <em className="text-[#b8472e]">porteira.</em></h2><p className="mt-5 max-w-[620px] text-lg leading-relaxed text-[#66574a]">Este caderno traduz método, origem e sabor para quem está começando — e abre espaço para quem já sabe muito continuar curioso.</p><div className="mt-8 grid gap-px overflow-hidden border border-[#2e241d]/15 bg-[#2e241d]/15 sm:grid-cols-3">{["Dado e sensação não são a mesma coisa.", "Convites e relações sempre aparecem.", "O gosto de alguém merece contexto."].map((rule, index) => <div className="bg-[#f7f2e8] p-5" key={rule}><span className="ocafe-display text-3xl text-[#b8472e]">0{index + 1}</span><p className="mt-5 text-sm font-semibold leading-relaxed text-[#514439]">{rule}</p></div>)}</div></div></section>
 
-      <section id="bilhete" className="border-t border-[#2e241d]/10 bg-[#b8472e] text-[#fffaf2]"><div className="mx-auto grid max-w-[1440px] gap-10 px-5 py-16 sm:px-8 lg:grid-cols-[1fr_0.98fr] lg:items-end lg:px-12 lg:py-20"><div><p className="ocafe-eyebrow !text-[#ffe7d7]">newsletter quinzenal</p><h2 className="ocafe-display mt-4 max-w-[600px] text-[clamp(3.1rem,5.7vw,5.7rem)] leading-[0.87] tracking-[-0.065em]">Receba um <em>bilhete com café.</em></h2><p className="mt-6 max-w-[500px] text-lg leading-relaxed text-[#ffe6d5]">Uma descoberta, uma anotação de bastidor e links que merecem circular. Sem espuma demais.</p></div><form onSubmit={subscribe} className="w-full max-w-[510px] lg:justify-self-end"><label htmlFor="ocafe-email" className="sr-only">Seu e-mail</label><div className="flex border-b border-[#fffaf2]/70 pb-3"><input id="ocafe-email" type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="seu melhor e-mail" className="min-w-0 flex-1 bg-transparent px-0 text-lg text-[#fffaf2] outline-none placeholder:text-[#ffe6d5]/75" /><button type="submit" className="inline-flex items-center px-1 text-xs font-extrabold uppercase tracking-[0.14em] text-[#fffaf2] transition-colors hover:text-[#2e241d]">Quero receber<ArrowUpRight className="ml-2 size-4" /></button></div><p className="mt-4 text-xs leading-relaxed text-[#ffe6d5]/90">Ao assinar, você recebe apenas as anotações do caderno. Pode sair quando quiser.</p></form></div></section>
+      <section id="bilhete" className="border-t border-[#2e241d]/10 bg-[#b8472e] text-[#fffaf2]"><div className="mx-auto grid max-w-[1440px] gap-10 px-5 py-16 sm:px-8 lg:grid-cols-[1fr_0.98fr] lg:items-end lg:px-12 lg:py-20"><div><p className="ocafe-eyebrow !text-[#ffe7d7]">newsletter quinzenal</p><h2 className="ocafe-display mt-4 max-w-[600px] text-[clamp(3.1rem,5.7vw,5.7rem)] leading-[0.87] tracking-[-0.065em]">Receba um <em>bilhete com café.</em></h2><p className="mt-6 max-w-[500px] text-lg leading-relaxed text-[#ffe6d5]">Uma descoberta, uma anotação de bastidor e links que merecem circular. Sem espuma demais.</p></div><form onSubmit={subscribe} className="w-full max-w-[510px] lg:justify-self-end"><label htmlFor="ocafe-email" className="sr-only">Seu e-mail</label><div className="flex border-b border-[#fffaf2]/70 pb-3"><input id="ocafe-email" type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="seu melhor e-mail" className="min-w-0 flex-1 bg-transparent px-0 text-lg text-[#fffaf2] outline-none placeholder:text-[#ffe6d5]/75" /><button type="submit" disabled={subscribeMutation.isPending} className="inline-flex items-center px-1 text-xs font-extrabold uppercase tracking-[0.14em] text-[#fffaf2] transition-colors hover:text-[#2e241d] disabled:opacity-50">Quero receber<ArrowUpRight className="ml-2 size-4" /></button></div><fieldset className="mt-5"><legend className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#ffe7d7]">Quero receber mais sobre</legend><div className="mt-2 flex flex-wrap gap-2">{["Cafés", "Cafeterias", "Bastidores"].map((interest) => <label key={interest} className="cursor-pointer"><input aria-label={`Interesse ${interest}`} type="checkbox" checked={interests.includes(interest)} onChange={() => toggleInterest(interest)} className="sr-only" /><span className={`inline-flex rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors ${interests.includes(interest) ? "border-[#fffaf2] bg-[#fffaf2] text-[#b8472e]" : "border-[#fffaf2]/45 text-[#fffaf2]"}`}>{interest}</span></label>)}</div></fieldset><label className="mt-5 flex cursor-pointer items-start gap-2 text-xs leading-relaxed text-[#ffe6d5]"><input aria-label="Consentir em receber o bilhete" type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} className="mt-0.5 size-4 accent-[#fffaf2]" /><span>Concordo em receber o Bilhete com café e entendo que posso sair quando quiser.</span></label></form></div></section>
     </main>
     <footer className="bg-[#211914] text-[#e8ddcf]"><div className="mx-auto flex max-w-[1440px] flex-col gap-10 px-5 py-10 sm:px-8 lg:flex-row lg:items-end lg:justify-between lg:px-12"><div className="flex items-center gap-3"><img src={publication.logoUrl || assets.logo} alt="" className="size-10 object-contain" /><span className="ocafe-display text-2xl leading-none">{publication.name}</span></div><p className="max-w-[410px] text-sm leading-relaxed text-[#c9bcae]">Um caderno aberto sobre cafés, lugares e pessoas que valem ser compartilhados.</p><button onClick={onOpenAdmin} className="text-left text-[10px] font-bold uppercase tracking-[0.15em] text-[#a89889] transition-colors hover:text-[#fffaf2]">Administrar caderno</button></div></footer>
   </div>;
