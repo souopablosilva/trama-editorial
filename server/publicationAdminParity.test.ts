@@ -22,6 +22,8 @@ const dbMocks = vi.hoisted(() => ({
   createPublicationAudienceSegment: vi.fn(),
   replacePublicationAudienceSegmentMembers: vi.fn(),
   replacePublicationNewsletterSubscriberPreferences: vi.fn(),
+  createPublicationNewsletterCampaign: vi.fn(),
+  preparePublicationNewsletterCampaignRecipients: vi.fn(),
 }));
 const heartbeatMocks = vi.hoisted(() => ({ deleteHeartbeatJob: vi.fn(), listHeartbeatJobs: vi.fn() }));
 
@@ -59,6 +61,8 @@ describe("paridade administrativa contextual", () => {
     dbMocks.createPublicationAudienceSegment.mockResolvedValue({ id: 11, publicationId: 1, name: "Leitores recorrentes", memberCount: 0, subscriberIds: [] });
     dbMocks.replacePublicationAudienceSegmentMembers.mockResolvedValue([]);
     dbMocks.replacePublicationNewsletterSubscriberPreferences.mockResolvedValue([]);
+    dbMocks.createPublicationNewsletterCampaign.mockResolvedValue({ id: 15, publicationId: 1, title: "Boletim", recipientCount: 0, pendingCount: 0 });
+    dbMocks.preparePublicationNewsletterCampaignRecipients.mockResolvedValue({ campaignId: 15, preparedCount: 2 });
     heartbeatMocks.listHeartbeatJobs.mockResolvedValue({ jobs: [{ taskUid: "task-21", isEnable: true, nextExecutionAt: "2030-01-02T12:00:00.000Z" }] });
   });
 
@@ -165,6 +169,17 @@ describe("paridade administrativa contextual", () => {
     await expect(caller.publications.replaceNewsletterSubscriberPreferences({ publicationSlug: "tutoriais-de-ia", subscriberId: 101, preferences: [{ topic: "workflows", frequency: "weekly" }, { topic: "WORKFLOWS", frequency: "all" }] })).rejects.toThrow(/duplicados/i);
     expect(dbMocks.replacePublicationAudienceSegmentMembers).not.toHaveBeenCalled();
     expect(dbMocks.replacePublicationNewsletterSubscriberPreferences).not.toHaveBeenCalled();
+  });
+
+  it("encaminha a campanha e sua fila somente para a publicação selecionada", async () => {
+    const caller = appRouter.createCaller(context());
+    const campaign = { title: "Boletim", subject: "Novidades", body: "Conteúdo editorial suficiente para criar o rascunho.", audienceType: "segment" as const, segmentId: 11 };
+
+    await caller.publications.createNewsletterCampaign({ publicationSlug: "tutoriais-de-ia", campaign });
+    await caller.publications.prepareNewsletterCampaignRecipients({ publicationSlug: "tutoriais-de-ia", campaignId: 15 });
+
+    expect(dbMocks.createPublicationNewsletterCampaign).toHaveBeenCalledWith(1, 7, campaign);
+    expect(dbMocks.preparePublicationNewsletterCampaignRecipients).toHaveBeenCalledWith(1, 15);
   });
 
   it("recusa a superfície administrativa global sem publicationId", async () => {

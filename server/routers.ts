@@ -16,6 +16,7 @@ import {
   createPublicationContentTag,
   createPublication,
   createPublicationAudienceSegment,
+  createPublicationNewsletterCampaign,
   createLearningPath,
   createPublicationLearningPath,
   duplicatePublicationLearningPath,
@@ -40,6 +41,7 @@ import {
   listPublicationNewsletterSubscribers,
   listPublicationNewsletterSubscriberPreferences,
   listPublicationAudienceSegments,
+  listPublicationNewsletterCampaigns,
   listPublicationTemplates,
   restoreContentRevision,
   listPublicationNavigationItems,
@@ -71,6 +73,7 @@ import {
   replacePublicationContentRelations,
   replacePublicationAudienceSegmentMembers,
   replacePublicationNewsletterSubscriberPreferences,
+  preparePublicationNewsletterCampaignRecipients,
   updateContentItem,
   updatePublicationNavigationItems,
   updatePublication,
@@ -95,6 +98,17 @@ const newsletterPreferenceSchema = z.object({
 const audienceSegmentSchema = z.object({
   name: z.string().trim().min(2).max(120),
   description: z.string().trim().max(2000).optional(),
+});
+const newsletterCampaignSchema = z.object({
+  title: z.string().trim().min(3).max(160),
+  subject: z.string().trim().min(3).max(255),
+  previewText: z.string().trim().max(500).optional(),
+  body: z.string().trim().min(12).max(200000),
+  audienceType: z.enum(["all_active", "segment"]),
+  segmentId: z.number().int().positive().nullable().optional(),
+}).superRefine((campaign, ctx) => {
+  if (campaign.audienceType === "segment" && !campaign.segmentId) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["segmentId"], message: "Selecione um segmento para esta campanha." });
+  if (campaign.audienceType === "all_active" && campaign.segmentId) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["segmentId"], message: "Campanhas para todos os assinantes não recebem segmento." });
 });
 const contentTypeSchema = z.enum(["news", "guide", "workflow"]);
 const contentStatusSchema = z.enum(["draft", "scheduled", "published", "archived"]);
@@ -428,6 +442,23 @@ export const appRouter = router({
       const publication = await getPublicationBySlug(input.publicationSlug);
       if (!publication) throw new Error("Publicação não encontrada.");
       return replacePublicationNewsletterSubscriberPreferences(publication.id, input.subscriberId, input.preferences);
+    }),
+    newsletterCampaigns: adminProcedure.input(z.object({ publicationSlug: publicationSlugSchema })).query(async ({ ctx, input }) => {
+      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor"]);
+      const publication = await getPublicationBySlug(input.publicationSlug);
+      return publication ? listPublicationNewsletterCampaigns(publication.id) : [];
+    }),
+    createNewsletterCampaign: adminProcedure.input(z.object({ publicationSlug: publicationSlugSchema, campaign: newsletterCampaignSchema })).mutation(async ({ ctx, input }) => {
+      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor"]);
+      const publication = await getPublicationBySlug(input.publicationSlug);
+      if (!publication) throw new Error("Publicação não encontrada.");
+      return createPublicationNewsletterCampaign(publication.id, ctx.user.id, input.campaign);
+    }),
+    prepareNewsletterCampaignRecipients: adminProcedure.input(z.object({ publicationSlug: publicationSlugSchema, campaignId: z.number().int().positive() })).mutation(async ({ ctx, input }) => {
+      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor"]);
+      const publication = await getPublicationBySlug(input.publicationSlug);
+      if (!publication) throw new Error("Publicação não encontrada.");
+      return preparePublicationNewsletterCampaignRecipients(publication.id, input.campaignId);
     }),
     createContent: adminProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(120), content: contentInputSchema })).mutation(async ({ ctx, input }) => {
       await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor", "author"]);

@@ -8,6 +8,8 @@ const mocks = vi.hoisted(() => ({
   createSegment: vi.fn(),
   replaceMembers: vi.fn(),
   replacePreferences: vi.fn(),
+  createCampaign: vi.fn(),
+  prepareCampaign: vi.fn(),
   auth: { user: { role: "admin" }, loading: false, isAuthenticated: true },
   audience: { data: {
     subscribers: [{ id: 1, email: "leitora@cafe.example", status: "active", source: "site" }],
@@ -15,17 +17,21 @@ const mocks = vi.hoisted(() => ({
     segments: [{ id: 7, name: "Leitoras de ensaios", description: "Curadoria semanal", memberCount: 1, subscriberIds: [1] }],
     preferences: [{ id: 4, publicationId: 30001, subscriberId: 1, topic: "ensaios", frequency: "weekly", createdAt: new Date(), updatedAt: new Date() }],
   }, isLoading: false },
+  campaigns: { data: [{ id: 8, publicationId: 30001, title: "Carta de outono", subject: "Uma leitura para a semana", audienceType: "segment", status: "draft", recipientCount: 0, pendingCount: 0 }], isLoading: false },
 }));
 
 vi.mock("@/lib/trpc", () => ({
   trpc: {
-    useUtils: () => ({ publications: { adminAudience: { invalidate: mocks.invalidate } } }),
+    useUtils: () => ({ publications: { adminAudience: { invalidate: mocks.invalidate }, newsletterCampaigns: { invalidate: mocks.invalidate } } }),
     publications: {
       getBySlug: { useQuery: () => mocks.publication },
       adminAudience: { useQuery: () => mocks.audience },
+      newsletterCampaigns: { useQuery: () => mocks.campaigns },
       createAudienceSegment: { useMutation: () => ({ mutate: mocks.createSegment, isPending: false }) },
       replaceAudienceSegmentMembers: { useMutation: () => ({ mutate: mocks.replaceMembers, isPending: false }) },
       replaceNewsletterSubscriberPreferences: { useMutation: () => ({ mutate: mocks.replacePreferences, isPending: false }) },
+      createNewsletterCampaign: { useMutation: () => ({ mutate: mocks.createCampaign, isPending: false }) },
+      prepareNewsletterCampaignRecipients: { useMutation: () => ({ mutate: mocks.prepareCampaign, isPending: false }) },
     },
   },
 }));
@@ -59,6 +65,15 @@ describe("PublicationAudience", () => {
     fireEvent.change(screen.getByLabelText("Tema para leitora@cafe.example"), { target: { value: "poesia" } });
     fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
     expect(mocks.replacePreferences).toHaveBeenCalledWith({ publicationSlug: "o-cafe-que-te-dei", subscriberId: 1, preferences: [{ topic: "ensaios", frequency: "weekly" }, { topic: "poesia", frequency: "weekly" }] }, expect.any(Object));
+
+    expect(screen.getByText("Carta de outono")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Título da campanha"), { target: { value: "Carta de primavera" } });
+    fireEvent.change(screen.getByLabelText("Assunto da campanha"), { target: { value: "Leituras da semana" } });
+    fireEvent.change(screen.getByLabelText("Corpo da campanha"), { target: { value: "Uma seleção editorial para começar a semana." } });
+    fireEvent.click(screen.getByRole("button", { name: /salvar rascunho/i }));
+    expect(mocks.createCampaign).toHaveBeenCalledWith({ publicationSlug: "o-cafe-que-te-dei", campaign: { title: "Carta de primavera", subject: "Leituras da semana", previewText: undefined, body: "Uma seleção editorial para começar a semana.", audienceType: "all_active", segmentId: null } }, expect.any(Object));
+    fireEvent.click(screen.getByRole("button", { name: /preparar fila/i }));
+    expect(mocks.prepareCampaign).toHaveBeenCalledWith({ publicationSlug: "o-cafe-que-te-dei", campaignId: 8 });
   });
 
   it("não renderiza controles de audiência para uma sessão ausente", () => {

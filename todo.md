@@ -153,6 +153,7 @@
 - [ ] Adicionar importação e exportação editorial portável por publicação.
 - [ ] Adicionar analytics de ação, funil editorial e relatório por conteúdo, trilha e campanha.
 - [ ] Adicionar relatórios de audiência, crescimento de membros e desempenho de newsletter.
+- [x] Criar campanhas editoriais em rascunho e prévia de destinatários sempre isoladas por publicação.
 - [ ] Adicionar auditoria de ações administrativas, histórico de configuração e retenção de dados.
 - [ ] Adicionar central de status, saúde da publicação e alertas operacionais.
 - [ ] Cobrir as vinte capacidades com testes e sincronizar cada incremento concluído ao GitHub.

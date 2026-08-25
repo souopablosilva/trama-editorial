@@ -28,6 +28,16 @@ const checks = [
     expectedIndex: "learning_paths_publication_status_updated_idx",
     sql: "EXPLAIN SELECT id, title FROM learningPaths WHERE publicationId = 1 AND status = 'published' ORDER BY updatedAt DESC LIMIT 24",
   },
+  {
+    name: "campanhas editoriais",
+    expectedIndex: "newsletter_campaigns_publication_status_updated_idx",
+    sql: "EXPLAIN SELECT id, title FROM newsletterCampaigns WHERE publicationId = 1 AND status = 'draft' ORDER BY updatedAt DESC LIMIT 24",
+  },
+  {
+    name: "fila de destinatários",
+    expectedIndex: "newsletter_deliveries_publication_campaign_status_idx",
+    sql: "EXPLAIN SELECT id, email FROM newsletterCampaignDeliveries WHERE publicationId = 1 AND campaignId = 1 AND status = 'pending' LIMIT 100",
+  },
 ];
 
 const connection = await mysql.createConnection(databaseUrl);

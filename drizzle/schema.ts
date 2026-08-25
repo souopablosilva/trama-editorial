@@ -95,6 +95,39 @@ export const audienceSegmentMembers = mysqlTable("audienceSegmentMembers", {
 export type NewsletterSubscriberPreference = typeof newsletterSubscriberPreferences.$inferSelect;
 export type AudienceSegment = typeof audienceSegments.$inferSelect;
 
+/** Editorial newsletter draft owned by one publication and targeted to its active audience only. */
+export const newsletterCampaigns = mysqlTable("newsletterCampaigns", {
+  id: int("id").autoincrement().primaryKey(),
+  publicationId: int("publicationId").notNull(),
+  createdByUserId: int("createdByUserId").notNull(),
+  title: varchar("title", { length: 160 }).notNull(),
+  subject: varchar("subject", { length: 255 }).notNull(),
+  previewText: varchar("previewText", { length: 500 }).default("").notNull(),
+  body: longtext("body").notNull(),
+  audienceType: mysqlEnum("audienceType", ["all_active", "segment"]).default("all_active").notNull(),
+  segmentId: int("segmentId"),
+  status: mysqlEnum("status", ["draft", "queued", "sent", "archived"]).default("draft").notNull(),
+  queuedAt: timestamp("queuedAt"),
+  sentAt: timestamp("sentAt"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, (table) => [index("newsletter_campaigns_publication_status_updated_idx").on(table.publicationId, table.status, table.updatedAt), index("newsletter_campaigns_publication_segment_idx").on(table.publicationId, table.segmentId)]);
+
+/** Immutable recipient queue snapshot, awaiting a future provider-backed delivery worker. */
+export const newsletterCampaignDeliveries = mysqlTable("newsletterCampaignDeliveries", {
+  id: int("id").autoincrement().primaryKey(),
+  publicationId: int("publicationId").notNull(),
+  campaignId: int("campaignId").notNull(),
+  subscriberId: int("subscriberId").notNull(),
+  email: varchar("email", { length: 320 }).notNull(),
+  status: mysqlEnum("status", ["pending", "sent", "failed", "skipped"]).default("pending").notNull(),
+  failureReason: text("failureReason"),
+  deliveredAt: timestamp("deliveredAt"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, (table) => [uniqueIndex("newsletter_deliveries_publication_campaign_subscriber_unique").on(table.publicationId, table.campaignId, table.subscriberId), index("newsletter_deliveries_publication_campaign_status_idx").on(table.publicationId, table.campaignId, table.status), index("newsletter_deliveries_publication_subscriber_idx").on(table.publicationId, table.subscriberId)]);
+
+export type NewsletterCampaign = typeof newsletterCampaigns.$inferSelect;
+
 /** Contact requests from companies interested in a team offering. */
 export const teamInterestLeads = mysqlTable("teamInterestLeads", {
   id: int("id").autoincrement().primaryKey(),

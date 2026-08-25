@@ -14,6 +14,8 @@ import {
   InsertUser,
   learningPathItems,
   learningPaths,
+  newsletterCampaignDeliveries,
+  newsletterCampaigns,
   newsletterSubscribers,
   newsletterSubscriberPreferences,
   publicationMembers,
@@ -942,6 +944,74 @@ export async function replacePublicationNewsletterSubscriberPreferences(publicat
     if (preferences.length) await tx.insert(newsletterSubscriberPreferences).values(preferences.map((preference) => ({ publicationId, subscriberId, ...preference })));
   });
   return listPublicationNewsletterSubscriberPreferences(publicationId);
+}
+
+export type NewsletterCampaignInput = {
+  title: string;
+  subject: string;
+  previewText?: string;
+  body: string;
+  audienceType: "all_active" | "segment";
+  segmentId?: number | null;
+};
+
+export async function listPublicationNewsletterCampaigns(publicationId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const [campaigns, deliveries] = await Promise.all([
+    db.select().from(newsletterCampaigns).where(eq(newsletterCampaigns.publicationId, publicationId)).orderBy(desc(newsletterCampaigns.updatedAt)),
+    db.select({ campaignId: newsletterCampaignDeliveries.campaignId, status: newsletterCampaignDeliveries.status }).from(newsletterCampaignDeliveries).where(eq(newsletterCampaignDeliveries.publicationId, publicationId)),
+  ]);
+  const deliveryCounts = new Map<number, { recipientCount: number; pendingCount: number }>();
+  for (const delivery of deliveries) {
+    const count = deliveryCounts.get(delivery.campaignId) ?? { recipientCount: 0, pendingCount: 0 };
+    count.recipientCount += 1;
+    if (delivery.status === "pending") count.pendingCount += 1;
+    deliveryCounts.set(delivery.campaignId, count);
+  }
+  return campaigns.map((campaign) => ({ ...campaign, ...(deliveryCounts.get(campaign.id) ?? { recipientCount: 0, pendingCount: 0 }) }));
+}
+
+export async function createPublicationNewsletterCampaign(publicationId: number, createdByUserId: number, input: NewsletterCampaignInput) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const segmentId = input.audienceType === "segment" ? input.segmentId ?? null : null;
+  if (input.audienceType === "segment") {
+    if (!segmentId) throw new Error("Selecione um segmento desta publicação.");
+    const segment = await db.select({ id: audienceSegments.id }).from(audienceSegments).where(and(eq(audienceSegments.id, segmentId), eq(audienceSegments.publicationId, publicationId))).limit(1);
+    if (!segment[0]) throw new Error("Segmento não encontrado nesta publicação.");
+  }
+  await db.insert(newsletterCampaigns).values({ publicationId, createdByUserId, title: input.title, subject: input.subject, previewText: input.previewText ?? "", body: input.body, audienceType: input.audienceType, segmentId });
+  const created = await db.select().from(newsletterCampaigns).where(and(eq(newsletterCampaigns.publicationId, publicationId), eq(newsletterCampaigns.title, input.title))).orderBy(desc(newsletterCampaigns.createdAt)).limit(1);
+  if (!created[0]) throw new Error("Não foi possível criar a campanha.");
+  return { ...created[0], recipientCount: 0, pendingCount: 0 };
+}
+
+export async function preparePublicationNewsletterCampaignRecipients(publicationId: number, campaignId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  let preparedCount = 0;
+  await db.transaction(async (tx) => {
+    const campaign = await tx.select().from(newsletterCampaigns).where(and(eq(newsletterCampaigns.id, campaignId), eq(newsletterCampaigns.publicationId, publicationId))).limit(1);
+    const selectedCampaign = campaign[0];
+    if (!selectedCampaign) throw new Error("Campanha não encontrada nesta publicação.");
+    if (selectedCampaign.status !== "draft") throw new Error("A fila só pode ser preparada para uma campanha em rascunho.");
+    let subscribers: Array<{ id: number; email: string }> = [];
+    if (selectedCampaign.audienceType === "all_active") {
+      subscribers = await tx.select({ id: newsletterSubscribers.id, email: newsletterSubscribers.email }).from(newsletterSubscribers).where(and(eq(newsletterSubscribers.publicationId, publicationId), eq(newsletterSubscribers.status, "active")));
+    } else {
+      if (!selectedCampaign.segmentId) throw new Error("A campanha não possui um segmento válido.");
+      const segment = await tx.select({ id: audienceSegments.id }).from(audienceSegments).where(and(eq(audienceSegments.id, selectedCampaign.segmentId), eq(audienceSegments.publicationId, publicationId))).limit(1);
+      if (!segment[0]) throw new Error("Segmento não encontrado nesta publicação.");
+      const members = await tx.select({ subscriberId: audienceSegmentMembers.subscriberId }).from(audienceSegmentMembers).where(and(eq(audienceSegmentMembers.publicationId, publicationId), eq(audienceSegmentMembers.segmentId, selectedCampaign.segmentId)));
+      if (members.length) subscribers = await tx.select({ id: newsletterSubscribers.id, email: newsletterSubscribers.email }).from(newsletterSubscribers).where(and(eq(newsletterSubscribers.publicationId, publicationId), eq(newsletterSubscribers.status, "active"), inArray(newsletterSubscribers.id, members.map((member) => member.subscriberId))));
+    }
+    if (!subscribers.length) throw new Error("Não há assinantes ativos nesta audiência.");
+    await tx.insert(newsletterCampaignDeliveries).values(subscribers.map((subscriber) => ({ publicationId, campaignId, subscriberId: subscriber.id, email: subscriber.email, status: "pending" as const })));
+    await tx.update(newsletterCampaigns).set({ status: "queued", queuedAt: new Date() }).where(and(eq(newsletterCampaigns.id, campaignId), eq(newsletterCampaigns.publicationId, publicationId), eq(newsletterCampaigns.status, "draft")));
+    preparedCount = subscribers.length;
+  });
+  return { campaignId, preparedCount };
 }
 
 export async function listPublicNavigationItems() {

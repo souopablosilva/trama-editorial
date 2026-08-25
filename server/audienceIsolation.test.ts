@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { replacePublicationAudienceSegmentMembers, replacePublicationNewsletterSubscriberPreferences, setDbForTesting } from "./db";
+import { createPublicationNewsletterCampaign, preparePublicationNewsletterCampaignRecipients, replacePublicationAudienceSegmentMembers, replacePublicationNewsletterSubscriberPreferences, setDbForTesting } from "./db";
 
 function selectResult(rows: unknown[]) {
   const terminal = Promise.resolve(rows) as Promise<unknown[]> & { limit: () => Promise<unknown[]> };
@@ -42,5 +42,22 @@ describe("isolamento de audiência por publicationId", () => {
     await expect(replacePublicationNewsletterSubscriberPreferences(1, 30001, [{ topic: "workflows", frequency: "weekly" }])).rejects.toThrow(/assinante não encontrado nesta publicação/i);
     expect(tx.delete).not.toHaveBeenCalled();
     expect(removePreferences).not.toHaveBeenCalled();
+  });
+
+  it("recusa a criação de campanha para um segmento de outra publicação antes de gravar", async () => {
+    const insertCampaign = vi.fn();
+    setDbForTesting({ select: vi.fn(() => selectResult([])), insert: insertCampaign });
+
+    await expect(createPublicationNewsletterCampaign(1, 7, { title: "Boletim", subject: "Novidades", body: "Conteúdo editorial suficiente para o rascunho.", audienceType: "segment", segmentId: 30001 })).rejects.toThrow(/segmento não encontrado nesta publicação/i);
+    expect(insertCampaign).not.toHaveBeenCalled();
+  });
+
+  it("recusa preparar a fila de uma campanha pertencente a outra publicação", async () => {
+    const tx = { select: vi.fn(() => selectResult([])), insert: vi.fn(), update: vi.fn() };
+    setDbForTesting({ transaction: async (callback: (transaction: typeof tx) => unknown) => callback(tx) });
+
+    await expect(preparePublicationNewsletterCampaignRecipients(1, 30001)).rejects.toThrow(/campanha não encontrada nesta publicação/i);
+    expect(tx.insert).not.toHaveBeenCalled();
+    expect(tx.update).not.toHaveBeenCalled();
   });
 });
