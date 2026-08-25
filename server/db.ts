@@ -758,6 +758,21 @@ export async function getPublicationLearningPathBySlug(publicationId: number, sl
   return (await enrichLearningPaths(paths, true))[0];
 }
 
+export async function getReaderLearningPathProgress(publicationId: number, userId: number, slug: string) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const paths = await db.select({ id: learningPaths.id }).from(learningPaths).where(and(eq(learningPaths.publicationId, publicationId), eq(learningPaths.slug, slug), eq(learningPaths.status, "published"))).limit(1);
+  if (!paths[0]) return null;
+  const items = await db.select({ contentItemId: learningPathItems.contentItemId }).from(learningPathItems).innerJoin(contentItems, eq(learningPathItems.contentItemId, contentItems.id)).where(and(eq(learningPathItems.learningPathId, paths[0].id), eq(contentItems.publicationId, publicationId), eq(contentItems.status, "published")));
+  const contentIds = Array.from(new Set(items.map((item) => item.contentItemId)));
+  const library = contentIds.length ? await db.select({ contentItemId: readerLibraryItems.contentItemId, status: readerLibraryItems.status }).from(readerLibraryItems).where(and(eq(readerLibraryItems.publicationId, publicationId), eq(readerLibraryItems.userId, userId), inArray(readerLibraryItems.contentItemId, contentIds))) : [];
+  const statusByContentId = Object.fromEntries(library.map((item) => [item.contentItemId, item.status]));
+  const saved = library.filter((item) => item.status === "saved").length;
+  const reading = library.filter((item) => item.status === "reading").length;
+  const completed = library.filter((item) => item.status === "completed").length;
+  return { totalItems: contentIds.length, saved, reading, completed, completionRate: contentIds.length ? Number((completed / contentIds.length).toFixed(4)) : 0, statusByContentId };
+}
+
 export async function listLearningPathsForAdmin() {
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível no momento.");

@@ -43,6 +43,7 @@ const dbMocks = vi.hoisted(() => ({
   listPublicationAdminAuditEvents: vi.fn(),
   listPublicationReaderEntitlements: vi.fn(),
   getReaderPublicationEntitlement: vi.fn(),
+  getReaderLearningPathProgress: vi.fn(),
   setPublicationReaderEntitlement: vi.fn(),
   updatePublication: vi.fn(),
   updatePublicationNavigationItems: vi.fn(),
@@ -105,6 +106,7 @@ describe("paridade administrativa contextual", () => {
     dbMocks.listPublicationAdminAuditEvents.mockResolvedValue([{ event: { id: 1, publicationId: 1, action: "content.create", summary: "Conteúdo criado.", createdAt: new Date("2030-01-02T12:00:00.000Z") }, actor: { id: 7, name: "Editora do Trama", email: "editora@trama.example" } }]);
     dbMocks.listPublicationReaderEntitlements.mockResolvedValue([{ entitlement: { id: 1, publicationId: 1, userId: 41, level: "pro", status: "active", source: "beta" }, user: { id: 41, name: "Leitora", email: "leitora@exemplo.com" } }]);
     dbMocks.getReaderPublicationEntitlement.mockResolvedValue({ level: "pro", status: "active", source: "beta", expiresAt: null });
+    dbMocks.getReaderLearningPathProgress.mockResolvedValue({ totalItems: 2, saved: 0, reading: 1, completed: 1, completionRate: 0.5, statusByContentId: { 21: "completed" } });
     dbMocks.setPublicationReaderEntitlement.mockResolvedValue({ id: 1, publicationId: 1, userId: 41, level: "pro", status: "active" });
     dbMocks.updatePublication.mockResolvedValue({ id: 1, name: "Tutoriais de IA atualizado", slug: "tutoriais-de-ia" });
     dbMocks.updatePublicationNavigationItems.mockResolvedValue([]);
@@ -268,6 +270,12 @@ describe("paridade administrativa contextual", () => {
     const caller = appRouter.createCaller(context());
     await expect(caller.publications.readerAccess({ publicationSlug: "tutoriais-de-ia" })).resolves.toMatchObject({ level: "pro", status: "active" });
     expect(dbMocks.getReaderPublicationEntitlement).toHaveBeenCalledWith(1, 7);
+  });
+
+  it("calcula progresso de trilha somente para o leitor e a publicação selecionados", async () => {
+    const caller = appRouter.createCaller(context());
+    await expect(caller.publications.readerLearningPathProgress({ publicationSlug: "tutoriais-de-ia", slug: "trilha-contextual" })).resolves.toMatchObject({ totalItems: 2, completed: 1 });
+    expect(dbMocks.getReaderLearningPathProgress).toHaveBeenCalledWith(1, 7, "trilha-contextual");
   });
 
   it("expõe a trilha de auditoria somente no escopo da publicação selecionada", async () => {

@@ -38,6 +38,7 @@ import {
   listContentRevisions,
   listEditorialNotes,
   getPublicationLearningPathBySlug,
+  getReaderLearningPathProgress,
   getPublishedLearningPathBySlug,
   getPublishedContentBySlug,
   listContentForAdmin,
@@ -372,6 +373,10 @@ export const appRouter = router({
     readerAccess: protectedProcedure.input(z.object({ publicationSlug: publicationSlugSchema })).query(async ({ ctx, input }) => {
       const publication = await getPublicationBySlug(input.publicationSlug);
       return publication ? getReaderPublicationEntitlement(publication.id, ctx.user.id) : null;
+    }),
+    readerLearningPathProgress: protectedProcedure.input(z.object({ publicationSlug: publicationSlugSchema, slug: z.string().trim().min(1).max(180) })).query(async ({ ctx, input }) => {
+      const publication = await getPublicationBySlug(input.publicationSlug);
+      return publication ? getReaderLearningPathProgress(publication.id, ctx.user.id, input.slug) : null;
     }),
     saveToLibrary: protectedProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(120), contentId: z.number().int().positive() })).mutation(async ({ ctx, input }) => {
       const publication = await getPublicationBySlug(input.publicationSlug);
