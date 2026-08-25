@@ -150,6 +150,7 @@
 - [x] Exibir nível de acesso e um gate público para conteúdos de membro e Pro na publicação correta.
 - [x] Criar gestão de papéis de proprietária, editora e autora no escopo da publicação.
 - [x] Modelar entitlements de leitor e regras de acesso Pro vinculados à publicação, sem cobrança integrada.
+- [x] Criar ofertas Pro com benefícios configuráveis e vitrine pública no escopo de cada publicação.
 - [x] Adicionar coleta de interesses, opt-in e preferências de comunicação segmentadas.
 - [ ] Adicionar newsletter editorial por publicação com rascunho, segmentação e histórico de campanhas.
 - [x] Permitir editar e arquivar rascunhos de campanha sem afetar filas ou campanhas de outra publicação.

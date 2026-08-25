@@ -197,6 +197,21 @@ export const readerEntitlements = mysqlTable("readerEntitlements", {
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
 }, (table) => [uniqueIndex("reader_entitlements_publication_user_unique").on(table.publicationId, table.userId), index("reader_entitlements_publication_status_level_idx").on(table.publicationId, table.status, table.level), index("reader_entitlements_user_idx").on(table.userId)]);
 
+/** Display-only access offer for one publication; payment providers can connect to it later. */
+export const publicationAccessOffers = mysqlTable("publicationAccessOffers", {
+  id: int("id").autoincrement().primaryKey(),
+  publicationId: int("publicationId").notNull(),
+  createdByUserId: int("createdByUserId").notNull(),
+  level: mysqlEnum("level", ["member", "pro"]).notNull(),
+  name: varchar("name", { length: 120 }).notNull(),
+  summary: varchar("summary", { length: 500 }).notNull(),
+  priceLabel: varchar("priceLabel", { length: 80 }).notNull().default(""),
+  benefits: longtext("benefits").notNull(),
+  status: mysqlEnum("status", ["draft", "published"]).default("draft").notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, (table) => [uniqueIndex("publication_access_offers_publication_level_unique").on(table.publicationId, table.level), index("publication_access_offers_publication_status_updated_idx").on(table.publicationId, table.status, table.updatedAt)]);
+
 /** Immutable administrative trail. Details are intentionally concise and never include secrets or content bodies. */
 export const adminAuditEvents = mysqlTable("adminAuditEvents", {
   id: int("id").autoincrement().primaryKey(),

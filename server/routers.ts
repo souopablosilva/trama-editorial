@@ -51,6 +51,7 @@ import {
   listPublicationNewsletterCampaigns,
   listPublicationNewsletterCampaignRecipients,
   listPublicationReaderEntitlements,
+  listPublicationAccessOffers,
   getReaderPublicationEntitlement,
   getPublicationEditorialAnalytics,
   getPublicationAudienceReport,
@@ -82,6 +83,7 @@ import {
   searchPublicationContent,
   saveReaderLibraryItem,
   updateReaderLibraryItemStatus,
+  upsertPublicationAccessOffer,
   serializeCatalogTags,
   serializePublicationCatalogTags,
   setContentScheduleTask,
@@ -374,6 +376,23 @@ export const appRouter = router({
     readerAccess: protectedProcedure.input(z.object({ publicationSlug: publicationSlugSchema })).query(async ({ ctx, input }) => {
       const publication = await getPublicationBySlug(input.publicationSlug);
       return publication ? getReaderPublicationEntitlement(publication.id, ctx.user.id) : null;
+    }),
+    accessOffers: publicProcedure.input(z.object({ publicationSlug: publicationSlugSchema })).query(async ({ input }) => {
+      const publication = await getPublicationBySlug(input.publicationSlug);
+      return publication ? listPublicationAccessOffers(publication.id, true) : [];
+    }),
+    adminAccessOffers: adminProcedure.input(z.object({ publicationSlug: publicationSlugSchema })).query(async ({ ctx, input }) => {
+      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner"]);
+      const publication = await getPublicationBySlug(input.publicationSlug);
+      return publication ? listPublicationAccessOffers(publication.id) : [];
+    }),
+    upsertAccessOffer: adminProcedure.input(z.object({ publicationSlug: publicationSlugSchema, offer: z.object({ level: z.enum(["member", "pro"]), name: z.string().trim().min(2).max(120), summary: z.string().trim().min(10).max(500), priceLabel: z.string().trim().max(80).optional(), benefits: z.array(z.string().trim().min(2).max(200)).min(1).max(16), status: z.enum(["draft", "published"]) }) })).mutation(async ({ ctx, input }) => {
+      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner"]);
+      const publication = await getPublicationBySlug(input.publicationSlug);
+      if (!publication) throw new Error("Publicação não encontrada.");
+      const offer = await upsertPublicationAccessOffer(publication.id, ctx.user.id, input.offer);
+      await createPublicationAdminAuditEvent({ publicationId: publication.id, actorUserId: ctx.user.id, action: "access_offer.upsert", entityType: "access_offer", entityId: offer.id, summary: `Oferta ${offer.level} ${offer.status === "published" ? "publicada" : "salva como rascunho"}.` });
+      return offer;
     }),
     readerLearningPathProgress: protectedProcedure.input(z.object({ publicationSlug: publicationSlugSchema, slug: z.string().trim().min(1).max(180) })).query(async ({ ctx, input }) => {
       const publication = await getPublicationBySlug(input.publicationSlug);

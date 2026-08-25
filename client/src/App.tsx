@@ -47,6 +47,7 @@ const WorkflowLibrary = lazy(() => import("./pages/WorkflowLibrary"));
 const ReaderLibrary = lazy(() => import("./pages/ReaderLibrary"));
 const ReaderNewsletterPreferences = lazy(() => import("./pages/ReaderNewsletterPreferences"));
 const ReaderAccount = lazy(() => import("./pages/ReaderAccount"));
+const PublicationOffers = lazy(() => import("./pages/PublicationOffers"));
 
 function Router() {
   // make sure to consider if you need authentication for certain routes
@@ -99,6 +100,7 @@ function Router() {
       <Route path={"/p/:publicationSlug/preferencias"} component={ReaderNewsletterPreferences} />
       <Route path={"/p/:publicationSlug/biblioteca"} component={ReaderLibrary} />
       <Route path={"/p/:publicationSlug/conta"} component={ReaderAccount} />
+      <Route path={"/p/:publicationSlug/pro"} component={PublicationOffers} />
       <Route path={"/p/:publicationSlug/arquivo"} component={PublicationArchive} />
       <Route path={"/p/:publicationSlug/autora/:authorUserId"} component={PublicationAuthorArchive} />
       <Route path={"/p/:publicationSlug/admin/integracoes"} component={PublicationIntegrations} />

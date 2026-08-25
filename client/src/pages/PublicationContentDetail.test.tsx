@@ -38,5 +38,7 @@ describe("PublicationContentDetail", () => {
     expect(screen.queryByText("Conteúdo")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /entrar para acessar/i }));
     expect(mocks.login).toHaveBeenCalledWith("/p/o-cafe-que-te-dei/conteudo/caderno-reservado");
+    fireEvent.click(screen.getByRole("button", { name: /ver benefícios/i }));
+    expect(window.location.pathname).toBe("/p/o-cafe-que-te-dei/pro");
   });
 });

@@ -49,6 +49,11 @@ const checks = [
     sql: "EXPLAIN SELECT userId FROM readerEntitlements WHERE publicationId = 1 AND status = 'active' AND level = 'pro'",
   },
   {
+    name: "ofertas Pro",
+    expectedIndex: "publication_access_offers_publication_status_updated_idx",
+    sql: "EXPLAIN SELECT id, name, summary FROM publicationAccessOffers WHERE publicationId = 1 AND status = 'published' ORDER BY updatedAt DESC LIMIT 8",
+  },
+  {
     name: "auditoria administrativa",
     expectedIndex: "admin_audit_events_publication_created_idx",
     sql: "EXPLAIN SELECT id, action, summary FROM adminAuditEvents WHERE publicationId = 1 ORDER BY createdAt DESC LIMIT 80",

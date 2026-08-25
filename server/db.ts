@@ -22,6 +22,7 @@ import {
   newsletterSubscribers,
   newsletterSubscriberPreferences,
   publicationMembers,
+  publicationAccessOffers,
   publicationApiKeys,
   publications,
   readerEntitlements,
@@ -592,6 +593,40 @@ export async function setPublicationReaderEntitlement(publicationId: number, use
   const entitlement = await db.select().from(readerEntitlements).where(and(eq(readerEntitlements.publicationId, publicationId), eq(readerEntitlements.userId, userId))).limit(1);
   if (!entitlement[0]) throw new Error("Não foi possível salvar o acesso do leitor.");
   return entitlement[0];
+}
+
+export type PublicationAccessOfferInput = { level: "member" | "pro"; name: string; summary: string; priceLabel?: string; benefits: string[]; status: "draft" | "published" };
+
+function parseAccessOfferBenefits(raw: string) {
+  try {
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === "string").map((item) => item.trim()).filter(Boolean) : [];
+  } catch {
+    return [];
+  }
+}
+
+function serializeAccessOffer(offer: typeof publicationAccessOffers.$inferSelect) {
+  return { ...offer, benefits: parseAccessOfferBenefits(offer.benefits) };
+}
+
+export async function listPublicationAccessOffers(publicationId: number, publishedOnly = false) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const conditions = [eq(publicationAccessOffers.publicationId, publicationId)];
+  if (publishedOnly) conditions.push(eq(publicationAccessOffers.status, "published"));
+  const offers = await db.select().from(publicationAccessOffers).where(and(...conditions)).orderBy(asc(publicationAccessOffers.level));
+  return offers.map(serializeAccessOffer);
+}
+
+export async function upsertPublicationAccessOffer(publicationId: number, createdByUserId: number, input: PublicationAccessOfferInput) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const benefits = Array.from(new Set(input.benefits.map((benefit) => benefit.trim()).filter(Boolean))).slice(0, 16);
+  await db.insert(publicationAccessOffers).values({ publicationId, createdByUserId, level: input.level, name: input.name.trim(), summary: input.summary.trim(), priceLabel: input.priceLabel?.trim() ?? "", benefits: JSON.stringify(benefits), status: input.status }).onDuplicateKeyUpdate({ set: { name: input.name.trim(), summary: input.summary.trim(), priceLabel: input.priceLabel?.trim() ?? "", benefits: JSON.stringify(benefits), status: input.status } });
+  const saved = await db.select().from(publicationAccessOffers).where(and(eq(publicationAccessOffers.publicationId, publicationId), eq(publicationAccessOffers.level, input.level))).limit(1);
+  if (!saved[0]) throw new Error("Não foi possível salvar a oferta desta publicação.");
+  return serializeAccessOffer(saved[0]);
 }
 
 export async function createPublicationAdminAuditEvent(input: { publicationId: number; actorUserId: number; action: string; entityType: string; entityId?: number | null; summary: string }) {

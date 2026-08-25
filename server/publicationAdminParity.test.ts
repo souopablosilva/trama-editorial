@@ -42,9 +42,11 @@ const dbMocks = vi.hoisted(() => ({
   createPublicationAdminAuditEvent: vi.fn(),
   listPublicationAdminAuditEvents: vi.fn(),
   listPublicationReaderEntitlements: vi.fn(),
+  listPublicationAccessOffers: vi.fn(),
   getReaderPublicationEntitlement: vi.fn(),
   getReaderLearningPathProgress: vi.fn(),
   setPublicationReaderEntitlement: vi.fn(),
+  upsertPublicationAccessOffer: vi.fn(),
   updatePublication: vi.fn(),
   updatePublicationNavigationItems: vi.fn(),
 }));
@@ -105,9 +107,11 @@ describe("paridade administrativa contextual", () => {
     dbMocks.createPublicationAdminAuditEvent.mockResolvedValue({ id: 1 });
     dbMocks.listPublicationAdminAuditEvents.mockResolvedValue([{ event: { id: 1, publicationId: 1, action: "content.create", summary: "Conteúdo criado.", createdAt: new Date("2030-01-02T12:00:00.000Z") }, actor: { id: 7, name: "Editora do Trama", email: "editora@trama.example" } }]);
     dbMocks.listPublicationReaderEntitlements.mockResolvedValue([{ entitlement: { id: 1, publicationId: 1, userId: 41, level: "pro", status: "active", source: "beta" }, user: { id: 41, name: "Leitora", email: "leitora@exemplo.com" } }]);
+    dbMocks.listPublicationAccessOffers.mockResolvedValue([{ id: 4, publicationId: 1, level: "pro", name: "Pro", summary: "Benefícios contextuais suficientes.", benefits: ["Leituras"], status: "published" }]);
     dbMocks.getReaderPublicationEntitlement.mockResolvedValue({ level: "pro", status: "active", source: "beta", expiresAt: null });
     dbMocks.getReaderLearningPathProgress.mockResolvedValue({ totalItems: 2, saved: 0, reading: 1, completed: 1, completionRate: 0.5, statusByContentId: { 21: "completed" } });
     dbMocks.setPublicationReaderEntitlement.mockResolvedValue({ id: 1, publicationId: 1, userId: 41, level: "pro", status: "active" });
+    dbMocks.upsertPublicationAccessOffer.mockResolvedValue({ id: 4, publicationId: 1, level: "pro", name: "Pro", summary: "Benefícios contextuais suficientes.", benefits: ["Leituras"], status: "published" });
     dbMocks.updatePublication.mockResolvedValue({ id: 1, name: "Tutoriais de IA atualizado", slug: "tutoriais-de-ia" });
     dbMocks.updatePublicationNavigationItems.mockResolvedValue([]);
     heartbeatMocks.listHeartbeatJobs.mockResolvedValue({ jobs: [{ taskUid: "task-21", isEnable: true, nextExecutionAt: "2030-01-02T12:00:00.000Z" }] });
@@ -264,6 +268,18 @@ describe("paridade administrativa contextual", () => {
 
     expect(dbMocks.listPublicationReaderEntitlements).toHaveBeenCalledWith(1);
     expect(dbMocks.setPublicationReaderEntitlement).toHaveBeenCalledWith(1, 41, { level: "pro", status: "active", source: "beta", expiresAt: null });
+  });
+
+  it("lista e salva ofertas Pro apenas no escopo da publicação selecionada", async () => {
+    const caller = appRouter.createCaller(context());
+    await expect(caller.publications.accessOffers({ publicationSlug: "tutoriais-de-ia" })).resolves.toHaveLength(1);
+    await expect(caller.publications.adminAccessOffers({ publicationSlug: "tutoriais-de-ia" })).resolves.toHaveLength(1);
+    await caller.publications.upsertAccessOffer({ publicationSlug: "tutoriais-de-ia", offer: { level: "pro", name: "Pro", summary: "Benefícios contextuais suficientes.", benefits: ["Leituras"], status: "published" } });
+
+    expect(dbMocks.listPublicationAccessOffers).toHaveBeenNthCalledWith(1, 1, true);
+    expect(dbMocks.listPublicationAccessOffers).toHaveBeenNthCalledWith(2, 1);
+    expect(dbMocks.upsertPublicationAccessOffer).toHaveBeenCalledWith(1, 7, { level: "pro", name: "Pro", summary: "Benefícios contextuais suficientes.", benefits: ["Leituras"], status: "published" });
+    expect(dbMocks.createPublicationAdminAuditEvent).toHaveBeenCalledWith(expect.objectContaining({ publicationId: 1, actorUserId: 7, action: "access_offer.upsert", entityType: "access_offer", entityId: 4 }));
   });
 
   it("expõe acesso somente para a própria conta leitora no blog selecionado", async () => {
