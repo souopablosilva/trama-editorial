@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   auth: { user: { role: "admin" }, loading: false, isAuthenticated: true },
   publication: { data: { id: 30001, name: "O café que te dei" }, isLoading: false },
-  analytics: { data: { totals: { views: 21, relatedOpens: 5, librarySaves: 3 }, topContent: [{ content: { id: 8, title: "O gesto de coar", type: "news", slug: "o-gesto-de-coar" }, views: 13, relatedOpens: 4, librarySaves: 2 }] }, isLoading: false },
+  analytics: { data: { totals: { views: 21, relatedOpens: 5, librarySaves: 3 }, funnel: { viewEvents: 21, relatedOpenEvents: 5, librarySaveEvents: 3, actionEvents: 8, actionRate: 0.381, librarySaveRate: 0.143 }, topContent: [{ content: { id: 8, title: "O gesto de coar", type: "news", slug: "o-gesto-de-coar" }, views: 13, relatedOpens: 4, librarySaves: 2, actionCount: 6, actionRate: 0.462, librarySaveRate: 0.154 }] }, isLoading: false },
 }));
 
 vi.mock("@/lib/trpc", () => ({ trpc: { publications: { getBySlug: { useQuery: () => mocks.publication }, editorialAnalytics: { useQuery: () => mocks.analytics } } } }));
@@ -21,8 +21,11 @@ describe("PublicationAnalytics", () => {
     render(<PublicationAnalytics />);
 
     expect(screen.getByRole("heading", { name: "O café que te dei" })).toBeInTheDocument();
-    expect(screen.getByText("21")).toBeInTheDocument();
+    expect(screen.getAllByText("21")).not.toHaveLength(0);
+    expect(screen.getByText("Da leitura à intenção.")).toBeInTheDocument();
+    expect(screen.getByText("38.1% de ações por leitura")).toBeInTheDocument();
     expect(screen.getByText("O gesto de coar")).toBeInTheDocument();
+    expect(screen.getByText("46.2% ação")).toBeInTheDocument();
     expect(screen.queryByText("Guia de automação externo")).not.toBeInTheDocument();
   });
 

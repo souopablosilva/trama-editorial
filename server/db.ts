@@ -336,8 +336,9 @@ export async function getPublicationEditorialAnalytics(publicationId: number) {
     if (row.eventType === "library_save") { metric.librarySaves += eventCount; totals.librarySaves += eventCount; }
     metricsByContent.set(row.contentItemId, metric);
   }
-  const topContent = Array.from(metricsByContent.entries()).map(([contentItemId, metrics]) => ({ content: contentById.get(contentItemId), ...metrics })).filter((entry): entry is { content: { id: number; title: string; type: "news" | "guide" | "workflow"; slug: string }; views: number; relatedOpens: number; librarySaves: number } => Boolean(entry.content)).sort((left, right) => right.views - left.views || right.relatedOpens - left.relatedOpens || right.librarySaves - left.librarySaves).slice(0, 12);
-  return { totals, topContent };
+  const topContent = Array.from(metricsByContent.entries()).map(([contentItemId, metrics]) => ({ content: contentById.get(contentItemId), ...metrics, actionCount: metrics.relatedOpens + metrics.librarySaves, actionRate: metrics.views ? Number(((metrics.relatedOpens + metrics.librarySaves) / metrics.views).toFixed(4)) : 0, librarySaveRate: metrics.views ? Number((metrics.librarySaves / metrics.views).toFixed(4)) : 0 })).filter((entry): entry is { content: { id: number; title: string; type: "news" | "guide" | "workflow"; slug: string }; views: number; relatedOpens: number; librarySaves: number; actionCount: number; actionRate: number; librarySaveRate: number } => Boolean(entry.content)).sort((left, right) => right.actionCount - left.actionCount || right.views - left.views || right.librarySaves - left.librarySaves).slice(0, 24);
+  const actionCount = totals.relatedOpens + totals.librarySaves;
+  return { totals, funnel: { viewEvents: totals.views, relatedOpenEvents: totals.relatedOpens, librarySaveEvents: totals.librarySaves, actionEvents: actionCount, actionRate: totals.views ? Number((actionCount / totals.views).toFixed(4)) : 0, librarySaveRate: totals.views ? Number((totals.librarySaves / totals.views).toFixed(4)) : 0 }, topContent };
 }
 
 export type ContentInput = {
