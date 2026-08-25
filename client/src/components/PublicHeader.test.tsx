@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -26,5 +26,11 @@ describe("PublicHeader", () => {
     expect(mocks.publicationNavigation).toHaveBeenCalledWith({ publicationSlug: "tutoriais-de-ia" }, { enabled: true });
     expect(screen.getByRole("button", { name: "Guias" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Cafeterias" })).not.toBeInTheDocument();
+  });
+
+  it("leva para a conta da publicação resolvida, sem reutilizar o slug legado", () => {
+    render(<PublicHeader publicationSlug="o-cafe-que-te-dei" basePath="/p/o-cafe-que-te-dei" showActions />);
+    fireEvent.click(screen.getByRole("button", { name: "Minha conta" }));
+    expect(window.location.pathname).toBe("/p/o-cafe-que-te-dei/conta");
   });
 });

@@ -6,6 +6,7 @@ import { useState, type FormEvent } from "react";
 import { ArrowDown, ArrowUpRight, BookOpen, ChevronRight, Coffee, Leaf, Mail, MapPin, MoveRight, PenLine } from "lucide-react";
 import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
+import { useLocation } from "wouter";
 
 type PublicationHomeContent = { id: number; type: string; title: string; summary: string; slug: string; category: string };
 type PublicationHomeNavigation = { key: string; label: string };
@@ -50,6 +51,7 @@ function MarginNote({ children }: { children: React.ReactNode }) {
 }
 
 export default function OCafePublicationHome({ publication, content, navigation, isContentLoading, onOpenContent, onOpenAdmin }: OCafePublicationHomeProps) {
+  const [, setLocation] = useLocation();
   const [email, setEmail] = useState("");
   const [consent, setConsent] = useState(false);
   const [interests, setInterests] = useState<string[]>([]);
@@ -82,7 +84,7 @@ export default function OCafePublicationHome({ publication, content, navigation,
         <nav aria-label="Navegação principal" className="hidden items-center gap-7 lg:flex">
           {navigation.map((item) => <button key={item.key} className="ocafe-nav-link" onClick={() => scrollToSection(sectionForNavigation(item.key))}>{item.label}</button>)}
         </nav>
-        <button onClick={() => scrollToSection("bilhete")} className="inline-flex items-center gap-2 text-xs font-extrabold uppercase tracking-[0.14em] text-[#2e241d] transition-colors hover:text-[#b8472e]"><span className="hidden sm:inline">Receba o bilhete</span><Mail className="size-4" strokeWidth={1.8} /></button>
+        <div className="flex items-center gap-3"><button onClick={() => setLocation(`/p/${publication.slug}/conta`)} className="hidden text-xs font-extrabold uppercase tracking-[0.14em] text-[#2e241d] transition-colors hover:text-[#b8472e] sm:inline-flex">Minha conta</button><button onClick={() => scrollToSection("bilhete")} className="inline-flex items-center gap-2 text-xs font-extrabold uppercase tracking-[0.14em] text-[#2e241d] transition-colors hover:text-[#b8472e]"><span className="hidden sm:inline">Receba o bilhete</span><Mail className="size-4" strokeWidth={1.8} /></button></div>
       </div>
     </header>
 
