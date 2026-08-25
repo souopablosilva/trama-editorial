@@ -170,6 +170,7 @@
 - [x] Cobrir em teste de interface a exibição do domínio personalizado na configuração contextual da publicação.
 - [x] Expor no workspace uma agenda contextual de conteúdos programados, isolada por publicação e ligada ao editor.
 - [x] Validar explicitamente no Preview o painel central `/admin` e os workspaces de ambas as publicações, registrando ausência de cruzamento de contexto.
+- [x] Cobrir e validar no editor contextual os controles de revisões, notas internas e aprovação no escopo da publicação.
 - [x] Conectar o backoffice multiblog à biblioteca, edição de itens existentes, navegação, trilhas, tags e módulos administrativos da publicação selecionada.
 - [ ] Adicionar testes de interface e integração para seleção de blogs e backoffice contextual completo por publicação.
 - [ ] Validar no Preview autenticado a administração isolada de uma publicação, incluindo edição de conteúdo existente e configuração contextual.
