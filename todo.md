@@ -151,6 +151,7 @@
 - [x] Modelar entitlements de leitor e regras de acesso Pro vinculados à publicação, sem cobrança integrada.
 - [x] Adicionar coleta de interesses, opt-in e preferências de comunicação segmentadas.
 - [ ] Adicionar newsletter editorial por publicação com rascunho, segmentação e histórico de campanhas.
+- [x] Permitir editar e arquivar rascunhos de campanha sem afetar filas ou campanhas de outra publicação.
 - [ ] Adicionar webhooks, chaves de integração e log operacional por publicação.
 - [x] Criar chaves de integração revogáveis, armazenadas como hash e isoladas pela publicação.
 - [ ] Adicionar importação e exportação editorial portável por publicação.

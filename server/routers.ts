@@ -18,6 +18,8 @@ import {
   createPublicationAudienceSegment,
   createPublicationAdminAuditEvent,
   createPublicationNewsletterCampaign,
+  updatePublicationNewsletterCampaign,
+  archivePublicationNewsletterCampaign,
   createPublicationContentEvent,
   createLearningPath,
   createPublicationLearningPath,
@@ -605,6 +607,22 @@ export const appRouter = router({
       const campaign = await createPublicationNewsletterCampaign(publication.id, ctx.user.id, input.campaign);
       await createPublicationAdminAuditEvent({ publicationId: publication.id, actorUserId: ctx.user.id, action: "newsletter_campaign.create", entityType: "newsletter_campaign", entityId: campaign.id, summary: `Rascunho de campanha “${campaign.title}” criado.` });
       return campaign;
+    }),
+    updateNewsletterCampaign: adminProcedure.input(z.object({ publicationSlug: publicationSlugSchema, campaignId: z.number().int().positive(), campaign: newsletterCampaignSchema })).mutation(async ({ ctx, input }) => {
+      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor"]);
+      const publication = await getPublicationBySlug(input.publicationSlug);
+      if (!publication) throw new Error("Publicação não encontrada.");
+      const result = await updatePublicationNewsletterCampaign(publication.id, input.campaignId, input.campaign);
+      await createPublicationAdminAuditEvent({ publicationId: publication.id, actorUserId: ctx.user.id, action: "newsletter_campaign.update", entityType: "newsletter_campaign", entityId: input.campaignId, summary: `Rascunho de campanha atualizado: ${input.campaign.title}.` });
+      return result;
+    }),
+    archiveNewsletterCampaign: adminProcedure.input(z.object({ publicationSlug: publicationSlugSchema, campaignId: z.number().int().positive() })).mutation(async ({ ctx, input }) => {
+      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor"]);
+      const publication = await getPublicationBySlug(input.publicationSlug);
+      if (!publication) throw new Error("Publicação não encontrada.");
+      const result = await archivePublicationNewsletterCampaign(publication.id, input.campaignId);
+      await createPublicationAdminAuditEvent({ publicationId: publication.id, actorUserId: ctx.user.id, action: "newsletter_campaign.archive", entityType: "newsletter_campaign", entityId: input.campaignId, summary: "Rascunho de campanha arquivado." });
+      return result;
     }),
     prepareNewsletterCampaignRecipients: adminProcedure.input(z.object({ publicationSlug: publicationSlugSchema, campaignId: z.number().int().positive() })).mutation(async ({ ctx, input }) => {
       await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor"]);

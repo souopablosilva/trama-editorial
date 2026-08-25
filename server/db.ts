@@ -1224,6 +1224,28 @@ export async function createPublicationNewsletterCampaign(publicationId: number,
   return { ...created[0], recipientCount: 0, pendingCount: 0 };
 }
 
+export async function updatePublicationNewsletterCampaign(publicationId: number, campaignId: number, input: NewsletterCampaignInput) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const segmentId = input.audienceType === "segment" ? input.segmentId ?? null : null;
+  if (input.audienceType === "segment") {
+    if (!segmentId) throw new Error("Selecione um segmento desta publicação.");
+    const segment = await db.select({ id: audienceSegments.id }).from(audienceSegments).where(and(eq(audienceSegments.id, segmentId), eq(audienceSegments.publicationId, publicationId))).limit(1);
+    if (!segment[0]) throw new Error("Segmento não encontrado nesta publicação.");
+  }
+  const result = await db.update(newsletterCampaigns).set({ title: input.title, subject: input.subject, previewText: input.previewText ?? "", body: input.body, audienceType: input.audienceType, segmentId }).where(and(eq(newsletterCampaigns.id, campaignId), eq(newsletterCampaigns.publicationId, publicationId), eq(newsletterCampaigns.status, "draft")));
+  if (!result[0]?.affectedRows) throw new Error("A campanha não existe nesta publicação ou não está mais em rascunho.");
+  return { success: true as const };
+}
+
+export async function archivePublicationNewsletterCampaign(publicationId: number, campaignId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const result = await db.update(newsletterCampaigns).set({ status: "archived" }).where(and(eq(newsletterCampaigns.id, campaignId), eq(newsletterCampaigns.publicationId, publicationId), eq(newsletterCampaigns.status, "draft")));
+  if (!result[0]?.affectedRows) throw new Error("Somente rascunhos desta publicação podem ser arquivados.");
+  return { success: true as const };
+}
+
 export async function preparePublicationNewsletterCampaignRecipients(publicationId: number, campaignId: number) {
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível no momento.");

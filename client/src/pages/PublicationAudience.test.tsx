@@ -10,6 +10,8 @@ const mocks = vi.hoisted(() => ({
   replacePreferences: vi.fn(),
   createCampaign: vi.fn(),
   prepareCampaign: vi.fn(),
+  updateCampaign: vi.fn(),
+  archiveCampaign: vi.fn(),
   auth: { user: { role: "admin" }, loading: false, isAuthenticated: true },
   audience: { data: {
     subscribers: [{ id: 1, email: "leitora@cafe.example", status: "active", source: "site" }],
@@ -17,7 +19,7 @@ const mocks = vi.hoisted(() => ({
     segments: [{ id: 7, name: "Leitoras de ensaios", description: "Curadoria semanal", memberCount: 1, subscriberIds: [1] }],
     preferences: [{ id: 4, publicationId: 30001, subscriberId: 1, topic: "ensaios", frequency: "weekly", createdAt: new Date(), updatedAt: new Date() }],
   }, isLoading: false },
-  campaigns: { data: [{ id: 8, publicationId: 30001, title: "Carta de outono", subject: "Uma leitura para a semana", audienceType: "segment", status: "draft", recipientCount: 0, pendingCount: 0 }], isLoading: false },
+  campaigns: { data: [{ id: 8, publicationId: 30001, title: "Carta de outono", subject: "Uma leitura para a semana", previewText: "Prévia", body: "Uma carta editorial que pode ser revisada.", audienceType: "segment", segmentId: 7, status: "draft", recipientCount: 0, pendingCount: 0 }], isLoading: false },
 }));
 
 vi.mock("@/lib/trpc", () => ({
@@ -32,6 +34,8 @@ vi.mock("@/lib/trpc", () => ({
       replaceNewsletterSubscriberPreferences: { useMutation: () => ({ mutate: mocks.replacePreferences, isPending: false }) },
       createNewsletterCampaign: { useMutation: () => ({ mutate: mocks.createCampaign, isPending: false }) },
       prepareNewsletterCampaignRecipients: { useMutation: () => ({ mutate: mocks.prepareCampaign, isPending: false }) },
+      updateNewsletterCampaign: { useMutation: () => ({ mutate: mocks.updateCampaign, isPending: false }) },
+      archiveNewsletterCampaign: { useMutation: () => ({ mutate: mocks.archiveCampaign, isPending: false }) },
     },
   },
 }));
@@ -66,7 +70,7 @@ describe("PublicationAudience", () => {
     fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
     expect(mocks.replacePreferences).toHaveBeenCalledWith({ publicationSlug: "o-cafe-que-te-dei", subscriberId: 1, preferences: [{ topic: "ensaios", frequency: "weekly" }, { topic: "poesia", frequency: "weekly" }] }, expect.any(Object));
 
-    expect(screen.getByText("Carta de outono")).toBeInTheDocument();
+    expect(screen.getAllByText("Carta de outono")).not.toHaveLength(0);
     fireEvent.change(screen.getByLabelText("Título da campanha"), { target: { value: "Carta de primavera" } });
     fireEvent.change(screen.getByLabelText("Assunto da campanha"), { target: { value: "Leituras da semana" } });
     fireEvent.change(screen.getByLabelText("Corpo da campanha"), { target: { value: "Uma seleção editorial para começar a semana." } });
@@ -74,6 +78,16 @@ describe("PublicationAudience", () => {
     expect(mocks.createCampaign).toHaveBeenCalledWith({ publicationSlug: "o-cafe-que-te-dei", campaign: { title: "Carta de primavera", subject: "Leituras da semana", previewText: undefined, body: "Uma seleção editorial para começar a semana.", audienceType: "all_active", segmentId: null } }, expect.any(Object));
     fireEvent.click(screen.getByRole("button", { name: /preparar fila/i }));
     expect(mocks.prepareCampaign).toHaveBeenCalledWith({ publicationSlug: "o-cafe-que-te-dei", campaignId: 8 });
+  });
+
+  it("edita e arquiva somente rascunhos da publicação contextual", () => {
+    render(<PublicationAudience />);
+    fireEvent.click(screen.getByRole("button", { name: "Editar" }));
+    fireEvent.change(screen.getByLabelText("Editar título da campanha"), { target: { value: "Carta revisada" } });
+    fireEvent.click(screen.getByRole("button", { name: "Salvar alterações" }));
+    expect(mocks.updateCampaign).toHaveBeenCalledWith({ publicationSlug: "o-cafe-que-te-dei", campaignId: 8, campaign: expect.objectContaining({ title: "Carta revisada", segmentId: 7 }) });
+    fireEvent.click(screen.getByRole("button", { name: "Arquivar" }));
+    expect(mocks.archiveCampaign).toHaveBeenCalledWith({ publicationSlug: "o-cafe-que-te-dei", campaignId: 8 });
   });
 
   it("não renderiza controles de audiência para uma sessão ausente", () => {

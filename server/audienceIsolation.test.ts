@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createPublicationContentEvent, createPublicationNewsletterCampaign, getPublicationContentBySlug, preparePublicationNewsletterCampaignRecipients, replacePublicationAudienceSegmentMembers, replacePublicationNewsletterSubscriberPreferences, setDbForTesting } from "./db";
+import { archivePublicationNewsletterCampaign, createPublicationContentEvent, createPublicationNewsletterCampaign, getPublicationContentBySlug, preparePublicationNewsletterCampaignRecipients, replacePublicationAudienceSegmentMembers, replacePublicationNewsletterSubscriberPreferences, setDbForTesting, updatePublicationNewsletterCampaign } from "./db";
 
 function selectResult(rows: unknown[]) {
   const terminal = Promise.resolve(rows) as Promise<unknown[]> & { limit: () => Promise<unknown[]> };
@@ -59,6 +59,22 @@ describe("isolamento de audiência por publicationId", () => {
     await expect(preparePublicationNewsletterCampaignRecipients(1, 30001)).rejects.toThrow(/campanha não encontrada nesta publicação/i);
     expect(tx.insert).not.toHaveBeenCalled();
     expect(tx.update).not.toHaveBeenCalled();
+  });
+
+  it("recusa editar uma campanha de outra publicação", async () => {
+    const where = vi.fn(() => [{ affectedRows: 0 }]);
+    setDbForTesting({ update: vi.fn(() => ({ set: () => ({ where }) })) });
+
+    await expect(updatePublicationNewsletterCampaign(1, 30001, { title: "Boletim", subject: "Novidades", body: "Conteúdo editorial suficiente para o rascunho.", audienceType: "all_active" })).rejects.toThrow(/não existe nesta publicação/i);
+    expect(where).toHaveBeenCalledTimes(1);
+  });
+
+  it("recusa arquivar uma campanha de outra publicação", async () => {
+    const where = vi.fn(() => [{ affectedRows: 0 }]);
+    setDbForTesting({ update: vi.fn(() => ({ set: () => ({ where }) })) });
+
+    await expect(archivePublicationNewsletterCampaign(1, 30001)).rejects.toThrow(/somente rascunhos desta publicação/i);
+    expect(where).toHaveBeenCalledTimes(1);
   });
 
   it("recusa registrar evento para conteúdo de outra publicação antes de gravar", async () => {
