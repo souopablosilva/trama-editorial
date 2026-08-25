@@ -89,8 +89,8 @@
 - [ ] Validar no Preview autenticado, em desktop e celular, galeria, tabela e agendamento no editor real.
 - [x] Adicionar teste do endpoint de publicação agendada, cobrindo execução idempotente, horário futuro e job órfão.
 - [x] Criar testes de interface para os controles de galeria, tabela, reordenação acessível e agendamento no editor.
-- [ ] Executar e registrar testes reais do editor e do agendamento na sessão autenticada do Preview.
-- [ ] Testar no Preview autenticado a seleção real de Agendar publicação e o preenchimento de data e hora futura.
+- [x] Executar e registrar testes reais do editor e do agendamento na sessão autenticada do Preview.
+- [x] Testar no Preview autenticado a seleção real de Agendar publicação e o preenchimento de data e hora futura.
 - [ ] Executar um agendamento real controlado, verificar criação do job e taskUid e confirmar cancelamento ou limpeza segura.
 - [ ] Consolidar os aprimoramentos restantes do editor após a validação automatizada e interativa.
 - [ ] Preparar e executar uma validação operacional reversível do job de publicação agendada, após autorização explícita para publicação temporária.
@@ -171,6 +171,9 @@
 - [x] Expor no workspace uma agenda contextual de conteúdos programados, isolada por publicação e ligada ao editor.
 - [x] Validar explicitamente no Preview o painel central `/admin` e os workspaces de ambas as publicações, registrando ausência de cruzamento de contexto.
 - [x] Cobrir e validar no editor contextual os controles de revisões, notas internas e aprovação no escopo da publicação.
+- [x] Substituir o seletor nativo de status por controles acessíveis e testáveis no editor contextual.
+- [x] Expor uma ação persistente de salvar ou agendar no cabeçalho do editor contextual.
+- [ ] Registrar a tarefa Heartbeat externa antes do arquivamento de um cenário agendado e observar sua remoção após o cancelamento.
 - [x] Conectar o backoffice multiblog à biblioteca, edição de itens existentes, navegação, trilhas, tags e módulos administrativos da publicação selecionada.
 - [ ] Adicionar testes de interface e integração para seleção de blogs e backoffice contextual completo por publicação.
 - [ ] Validar no Preview autenticado a administração isolada de uma publicação, incluindo edição de conteúdo existente e configuração contextual.

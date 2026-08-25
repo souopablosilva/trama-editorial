@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -68,6 +68,19 @@ describe("PublicationEditor", () => {
     await user.click(screen.getByRole("button", { name: "Salvar template" }));
 
     expect(mocks.createTemplate).toHaveBeenCalledWith(expect.objectContaining({ publicationSlug: "tutoriais-de-ia", title: "Guia de descoberta", contentType: "guide", snapshot: expect.stringContaining("Modelo de guia") }));
+  });
+
+  it("ativa o agendamento por controle acessível e mostra o campo de data futura", async () => {
+    const user = userEvent.setup();
+    render(<PublicationEditor />);
+    const statusControls = within(screen.getByRole("group", { name: "Status editorial" }));
+    const scheduleStatus = statusControls.getByRole("button", { name: "Agendar" });
+
+    await user.click(scheduleStatus);
+
+    expect(scheduleStatus).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByTestId("editor-header-submit")).toHaveTextContent("Agendar");
+    expect(screen.getByLabelText("Publicar em")).toHaveAttribute("type", "datetime-local");
   });
 
   it("aplica apenas o template listado para a publicação contextual", async () => {
