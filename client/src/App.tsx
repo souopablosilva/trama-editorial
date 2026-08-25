@@ -48,6 +48,7 @@ const ReaderLibrary = lazy(() => import("./pages/ReaderLibrary"));
 const ReaderNewsletterPreferences = lazy(() => import("./pages/ReaderNewsletterPreferences"));
 const ReaderAccount = lazy(() => import("./pages/ReaderAccount"));
 const PublicationOffers = lazy(() => import("./pages/PublicationOffers"));
+const PublicationTagArchive = lazy(() => import("./pages/PublicationTagArchive"));
 
 function Router() {
   // make sure to consider if you need authentication for certain routes
@@ -103,6 +104,7 @@ function Router() {
       <Route path={"/p/:publicationSlug/pro"} component={PublicationOffers} />
       <Route path={"/p/:publicationSlug/arquivo"} component={PublicationArchive} />
       <Route path={"/p/:publicationSlug/autora/:authorUserId"} component={PublicationAuthorArchive} />
+      <Route path={"/p/:publicationSlug/tags/:tagSlug"} component={PublicationTagArchive} />
       <Route path={"/p/:publicationSlug/admin/integracoes"} component={PublicationIntegrations} />
       <Route path={"/p/:publicationSlug/admin/tags"} component={PublicationTags} />
       <Route path={"/p/:publicationSlug/conteudo/:slug"} component={PublicationContentDetail} />

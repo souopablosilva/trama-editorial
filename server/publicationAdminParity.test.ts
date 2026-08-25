@@ -35,6 +35,7 @@ const dbMocks = vi.hoisted(() => ({
   previewPublicationContentImport: vi.fn(),
   importPublicationContentAsDraft: vi.fn(),
   getPublicationAuthorArchive: vi.fn(),
+  getPublicationTagArchive: vi.fn(),
   updateReaderLibraryItemStatus: vi.fn(),
   listPublicationApiKeys: vi.fn(),
   createPublicationApiKey: vi.fn(),
@@ -100,6 +101,7 @@ describe("paridade administrativa contextual", () => {
     dbMocks.previewPublicationContentImport.mockResolvedValue({ incomingCount: 1, newCount: 1, conflicts: [] });
     dbMocks.importPublicationContentAsDraft.mockResolvedValue({ importedCount: 1, status: "draft" });
     dbMocks.getPublicationAuthorArchive.mockResolvedValue({ author: { id: 7, name: "Autora contextual", role: "author" }, content: [{ id: 9, publicationId: 1, title: "Texto contextual", slug: "texto-contextual", status: "published" }] });
+    dbMocks.getPublicationTagArchive.mockResolvedValue({ tag: { id: 4, publicationId: 1, name: "IA aplicada", slug: "ia-aplicada", group: "Tema" }, content: [{ id: 9, publicationId: 1, title: "Texto contextual", slug: "texto-contextual", status: "published" }] });
     dbMocks.updateReaderLibraryItemStatus.mockResolvedValue({ success: true, status: "reading" });
     dbMocks.listPublicationApiKeys.mockResolvedValue([{ id: 5, label: "Integração", keyPrefix: "trama_pk_test", status: "active" }]);
     dbMocks.createPublicationApiKey.mockResolvedValue({ apiKey: { id: 5, label: "Integração", keyPrefix: "trama_pk_test", status: "active" }, secret: "trama_pk_once_only" });
@@ -129,6 +131,12 @@ describe("paridade administrativa contextual", () => {
     const caller = appRouter.createCaller(context());
     await expect(caller.publications.contentAccessPreview({ publicationSlug: "tutoriais-de-ia", slug: "guia-pro" })).resolves.toMatchObject({ accessLevel: "pro" });
     expect(dbMocks.getPublicationContentAccessPreview).toHaveBeenCalledWith(1, "guia-pro");
+  });
+
+  it("resolve o arquivo de tag somente no blog informado", async () => {
+    const caller = appRouter.createCaller(context());
+    await expect(caller.publications.tagArchive({ publicationSlug: "tutoriais-de-ia", tagSlug: "ia-aplicada" })).resolves.toMatchObject({ tag: { publicationId: 1, slug: "ia-aplicada" } });
+    expect(dbMocks.getPublicationTagArchive).toHaveBeenCalledWith(1, "ia-aplicada");
   });
 
   it("registra configuração e navegação somente no histórico da publicação selecionada", async () => {

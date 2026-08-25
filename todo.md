@@ -180,6 +180,7 @@
 - [x] Validar no Preview as rotas centrais e contextuais em ambas as publicações sem cruzamento de contexto.
 - [ ] Implementar a frente de Descoberta e SEO com metadados sociais, canônicos, sitemap, feeds, busca e recomendações por publicação.
 - [ ] Adicionar feed Atom e arquivos públicos de conteúdo no escopo de cada publicação.
+- [x] Criar arquivos públicos por tag com conteúdos publicados somente da publicação atual.
 - [x] Criar arquivo público de autora com conteúdos publicados somente na publicação atual.
 - [x] Conectar a atribuição pública do conteúdo ao arquivo da mesma autora e publicação.
 - [x] Criar arquivos públicos por tipo e categoria sem misturar conteúdos entre publicações.

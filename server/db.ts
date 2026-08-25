@@ -499,6 +499,16 @@ export async function listPublicationContent(publicationId: number, type?: Conte
   return db.select().from(contentItems).where(and(...conditions)).orderBy(desc(contentItems.featured), desc(contentItems.publishedAt));
 }
 
+export async function getPublicationTagArchive(publicationId: number, tagSlug: string) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const tag = await db.select().from(contentTags).where(and(eq(contentTags.publicationId, publicationId), eq(contentTags.slug, tagSlug))).limit(1);
+  if (!tag[0]) return undefined;
+  const target = tag[0].name.toLocaleLowerCase("pt-BR");
+  const content = (await listPublicationContent(publicationId)).filter((item) => parseContentTags(item.tags).some((name) => name.toLocaleLowerCase("pt-BR") === target));
+  return { tag: tag[0], content };
+}
+
 async function canReaderAccessContent(publicationId: number, userId: number | undefined, accessLevel: "public" | "member" | "pro", isSystemAdmin = false) {
   if (accessLevel === "public") return true;
   if (accessLevel === "member") return Boolean(userId || isSystemAdmin);

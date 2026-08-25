@@ -34,6 +34,7 @@ import {
   getPublicationMembership,
   getPublicationContentBySlug,
   getPublicationContentAccessPreview,
+  getPublicationTagArchive,
   getPublicationContentForAdmin,
   listContentRevisions,
   listEditorialNotes,
@@ -351,6 +352,10 @@ export const appRouter = router({
     contentAccessPreview: publicProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(255), slug: z.string().trim().min(1).max(255) })).query(async ({ input }) => {
       const publication = await getPublicationBySlug(input.publicationSlug);
       return publication ? getPublicationContentAccessPreview(publication.id, input.slug) : undefined;
+    }),
+    tagArchive: publicProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(120), tagSlug: z.string().trim().min(1).max(120) })).query(async ({ input }) => {
+      const publication = await getPublicationBySlug(input.publicationSlug);
+      return publication ? getPublicationTagArchive(publication.id, input.tagSlug) : undefined;
     }),
     authorArchive: publicProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(120), authorUserId: z.number().int().positive() })).query(async ({ input }) => {
       const publication = await getPublicationBySlug(input.publicationSlug);
