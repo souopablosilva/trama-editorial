@@ -20,6 +20,7 @@ import {
   createNewsletterSubscriber,
   createTeamInterestLead,
   getContentSchedule,
+  getEditorialReview,
   getPublicationByCustomDomain,
   getPublicationBySlug,
   getPublicationMembership,
@@ -413,6 +414,11 @@ export const appRouter = router({
       await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor", "author"]);
       const publication = await getPublicationBySlug(input.publicationSlug);
       return publication ? listEditorialNotes(publication.id, input.contentId) : [];
+    }),
+    reviewStatus: adminProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(120), contentId: z.number().int().positive() })).query(async ({ ctx, input }) => {
+      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor", "author"]);
+      const publication = await getPublicationBySlug(input.publicationSlug);
+      return publication ? getEditorialReview(publication.id, input.contentId) : undefined;
     }),
     review: adminProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(120), contentId: z.number().int().positive(), status: z.enum(["needs_review", "changes_requested", "approved"]), feedback: z.string().trim().max(5000).optional() })).mutation(async ({ ctx, input }) => {
       await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor"]);

@@ -9,14 +9,16 @@ const mocks = vi.hoisted(() => ({
   restore: vi.fn(),
   revisions: [] as any[],
   notes: [] as any[],
+  currentReview: undefined as any,
 }));
 
 vi.mock("@/lib/trpc", () => ({
   trpc: {
-    useUtils: () => ({ publications: { notes: { invalidate: mocks.invalidate }, revisions: { invalidate: mocks.invalidate } } }),
+    useUtils: () => ({ publications: { notes: { invalidate: mocks.invalidate }, revisions: { invalidate: mocks.invalidate }, reviewStatus: { invalidate: mocks.invalidate } } }),
     publications: {
       revisions: { useQuery: () => ({ data: mocks.revisions }) },
       notes: { useQuery: () => ({ data: mocks.notes }) },
+      reviewStatus: { useQuery: () => ({ data: mocks.currentReview }) },
       createNote: { useMutation: () => ({ mutate: mocks.addNote, isPending: false }) },
       review: { useMutation: () => ({ mutate: mocks.review }) },
       restoreRevision: { useMutation: () => ({ mutate: mocks.restore, isPending: false }) },
@@ -27,7 +29,7 @@ vi.mock("@/lib/trpc", () => ({
 import { PublicationEditorialGovernance } from "./PublicationEditorialGovernance";
 
 describe("PublicationEditorialGovernance", () => {
-  beforeEach(() => { vi.clearAllMocks(); mocks.revisions = []; mocks.notes = []; });
+  beforeEach(() => { vi.clearAllMocks(); mocks.revisions = []; mocks.notes = []; mocks.currentReview = undefined; });
 
   it("envia notas e status de aprovação apenas com o slug e conteúdo da publicação em edição", () => {
     render(<PublicationEditorialGovernance publicationSlug="tutoriais-de-ia" contentId={21} />);
@@ -48,5 +50,17 @@ describe("PublicationEditorialGovernance", () => {
     fireEvent.click(screen.getByRole("button", { name: "Restaurar" }));
 
     expect(mocks.restore).toHaveBeenCalledWith({ publicationSlug: "o-cafe-que-te-dei", contentId: 54, revisionId: 8 });
+  });
+
+  it("exibe a tarefa atual e solicita ajustes somente no conteúdo contextual", () => {
+    mocks.currentReview = { status: "changes_requested", feedback: "Completar a evidência do case.", reviewedAt: new Date("2026-08-25T10:00:00Z") };
+    render(<PublicationEditorialGovernance publicationSlug="tutoriais-de-ia" contentId={21} />);
+
+    expect(screen.getByText("Alterações solicitadas")).toBeInTheDocument();
+    expect(screen.getByText("Completar a evidência do case.")).toBeInTheDocument();
+    fireEvent.change(screen.getByPlaceholderText("Feedback ou tarefa para a revisão"), { target: { value: "Atualizar os exemplos." } });
+    fireEvent.click(screen.getByRole("button", { name: "Solicitar ajustes" }));
+
+    expect(mocks.review).toHaveBeenCalledWith({ publicationSlug: "tutoriais-de-ia", contentId: 21, status: "changes_requested", feedback: "Atualizar os exemplos." });
   });
 });

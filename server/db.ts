@@ -768,6 +768,13 @@ export async function updateEditorialReview(input: { publicationId: number; cont
   return { success: true as const };
 }
 
+export async function getEditorialReview(publicationId: number, contentItemId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const review = await db.select().from(editorialReviews).where(and(eq(editorialReviews.publicationId, publicationId), eq(editorialReviews.contentItemId, contentItemId))).limit(1);
+  return review[0];
+}
+
 export async function listPublicationTemplates(publicationId: number) {
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível no momento.");
