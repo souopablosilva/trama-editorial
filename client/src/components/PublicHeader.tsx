@@ -14,10 +14,12 @@ type PublicHeaderProps = {
 export default function PublicHeader({ onAnchor, showActions = false, publicationSlug, basePath }: PublicHeaderProps) {
   const [, setLocation] = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
-  const resolvedBasePath = basePath ?? (typeof window !== "undefined" && window.location.pathname.startsWith("/tutoriaisdeia") ? "/tutoriaisdeia" : "");
-  const publicationNavigation = trpc.publications.navigation.useQuery({ publicationSlug: publicationSlug ?? "" }, { enabled: Boolean(publicationSlug) });
-  const legacyNavigation = trpc.navigation.list.useQuery(undefined, { enabled: !publicationSlug });
-  const data = publicationSlug ? publicationNavigation.data : legacyNavigation.data;
+  const isTutoriaisPublicRoute = typeof window !== "undefined" && window.location.pathname.startsWith("/tutoriaisdeia");
+  const resolvedBasePath = basePath ?? (isTutoriaisPublicRoute ? "/tutoriaisdeia" : "");
+  const resolvedPublicationSlug = publicationSlug ?? (isTutoriaisPublicRoute ? "tutoriais-de-ia" : undefined);
+  const publicationNavigation = trpc.publications.navigation.useQuery({ publicationSlug: resolvedPublicationSlug ?? "" }, { enabled: Boolean(resolvedPublicationSlug) });
+  const legacyNavigation = trpc.navigation.list.useQuery(undefined, { enabled: !resolvedPublicationSlug });
+  const data = resolvedPublicationSlug ? publicationNavigation.data : legacyNavigation.data;
   const items = data ?? DEFAULT_NAVIGATION_ITEMS;
   const news = items.find((item) => item.key === "news");
   const pro = items.find((item) => item.key === "pro");
