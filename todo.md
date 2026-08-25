@@ -143,6 +143,8 @@
 - [ ] Adicionar sitemap, RSS/Atom, páginas de arquivo e feeds por tag e autora.
 - [x] Adicionar busca pública contextual, conteúdos relacionados e recomendação de próxima leitura.
 - [ ] Adicionar página de membros, login de leitor e biblioteca pessoal por publicação.
+- [x] Exibir ação de salvar e página de biblioteca pessoal do leitor, sempre restritas à publicação atual.
+- [x] Cobrir em teste a biblioteca pessoal anônima e autenticada, além do salvamento contextual de conteúdo.
 - [ ] Adicionar níveis e benefícios Pro, controle de acesso por conteúdo e permissões de equipe.
 - [ ] Adicionar coleta de interesses, opt-in e preferências de comunicação segmentadas.
 - [ ] Adicionar newsletter editorial por publicação com rascunho, segmentação e histórico de campanhas.

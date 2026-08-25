@@ -8,7 +8,7 @@ Este mapa registra o estado do modelo multiblog e orienta as próximas extensõe
 | Conteúdo e SEO | `contentItems`, `contentTemplates` | `contentItems.publicationId` | News, guias, workflows, SEO, canônico, social, agenda e templates | Checklist de publicação e validação de links |
 | Governança | `contentRevisions`, `editorialNotes`, `editorialReviews` | `publicationId` e `contentItemId` | Snapshots, notas, pedido e aprovação de revisão | Restauração explícita de revisão e atribuição pública de autoria |
 | Descoberta | `contentRelations`, `learningPaths`, `learningPathItems`, `contentTags`, `siteNavigationItems` | A publicação é validada nos itens de origem e destino | Relações, próxima leitura, trilhas, taxonomia e navegação | Arquivos por tag/autora e recomendações com sinal de leitura |
-| Audiência | `newsletterSubscribers`, `teamInterestLeads`, `readerLibraryItems` | `publicationId` | Inscrição, leads de equipe e biblioteca pessoal | Preferências, segmentos, campanhas e métricas de envio |
+| Audiência | `newsletterSubscribers`, `teamInterestLeads`, `readerLibraryItems` | `publicationId` | Inscrição, leads de equipe e biblioteca pessoal com ação de salvar e rota pública contextual | Preferências, segmentos, campanhas e métricas de envio |
 
 ## Dependências das próximas extensões
 

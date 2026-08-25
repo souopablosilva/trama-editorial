@@ -34,6 +34,7 @@ const GuidesPage = lazy(() => import("./pages/SitePages").then(module => ({ defa
 const ProPage = lazy(() => import("./pages/SitePages").then(module => ({ default: module.ProPage })));
 const TeamsPage = lazy(() => import("./pages/SitePages").then(module => ({ default: module.TeamsPage })));
 const WorkflowLibrary = lazy(() => import("./pages/WorkflowLibrary"));
+const ReaderLibrary = lazy(() => import("./pages/ReaderLibrary"));
 
 function Router() {
   // make sure to consider if you need authentication for certain routes
@@ -50,6 +51,7 @@ function Router() {
       <Route path={"/tutoriaisdeia/topicos/:category"} component={TopicDetailPage} />
       <Route path={"/tutoriaisdeia/pro"} component={ProPage} />
       <Route path={"/tutoriaisdeia/equipes"} component={TeamsPage} />
+      <Route path={"/tutoriaisdeia/biblioteca"} component={ReaderLibrary} />
       <Route path={"/tutoriaisdeia/conteudo/:slug"} component={ContentDetail} />
       <Route path={"/news"}><Redirect to="/tutoriaisdeia/news" /></Route>
       <Route path={"/guias"}><Redirect to="/tutoriaisdeia/guias" /></Route>
@@ -60,6 +62,7 @@ function Router() {
       <Route path={"/topicos/:category"}>{({ category }) => <Redirect to={`/tutoriaisdeia/topicos/${category}`} />}</Route>
       <Route path={"/pro"}><Redirect to="/tutoriaisdeia/pro" /></Route>
       <Route path={"/equipes"}><Redirect to="/tutoriaisdeia/equipes" /></Route>
+      <Route path={"/biblioteca"}><Redirect to="/tutoriaisdeia/biblioteca" /></Route>
       <Route path={"/conteudo/:slug"}>{({ slug }) => <Redirect to={`/tutoriaisdeia/conteudo/${slug}`} />}</Route>
       <Route path={"/preview/:previewId"} component={ContentPreview} />
       <Route path={"/admin"} component={PublicationAdminEntry} />

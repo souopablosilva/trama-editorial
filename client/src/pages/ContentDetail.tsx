@@ -1,4 +1,5 @@
 import ContentPresentation from "@/components/ContentPresentation";
+import SaveToLibraryButton from "@/components/SaveToLibraryButton";
 import { trpc } from "@/lib/trpc";
 import { useRoute, useLocation } from "wouter";
 
@@ -11,5 +12,5 @@ export default function ContentDetail() {
   if (isLoading) return <div className="min-h-screen bg-[#FFF9ED] p-10"><div className="mx-auto h-80 max-w-3xl animate-pulse rounded-3xl bg-[#E7F1EF]" /></div>;
   if (!item) return <div className="min-h-screen bg-[#FFF9ED] p-10"><div className="mx-auto max-w-xl rounded-3xl bg-white p-8"><h1 className="font-display text-3xl font-bold">Conteúdo não encontrado</h1><button onClick={() => setLocation("/tutoriaisdeia/news")} className="mt-5 font-semibold text-[#006D77]">Voltar para News</button></div></div>;
 
-  return <ContentPresentation item={item} basePath="/tutoriaisdeia" nextReading={related.data?.[0] ?? null} />;
+  return <ContentPresentation item={item} basePath="/tutoriaisdeia" nextReading={related.data?.[0] ?? null} utilityAction={<SaveToLibraryButton publicationSlug="tutoriais-de-ia" contentId={item.id} />} />;
 }

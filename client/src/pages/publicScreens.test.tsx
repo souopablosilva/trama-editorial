@@ -35,6 +35,7 @@ vi.mock("@/lib/trpc", () => ({
     },
   },
 }));
+vi.mock("@/components/SaveToLibraryButton", () => ({ default: () => <button>Salvar na biblioteca</button> }));
 
 import ContentDetail from "./ContentDetail";
 import ContentPreview from "./ContentPreview";

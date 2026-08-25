@@ -1,0 +1,16 @@
+import { startLogin } from "@/const";
+import { useAuth } from "@/_core/hooks/useAuth";
+import PublicHeader from "@/components/PublicHeader";
+import { trpc } from "@/lib/trpc";
+import { ArrowRight, Bookmark, LibraryBig } from "lucide-react";
+import { useLocation } from "wouter";
+
+const publicationSlug = "tutoriais-de-ia";
+
+export default function ReaderLibrary() {
+  const [, setLocation] = useLocation();
+  const { isAuthenticated, loading } = useAuth();
+  const library = trpc.publications.library.useQuery({ publicationSlug }, { enabled: isAuthenticated });
+
+  return <div className="min-h-screen bg-[#FFF9ED] text-[#172126]"><PublicHeader /><main className="mx-auto max-w-[1060px] px-5 py-14 lg:py-20"><div className="max-w-3xl"><div className="font-mono-brand text-[10px] font-bold uppercase tracking-[.13em] text-[#006D77]">Leitura pessoal</div><h1 className="font-display mt-3 text-5xl font-bold tracking-[-.07em] sm:text-6xl">Sua biblioteca</h1><p className="mt-5 text-lg leading-8 text-[#536168]">Guarde guias, notícias e workflows do Tutoriais de IA para retomar quando quiser.</p></div>{loading ? <div className="mt-10 h-40 animate-pulse rounded-[28px] bg-[#E8F2F0]" /> : !isAuthenticated ? <section className="mt-10 max-w-2xl rounded-[28px] border border-[#172126]/10 bg-white p-7"><Bookmark className="text-[#006D77]" size={25} /><h2 className="font-display mt-4 text-3xl font-bold tracking-[-.05em]">Entre para criar sua coleção.</h2><p className="mt-3 leading-7 text-[#536168]">A biblioteca é privada e pertence somente à sua conta dentro desta publicação.</p><button onClick={() => startLogin("/tutoriaisdeia/biblioteca")} className="mt-6 rounded-full bg-[#C64C31] px-5 py-3 text-sm font-bold text-white">Entrar para salvar conteúdos</button></section> : library.isLoading ? <div className="mt-10 h-40 animate-pulse rounded-[28px] bg-[#E8F2F0]" /> : library.data?.length ? <section className="mt-10 grid gap-4 md:grid-cols-2">{library.data.map(({ library: saved, content }) => <article key={saved.id} className="rounded-[26px] border border-[#172126]/10 bg-white p-6"><div className="font-mono-brand text-[10px] font-bold uppercase tracking-[.13em] text-[#006D77]">{content.type} · salvo</div><h2 className="font-display mt-3 text-2xl font-bold tracking-[-.05em]">{content.title}</h2><p className="mt-2 line-clamp-3 text-sm leading-6 text-[#536168]">{content.summary}</p><button onClick={() => setLocation(`/tutoriaisdeia/conteudo/${content.slug}`)} className="mt-5 inline-flex items-center gap-2 text-sm font-bold text-[#006D77]">Retomar leitura <ArrowRight size={15} /></button></article>)}</section> : <section className="mt-10 max-w-2xl rounded-[28px] border border-dashed border-[#172126]/20 bg-white p-8"><LibraryBig className="text-[#006D77]" size={28} /><h2 className="font-display mt-4 text-3xl font-bold tracking-[-.05em]">Sua biblioteca está vazia.</h2><p className="mt-3 leading-7 text-[#536168]">Abra um conteúdo e use “Salvar na biblioteca” para montar sua seleção pessoal.</p><button onClick={() => setLocation("/tutoriaisdeia/news")} className="mt-6 rounded-full bg-[#006D77] px-5 py-3 text-sm font-bold text-white">Explorar conteúdos</button></section>}</main></div>;
+}
