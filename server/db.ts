@@ -512,6 +512,14 @@ export async function listReaderLibraryItems(publicationId: number, userId: numb
   return db.select({ library: readerLibraryItems, content: contentItems }).from(readerLibraryItems).innerJoin(contentItems, eq(readerLibraryItems.contentItemId, contentItems.id)).where(and(eq(readerLibraryItems.publicationId, publicationId), eq(readerLibraryItems.userId, userId), eq(contentItems.publicationId, publicationId))).orderBy(desc(readerLibraryItems.updatedAt));
 }
 
+export async function updateReaderLibraryItemStatus(publicationId: number, userId: number, contentItemId: number, status: "saved" | "reading" | "completed") {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const result = await db.update(readerLibraryItems).set({ status }).where(and(eq(readerLibraryItems.publicationId, publicationId), eq(readerLibraryItems.userId, userId), eq(readerLibraryItems.contentItemId, contentItemId)));
+  if (!result[0]?.affectedRows) throw new Error("Este item não pertence à sua biblioteca nesta publicação.");
+  return { success: true as const, status };
+}
+
 export async function listPublicationReaderEntitlements(publicationId: number) {
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível no momento.");

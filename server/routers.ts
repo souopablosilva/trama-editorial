@@ -74,6 +74,7 @@ import {
   listTeamInterestLeads,
   searchPublicationContent,
   saveReaderLibraryItem,
+  updateReaderLibraryItemStatus,
   serializeCatalogTags,
   serializePublicationCatalogTags,
   setContentScheduleTask,
@@ -359,6 +360,11 @@ export const appRouter = router({
       const publication = await getPublicationBySlug(input.publicationSlug);
       if (!publication) throw new Error("Publicação não encontrada.");
       return saveReaderLibraryItem(publication.id, ctx.user.id, input.contentId);
+    }),
+    updateLibraryStatus: protectedProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(120), contentId: z.number().int().positive(), status: z.enum(["saved", "reading", "completed"]) })).mutation(async ({ ctx, input }) => {
+      const publication = await getPublicationBySlug(input.publicationSlug);
+      if (!publication) throw new Error("Publicação não encontrada.");
+      return updateReaderLibraryItemStatus(publication.id, ctx.user.id, input.contentId, input.status);
     }),
     readerEntitlements: adminProcedure.input(z.object({ publicationSlug: publicationSlugSchema })).query(async ({ ctx, input }) => {
       await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor"]);

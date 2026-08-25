@@ -34,6 +34,7 @@ const dbMocks = vi.hoisted(() => ({
   previewPublicationContentImport: vi.fn(),
   importPublicationContentAsDraft: vi.fn(),
   getPublicationAuthorArchive: vi.fn(),
+  updateReaderLibraryItemStatus: vi.fn(),
   createPublicationAdminAuditEvent: vi.fn(),
   listPublicationAdminAuditEvents: vi.fn(),
   listPublicationReaderEntitlements: vi.fn(),
@@ -87,6 +88,7 @@ describe("paridade administrativa contextual", () => {
     dbMocks.previewPublicationContentImport.mockResolvedValue({ incomingCount: 1, newCount: 1, conflicts: [] });
     dbMocks.importPublicationContentAsDraft.mockResolvedValue({ importedCount: 1, status: "draft" });
     dbMocks.getPublicationAuthorArchive.mockResolvedValue({ author: { id: 7, name: "Autora contextual", role: "author" }, content: [{ id: 9, publicationId: 1, title: "Texto contextual", slug: "texto-contextual", status: "published" }] });
+    dbMocks.updateReaderLibraryItemStatus.mockResolvedValue({ success: true, status: "reading" });
     dbMocks.createPublicationAdminAuditEvent.mockResolvedValue({ id: 1 });
     dbMocks.listPublicationAdminAuditEvents.mockResolvedValue([{ event: { id: 1, publicationId: 1, action: "content.create", summary: "Conteúdo criado.", createdAt: new Date("2030-01-02T12:00:00.000Z") }, actor: { id: 7, name: "Editora do Trama", email: "editora@trama.example" } }]);
     dbMocks.listPublicationReaderEntitlements.mockResolvedValue([{ entitlement: { id: 1, publicationId: 1, userId: 41, level: "pro", status: "active", source: "beta" }, user: { id: 41, name: "Leitora", email: "leitora@exemplo.com" } }]);
@@ -282,6 +284,12 @@ describe("paridade administrativa contextual", () => {
     const caller = appRouter.createCaller(context());
     await expect(caller.publications.authorArchive({ publicationSlug: "tutoriais-de-ia", authorUserId: 7 })).resolves.toMatchObject({ author: { name: "Autora contextual" }, content: [expect.objectContaining({ publicationId: 1 })] });
     expect(dbMocks.getPublicationAuthorArchive).toHaveBeenCalledWith(1, 7);
+  });
+
+  it("atualiza o estado da biblioteca apenas no escopo da publicação selecionada", async () => {
+    const caller = appRouter.createCaller(context());
+    await expect(caller.publications.updateLibraryStatus({ publicationSlug: "tutoriais-de-ia", contentId: 21, status: "reading" })).resolves.toMatchObject({ status: "reading" });
+    expect(dbMocks.updateReaderLibraryItemStatus).toHaveBeenCalledWith(1, expect.any(Number), 21, "reading");
   });
 
   it("recusa a superfície administrativa global sem publicationId", async () => {

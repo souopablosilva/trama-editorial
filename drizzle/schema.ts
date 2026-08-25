@@ -225,7 +225,7 @@ export const readerLibraryItems = mysqlTable("readerLibraryItems", {
   publicationId: int("publicationId").notNull(),
   userId: int("userId").notNull(),
   contentItemId: int("contentItemId").notNull(),
-  status: mysqlEnum("status", ["saved", "completed"]).default("saved").notNull(),
+  status: mysqlEnum("status", ["saved", "reading", "completed"]).default("saved").notNull(),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
 }, (table) => [uniqueIndex("reader_library_publication_user_content_unique").on(table.publicationId, table.userId, table.contentItemId), index("reader_library_user_publication_idx").on(table.userId, table.publicationId)]);
