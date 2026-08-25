@@ -51,6 +51,7 @@ export function PublicationWorkspace() {
     { title: "Templates", detail: "Estruturas reutilizáveis", icon: <FolderKanban size={19} />, href: `/p/${publication.slug}/admin/templates`, action: "Abrir biblioteca" },
     { title: "Tags", detail: `${tags.data?.length ?? 0} tags deste blog`, icon: <Tags size={19} />, href: `/p/${publication.slug}/admin/tags`, action: "Abrir taxonomia" },
     { title: "Audiência", detail: `${audience.data?.subscribers.length ?? 0} assinantes · ${audience.data?.teamLeads.length ?? 0} contatos`, icon: <Users size={19} />, href: `/p/${publication.slug}/admin/audiencia`, action: "Ver contatos" },
+    { title: "Relatório de audiência", detail: "Crescimento e campanhas", icon: <BarChart3 size={19} />, href: `/p/${publication.slug}/admin/audiencia/relatorio`, action: "Ver relatório" },
     { title: "Analytics", detail: "Leituras e ações editoriais", icon: <BarChart3 size={19} />, href: `/p/${publication.slug}/admin/analytics`, action: "Abrir métricas" },
     { title: "Acesso Pro", detail: "Entitlements de leitores", icon: <ShieldCheck size={19} />, href: `/p/${publication.slug}/admin/acesso`, action: "Gerenciar acesso" },
     { title: "Histórico", detail: "Ações administrativas", icon: <ClipboardList size={19} />, href: `/p/${publication.slug}/admin/historico`, action: "Abrir histórico" },

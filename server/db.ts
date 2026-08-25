@@ -1094,6 +1094,29 @@ export async function listPublicationNewsletterCampaigns(publicationId: number) 
   return campaigns.map((campaign) => ({ ...campaign, ...(deliveryCounts.get(campaign.id) ?? { recipientCount: 0, pendingCount: 0 }) }));
 }
 
+export async function getPublicationAudienceReport(publicationId: number) {
+  const [subscribers, preferences, segments, campaigns] = await Promise.all([
+    listPublicationNewsletterSubscribers(publicationId),
+    listPublicationNewsletterSubscriberPreferences(publicationId),
+    listPublicationAudienceSegments(publicationId),
+    listPublicationNewsletterCampaigns(publicationId),
+  ]);
+  const since = new Date();
+  since.setDate(since.getDate() - 30);
+  const active = subscribers.filter((subscriber) => subscriber.status === "active");
+  const interests = new Map<string, number>();
+  for (const preference of preferences) interests.set(preference.topic, (interests.get(preference.topic) ?? 0) + 1);
+  const campaignsByStatus = new Map<string, number>();
+  for (const campaign of campaigns) campaignsByStatus.set(campaign.status, (campaignsByStatus.get(campaign.status) ?? 0) + 1);
+  return {
+    periodStart: since.toISOString(),
+    totals: { subscribers: subscribers.length, activeSubscribers: active.length, newSubscribersLast30Days: subscribers.filter((subscriber) => subscriber.createdAt >= since).length, consentedSubscribers: subscribers.filter((subscriber) => Boolean(subscriber.consentedAt)).length, unsubscribedSubscribers: subscribers.filter((subscriber) => subscriber.status === "unsubscribed").length },
+    interests: Array.from(interests.entries()).map(([topic, count]) => ({ topic, count })).sort((a, b) => b.count - a.count || a.topic.localeCompare(b.topic, "pt-BR")),
+    segments: segments.map((segment) => ({ id: segment.id, name: segment.name, memberCount: segment.memberCount })).sort((a, b) => b.memberCount - a.memberCount || a.name.localeCompare(b.name, "pt-BR")),
+    campaigns: { total: campaigns.length, byStatus: Array.from(campaignsByStatus.entries()).map(([status, count]) => ({ status, count })), recipientsPrepared: campaigns.reduce((total, campaign) => total + campaign.recipientCount, 0), pendingDeliveries: campaigns.reduce((total, campaign) => total + campaign.pendingCount, 0) },
+  };
+}
+
 export async function createPublicationNewsletterCampaign(publicationId: number, createdByUserId: number, input: NewsletterCampaignInput) {
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível no momento.");

@@ -47,6 +47,7 @@ import {
   listPublicationNewsletterCampaigns,
   listPublicationReaderEntitlements,
   getPublicationEditorialAnalytics,
+  getPublicationAudienceReport,
   exportPublicationEditorialData,
   getPublicationHealthSummary,
   listPublicationTemplates,
@@ -453,6 +454,11 @@ export const appRouter = router({
         listPublicationNewsletterSubscriberPreferences(publication.id),
       ]);
       return { teamLeads, subscribers, segments, preferences };
+    }),
+    audienceReport: adminProcedure.input(z.object({ publicationSlug: publicationSlugSchema })).query(async ({ ctx, input }) => {
+      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor"]);
+      const publication = await getPublicationBySlug(input.publicationSlug);
+      return publication ? getPublicationAudienceReport(publication.id) : { periodStart: new Date().toISOString(), totals: { subscribers: 0, activeSubscribers: 0, newSubscribersLast30Days: 0, consentedSubscribers: 0, unsubscribedSubscribers: 0 }, interests: [], segments: [], campaigns: { total: 0, byStatus: [], recipientsPrepared: 0, pendingDeliveries: 0 } };
     }),
     editorialAnalytics: adminProcedure.input(z.object({ publicationSlug: publicationSlugSchema })).query(async ({ ctx, input }) => {
       await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor", "author"]);
