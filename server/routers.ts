@@ -91,6 +91,8 @@ import {
   updateLearningPath,
   updatePublicationLearningPath,
   updateNavigationItems,
+  assignPublicationMemberRole,
+  listPublicationMembers,
 } from "./db";
 import { createHeartbeatJob, deleteHeartbeatJob, listHeartbeatJobs } from "./_core/heartbeat";
 import { getSessionCookieOptions } from "./_core/cookies";
@@ -403,6 +405,19 @@ export const appRouter = router({
       return replacePublicationContentRelations(publication.id, input.relations);
     }),
     mine: adminProcedure.query(({ ctx }) => listPublicationsForUser(ctx.user.id)),
+    teamMembers: adminProcedure.input(z.object({ publicationSlug: publicationSlugSchema })).query(async ({ ctx, input }) => {
+      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner"]);
+      const publication = await getPublicationBySlug(input.publicationSlug);
+      return publication ? listPublicationMembers(publication.id) : [];
+    }),
+    assignTeamRole: adminProcedure.input(z.object({ publicationSlug: publicationSlugSchema, email: z.string().trim().toLowerCase().email().max(320), role: z.enum(["owner", "editor", "author"]) })).mutation(async ({ ctx, input }) => {
+      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner"]);
+      const publication = await getPublicationBySlug(input.publicationSlug);
+      if (!publication) throw new Error("Publicação não encontrada.");
+      const member = await assignPublicationMemberRole(publication.id, input.email, input.role);
+      await createPublicationAdminAuditEvent({ publicationId: publication.id, actorUserId: ctx.user.id, action: "publication_member.role_assign", entityType: "publication_member", entityId: member.user.id, summary: `Papel ${input.role} atribuído a ${member.user.email}.` });
+      return member;
+    }),
     create: adminProcedure.input(publicationInputSchema).mutation(({ ctx, input }) => createPublication(input, ctx.user.id)),
     update: adminProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(120), publication: publicationInputSchema.omit({ slug: true }) })).mutation(async ({ ctx, input }) => {
       await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner"]);

@@ -173,6 +173,29 @@ export async function getPublicationMembership(publicationSlug: string, userId: 
   return result[0];
 }
 
+export async function listPublicationMembers(publicationId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  return db.select({ member: publicationMembers, user: { id: users.id, name: users.name, email: users.email } }).from(publicationMembers).innerJoin(users, eq(publicationMembers.userId, users.id)).where(eq(publicationMembers.publicationId, publicationId)).orderBy(asc(users.name), asc(users.email));
+}
+
+export async function assignPublicationMemberRole(publicationId: number, email: string, role: "owner" | "editor" | "author") {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const normalizedEmail = email.trim().toLowerCase();
+  return db.transaction(async (tx) => {
+    const user = await tx.select({ id: users.id, name: users.name, email: users.email }).from(users).where(eq(users.email, normalizedEmail)).limit(1);
+    if (!user[0]) throw new Error("Nenhuma conta existente foi encontrada com este e-mail.");
+    const existing = await tx.select().from(publicationMembers).where(and(eq(publicationMembers.publicationId, publicationId), eq(publicationMembers.userId, user[0].id))).limit(1);
+    if (existing[0]?.role === "owner" && role !== "owner") {
+      const owners = await tx.select({ id: publicationMembers.id }).from(publicationMembers).where(and(eq(publicationMembers.publicationId, publicationId), eq(publicationMembers.role, "owner")));
+      if (owners.length <= 1) throw new Error("A publicação precisa manter ao menos uma proprietária.");
+    }
+    await tx.insert(publicationMembers).values({ publicationId, userId: user[0].id, role }).onDuplicateKeyUpdate({ set: { role } });
+    return { user: user[0], role };
+  });
+}
+
 export async function createPublication(input: PublicationInput, ownerUserId: number) {
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível no momento.");

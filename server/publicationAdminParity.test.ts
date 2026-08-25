@@ -29,6 +29,8 @@ const dbMocks = vi.hoisted(() => ({
   getPublicationHealthSummary: vi.fn(),
   getPublicationAudienceReport: vi.fn(),
   exportPublicationEditorialData: vi.fn(),
+  listPublicationMembers: vi.fn(),
+  assignPublicationMemberRole: vi.fn(),
   createPublicationAdminAuditEvent: vi.fn(),
   listPublicationAdminAuditEvents: vi.fn(),
   listPublicationReaderEntitlements: vi.fn(),
@@ -77,6 +79,8 @@ describe("paridade administrativa contextual", () => {
     dbMocks.getPublicationHealthSummary.mockResolvedValue({ status: "healthy", content: { total: 3, published: 2, drafts: 1, scheduled: 0 }, audience: { activeSubscribers: 12, campaignDrafts: 1, pendingDeliveries: 0 }, lastAuditAt: null, alerts: [] });
     dbMocks.getPublicationAudienceReport.mockResolvedValue({ periodStart: "2030-01-01T00:00:00.000Z", totals: { subscribers: 12, activeSubscribers: 10, newSubscribersLast30Days: 3, consentedSubscribers: 9, unsubscribedSubscribers: 2 }, interests: [{ topic: "IA aplicada", count: 6 }], segments: [{ id: 4, name: "Leitores Pro", memberCount: 5 }], campaigns: { total: 1, byStatus: [{ status: "draft", count: 1 }], recipientsPrepared: 5, pendingDeliveries: 5 } });
     dbMocks.exportPublicationEditorialData.mockResolvedValue({ format: "trama-editorial-export/v1", publication: { slug: "tutoriais-de-ia" }, content: [], templates: [], tags: [], navigation: [], paths: [], relations: [] });
+    dbMocks.listPublicationMembers.mockResolvedValue([{ member: { id: 3, publicationId: 1, userId: 9, role: "editor" }, user: { id: 9, name: "Editora", email: "editora@trama.example" } }]);
+    dbMocks.assignPublicationMemberRole.mockResolvedValue({ user: { id: 9, name: "Editora", email: "editora@trama.example" }, role: "editor" });
     dbMocks.createPublicationAdminAuditEvent.mockResolvedValue({ id: 1 });
     dbMocks.listPublicationAdminAuditEvents.mockResolvedValue([{ event: { id: 1, publicationId: 1, action: "content.create", summary: "Conteúdo criado.", createdAt: new Date("2030-01-02T12:00:00.000Z") }, actor: { id: 7, name: "Editora do Trama", email: "editora@trama.example" } }]);
     dbMocks.listPublicationReaderEntitlements.mockResolvedValue([{ entitlement: { id: 1, publicationId: 1, userId: 41, level: "pro", status: "active", source: "beta" }, user: { id: 41, name: "Leitora", email: "leitora@exemplo.com" } }]);
@@ -247,6 +251,15 @@ describe("paridade administrativa contextual", () => {
 
     await expect(caller.publications.audienceReport({ publicationSlug: "tutoriais-de-ia" })).resolves.toMatchObject({ totals: { activeSubscribers: 10 } });
     expect(dbMocks.getPublicationAudienceReport).toHaveBeenCalledWith(1);
+  });
+
+  it("lista e atribui papéis exclusivamente no escopo da publicação selecionada", async () => {
+    const caller = appRouter.createCaller(context());
+
+    await expect(caller.publications.teamMembers({ publicationSlug: "tutoriais-de-ia" })).resolves.toHaveLength(1);
+    await caller.publications.assignTeamRole({ publicationSlug: "tutoriais-de-ia", email: "editora@trama.example", role: "editor" });
+    expect(dbMocks.listPublicationMembers).toHaveBeenCalledWith(1);
+    expect(dbMocks.assignPublicationMemberRole).toHaveBeenCalledWith(1, "editora@trama.example", "editor");
   });
 
   it("recusa a superfície administrativa global sem publicationId", async () => {
