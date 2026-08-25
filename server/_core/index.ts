@@ -8,7 +8,7 @@ import { createExpressMiddleware } from "@trpc/server/adapters/express";
 import { registerOAuthRoutes } from "./oauth";
 import { registerStorageProxy } from "./storageProxy";
 import { appRouter } from "../routers";
-import { ensureOCafePublicationForConfiguredOwner, getPublicationBySlug, listPublicationDiscoverableContent } from "../db";
+import { ensureOCafePublicationForConfiguredOwner, getPublicationBySlug, getPublicationTagArchive, listPublicationDiscoverableContent } from "../db";
 import { createContext } from "./context";
 import { sdk } from "./sdk";
 import { processScheduledPublication } from "../scheduledPublish";
@@ -92,6 +92,19 @@ async function startServer() {
     });
     return res.type("application/rss+xml").send(`<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>${escapeXml(publication.name)}</title><link>${escapeXml(channelUrl)}</link><description>${escapeXml(publication.description)}</description><lastBuildDate>${new Date().toUTCString()}</lastBuildDate>${entries.join("")}</channel></rss>`);
   });
+  app.get("/p/:publicationSlug/tags/:tagSlug/feed.xml", async (req, res) => {
+    const publication = await getPublicationBySlug(req.params.publicationSlug);
+    if (!publication) return res.status(404).type("text/plain").send("Publicação não encontrada.");
+    const archive = await getPublicationTagArchive(publication.id, req.params.tagSlug);
+    if (!archive) return res.status(404).type("text/plain").send("Tag não encontrada.");
+    const origin = originForRequest(req);
+    const channelUrl = `${origin}/p/${publication.slug}/tags/${archive.tag.slug}`;
+    const entries = archive.content.map(item => {
+      const link = `${origin}/p/${publication.slug}/conteudo/${item.slug}`;
+      return `<item><title>${escapeXml(item.seoTitle || item.title)}</title><link>${escapeXml(link)}</link><guid isPermaLink="true">${escapeXml(link)}</guid><description>${escapeXml(item.seoDescription || item.summary)}</description>${item.publishedAt ? `<pubDate>${item.publishedAt.toUTCString()}</pubDate>` : ""}</item>`;
+    });
+    return res.type("application/rss+xml").send(`<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>${escapeXml(`${publication.name} · ${archive.tag.name}`)}</title><link>${escapeXml(channelUrl)}</link><description>${escapeXml(`Conteúdos de ${archive.tag.name} em ${publication.name}.`)}</description><lastBuildDate>${new Date().toUTCString()}</lastBuildDate>${entries.join("")}</channel></rss>`);
+  });
   app.get("/p/:publicationSlug/atom.xml", async (req, res) => {
     const publication = await getPublicationBySlug(req.params.publicationSlug);
     if (!publication) return res.status(404).type("text/plain").send("Publicação não encontrada.");
@@ -105,6 +118,21 @@ async function startServer() {
       return `<entry><title>${escapeXml(item.seoTitle || item.title)}</title><id>${escapeXml(link)}</id><link href="${escapeXml(link)}"/><updated>${updated}</updated><summary>${escapeXml(item.seoDescription || item.summary)}</summary></entry>`;
     });
     return res.type("application/atom+xml").send(`<?xml version="1.0" encoding="UTF-8"?><feed xmlns="http://www.w3.org/2005/Atom"><title>${escapeXml(publication.name)}</title><id>${escapeXml(channelUrl)}</id><link href="${escapeXml(feedUrl)}" rel="self"/><link href="${escapeXml(channelUrl)}"/><updated>${(items[0]?.updatedAt || publication.updatedAt).toISOString()}</updated><subtitle>${escapeXml(publication.description)}</subtitle>${entries.join("")}</feed>`);
+  });
+  app.get("/p/:publicationSlug/tags/:tagSlug/atom.xml", async (req, res) => {
+    const publication = await getPublicationBySlug(req.params.publicationSlug);
+    if (!publication) return res.status(404).type("text/plain").send("Publicação não encontrada.");
+    const archive = await getPublicationTagArchive(publication.id, req.params.tagSlug);
+    if (!archive) return res.status(404).type("text/plain").send("Tag não encontrada.");
+    const origin = originForRequest(req);
+    const channelUrl = `${origin}/p/${publication.slug}/tags/${archive.tag.slug}`;
+    const feedUrl = `${channelUrl}/atom.xml`;
+    const entries = archive.content.map(item => {
+      const link = `${origin}/p/${publication.slug}/conteudo/${item.slug}`;
+      const updated = (item.updatedAt || item.publishedAt || item.createdAt).toISOString();
+      return `<entry><title>${escapeXml(item.seoTitle || item.title)}</title><id>${escapeXml(link)}</id><link href="${escapeXml(link)}"/><updated>${updated}</updated><summary>${escapeXml(item.seoDescription || item.summary)}</summary></entry>`;
+    });
+    return res.type("application/atom+xml").send(`<?xml version="1.0" encoding="UTF-8"?><feed xmlns="http://www.w3.org/2005/Atom"><title>${escapeXml(`${publication.name} · ${archive.tag.name}`)}</title><id>${escapeXml(channelUrl)}</id><link href="${escapeXml(feedUrl)}" rel="self"/><link href="${escapeXml(channelUrl)}"/><updated>${(archive.content[0]?.updatedAt || publication.updatedAt).toISOString()}</updated><subtitle>${escapeXml(`Conteúdos de ${archive.tag.name} em ${publication.name}.`)}</subtitle>${entries.join("")}</feed>`);
   });
   // tRPC API
   app.use(

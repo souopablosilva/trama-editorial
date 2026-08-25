@@ -181,6 +181,7 @@
 - [ ] Implementar a frente de Descoberta e SEO com metadados sociais, canônicos, sitemap, feeds, busca e recomendações por publicação.
 - [ ] Adicionar feed Atom e arquivos públicos de conteúdo no escopo de cada publicação.
 - [x] Criar arquivos públicos por tag com conteúdos publicados somente da publicação atual.
+- [x] Adicionar feeds RSS e Atom filtrados por tag sem cruzar conteúdos entre publicações.
 - [x] Criar arquivo público de autora com conteúdos publicados somente na publicação atual.
 - [x] Conectar a atribuição pública do conteúdo ao arquivo da mesma autora e publicação.
 - [x] Criar arquivos públicos por tipo e categoria sem misturar conteúdos entre publicações.

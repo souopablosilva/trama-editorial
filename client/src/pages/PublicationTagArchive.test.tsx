@@ -12,6 +12,7 @@ describe("PublicationTagArchive", () => {
     window.history.pushState({}, "", "/p/o-cafe-que-te-dei/tags/ia-aplicada");
     render(<PublicationTagArchive />);
     expect(screen.getByText("IA aplicada")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /rss desta tag/i })).toHaveAttribute("href", "/p/o-cafe-que-te-dei/tags/ia-aplicada/feed.xml");
     fireEvent.click(screen.getByRole("button", { name: /aplicações de ia/i }));
     expect(window.location.pathname).toBe("/p/o-cafe-que-te-dei/conteudo/aplicacoes");
   });
