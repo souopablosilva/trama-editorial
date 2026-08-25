@@ -226,14 +226,14 @@ export async function updatePublication(publicationId: number, input: Publicatio
   return updated[0];
 }
 
-export async function createNewsletterSubscriber(input: { email: string; source: string }) {
+export async function createNewsletterSubscriber(publicationId: number, input: { email: string; source: string }) {
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível no momento.");
 
   const existing = await db
     .select({ id: newsletterSubscribers.id, status: newsletterSubscribers.status })
     .from(newsletterSubscribers)
-    .where(eq(newsletterSubscribers.email, input.email))
+    .where(and(eq(newsletterSubscribers.publicationId, publicationId), eq(newsletterSubscribers.email, input.email)))
     .limit(1);
 
   if (existing.length > 0) {
@@ -247,11 +247,11 @@ export async function createNewsletterSubscriber(input: { email: string; source:
     return { status: "existing" as const };
   }
 
-  await db.insert(newsletterSubscribers).values(input);
+  await db.insert(newsletterSubscribers).values({ ...input, publicationId });
   return { status: "created" as const };
 }
 
-export async function createTeamInterestLead(input: {
+export async function createTeamInterestLead(publicationId: number, input: {
   name: string;
   email: string;
   company: string;
@@ -263,6 +263,7 @@ export async function createTeamInterestLead(input: {
 
   await db.insert(teamInterestLeads).values({
     ...input,
+    publicationId,
     challenge: input.challenge || null,
   });
 
@@ -330,46 +331,13 @@ function parseContentTags(value: string) {
   });
 }
 
-async function ensureDefaultContentTags() {
-  const db = await getDb();
-  if (!db) throw new Error("Banco de dados indisponível no momento.");
-  const [existing, contentWithTags] = await Promise.all([
-    db.select({ name: contentTags.name, slug: contentTags.slug }).from(contentTags),
-    db.select({ tags: contentItems.tags }).from(contentItems),
-  ]);
-  const known = new Set(existing.flatMap((tag) => [tag.name.toLocaleLowerCase("pt-BR"), tag.slug]));
-  const candidates = [
-    ...defaultContentTags.map(([group, name]) => ({ group, name })),
-    ...contentWithTags.flatMap((content) => parseContentTags(content.tags).map((name) => ({ group: "Tags existentes", name }))),
-  ];
-  const additions = candidates.reduce<{ group: string; name: string; slug: string }[]>((rows, candidate) => {
-    const slug = tagSlug(candidate.name);
-    const nameKey = candidate.name.toLocaleLowerCase("pt-BR");
-    if (!slug || candidate.name.length > 100 || known.has(nameKey) || known.has(slug)) return rows;
-    known.add(nameKey);
-    known.add(slug);
-    rows.push({ ...candidate, slug });
-    return rows;
-  }, []);
-  if (additions.length) await db.insert(contentTags).values(additions);
-}
-
 export async function listContentTags() {
-  const db = await getDb();
-  if (!db) throw new Error("Banco de dados indisponível no momento.");
-  await ensureDefaultContentTags();
-  return db.select().from(contentTags).orderBy(asc(contentTags.group), asc(contentTags.name));
+  return [] as Array<typeof contentTags.$inferSelect>;
 }
 
 export async function createContentTag(input: { name: string; group: string }) {
-  const db = await getDb();
-  if (!db) throw new Error("Banco de dados indisponível no momento.");
-  const name = input.name.trim().replace(/\s+/g, " ");
-  const slug = tagSlug(name);
-  const existing = await db.select({ id: contentTags.id }).from(contentTags).where(or(eq(contentTags.name, name), eq(contentTags.slug, slug))).limit(1);
-  if (existing.length) throw new Error("Esta tag já existe no catálogo.");
-  await db.insert(contentTags).values({ name, slug, group: input.group.trim() });
-  return { success: true as const };
+  void input;
+  throw new Error("Use o catálogo contextual da publicação selecionada.");
 }
 
 export async function serializeCatalogTags(value: string) {
@@ -594,14 +562,8 @@ export async function listContentRelationsForAdmin(sourceContentId: number) {
 }
 
 export async function createLearningPath(input: LearningPathInput) {
-  const db = await getDb();
-  if (!db) throw new Error("Banco de dados indisponível no momento.");
-  await db.insert(learningPaths).values({ title: input.title, slug: input.slug, summary: input.summary, category: input.category, level: input.level, estimatedDuration: input.estimatedDuration, coverImageUrl: input.coverImageUrl || null, status: input.status, featured: input.featured });
-  const created = await db.select({ id: learningPaths.id }).from(learningPaths).where(eq(learningPaths.slug, input.slug)).limit(1);
-  const id = created[0]?.id;
-  if (!id) throw new Error("Não foi possível criar a trilha.");
-  if (input.items.length) await db.insert(learningPathItems).values(input.items.map((item, index) => ({ learningPathId: id, contentItemId: item.contentItemId, sortOrder: (index + 1) * 10, note: item.note || null })));
-  return { success: true as const, id };
+  void input;
+  throw new Error("Use a curadoria contextual da publicação selecionada.");
 }
 
 export async function updateLearningPath(id: number, input: LearningPathInput) {
@@ -637,6 +599,26 @@ export async function createPublicationLearningPath(publicationId: number, input
   if (!id) throw new Error("Não foi possível criar a trilha.");
   if (input.items.length) await db.insert(learningPathItems).values(input.items.map((item, index) => ({ learningPathId: id, contentItemId: item.contentItemId, sortOrder: (index + 1) * 10, note: item.note || null })));
   return { success: true as const, id };
+}
+
+export async function duplicatePublicationLearningPath(publicationId: number, id: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const source = await db.select().from(learningPaths).where(and(eq(learningPaths.id, id), eq(learningPaths.publicationId, publicationId))).limit(1);
+  if (!source[0]) throw new Error("Trilha não encontrada nesta publicação.");
+  const items = await db.select().from(learningPathItems).where(eq(learningPathItems.learningPathId, id)).orderBy(asc(learningPathItems.sortOrder));
+  return createPublicationLearningPath(publicationId, {
+    title: `${source[0].title} (cópia)`,
+    slug: `${source[0].slug}-copia-${Date.now().toString(36)}`.slice(0, 255),
+    summary: source[0].summary,
+    category: source[0].category,
+    level: source[0].level,
+    estimatedDuration: source[0].estimatedDuration,
+    coverImageUrl: source[0].coverImageUrl,
+    status: "draft",
+    featured: false,
+    items: items.map(item => ({ contentItemId: item.contentItemId, note: item.note })),
+  });
 }
 
 export async function archivePublicationLearningPath(publicationId: number, id: number) {
@@ -811,15 +793,8 @@ export async function updatePublicationContentItem(publicationId: number, conten
 }
 
 export async function createContentItem(input: ContentInput) {
-  const db = await getDb();
-  if (!db) throw new Error("Banco de dados indisponível no momento.");
-  await db.insert(contentItems).values({
-    ...input,
-    publishedAt: input.status === "published" ? new Date() : null,
-    scheduledFor: input.status === "scheduled" ? input.scheduledFor ?? null : null,
-  });
-  const created = await db.select({ id: contentItems.id }).from(contentItems).where(eq(contentItems.slug, input.slug)).limit(1);
-  return { success: true as const, id: created[0]?.id };
+  void input;
+  throw new Error("Use a criação contextual da publicação selecionada.");
 }
 
 export async function updateContentItem(id: number, input: ContentInput) {
@@ -903,26 +878,8 @@ export async function listPublicationNewsletterSubscribers(publicationId: number
   return db.select().from(newsletterSubscribers).where(eq(newsletterSubscribers.publicationId, publicationId)).orderBy(desc(newsletterSubscribers.createdAt));
 }
 
-async function ensureSiteNavigationItems() {
-  const db = await getDb();
-  if (!db) throw new Error("Banco de dados indisponível no momento.");
-
-  const existing = await db.select().from(siteNavigationItems);
-  const existingKeys = new Set(existing.map((item) => item.key));
-  const missing = DEFAULT_NAVIGATION_ITEMS.filter((item) => !existingKeys.has(item.key));
-  const structuralUpdates = DEFAULT_NAVIGATION_ITEMS.filter((item) => {
-    const current = existing.find((existingItem) => existingItem.key === item.key);
-    return current && (current.label !== item.label || current.href !== item.href || current.targetType !== item.targetType);
-  });
-
-  if (missing.length) await db.insert(siteNavigationItems).values(missing);
-  if (structuralUpdates.length) await Promise.all(structuralUpdates.map((item) => db.update(siteNavigationItems).set({ label: item.label, href: item.href, targetType: item.targetType }).where(eq(siteNavigationItems.key, item.key))));
-  return db;
-}
-
 export async function listPublicNavigationItems() {
-  const db = await ensureSiteNavigationItems();
-  return db.select().from(siteNavigationItems).where(eq(siteNavigationItems.status, "published")).orderBy(asc(siteNavigationItems.sortOrder));
+  return [] as Array<typeof siteNavigationItems.$inferSelect>;
 }
 
 export async function listPublicationNavigationItems(publicationId: number, includeDrafts = false) {
@@ -943,12 +900,10 @@ export async function updatePublicationNavigationItems(publicationId: number, in
 }
 
 export async function listNavigationItemsForAdmin() {
-  const db = await ensureSiteNavigationItems();
-  return db.select().from(siteNavigationItems).orderBy(asc(siteNavigationItems.sortOrder));
+  return [] as Array<typeof siteNavigationItems.$inferSelect>;
 }
 
 export async function updateNavigationItems(input: Array<{ key: NavigationItemKey; status: "draft" | "published"; sortOrder: number }>) {
-  const db = await ensureSiteNavigationItems();
-  await Promise.all(input.map((item) => db.update(siteNavigationItems).set({ status: item.status, visible: item.status === "published", sortOrder: item.sortOrder }).where(eq(siteNavigationItems.key, item.key))));
+  void input;
   return { success: true as const };
 }

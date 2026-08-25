@@ -1,32 +1,39 @@
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import NotFound from "@/pages/NotFound";
+import { lazy, Suspense } from "react";
 import { Redirect, Route, Switch } from "wouter";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { ThemeProvider } from "./contexts/ThemeContext";
-import ContentDetail from "./pages/ContentDetail";
-import PublicationContentDetail from "./pages/PublicationContentDetail";
-import ContentPreview from "./pages/ContentPreview";
 import Home from "./pages/Home";
 import TramaHome from "./pages/TramaHome";
-import { LearningPathDetailPage, LearningPathsPage, TopicDetailPage, TopicsPage } from "./pages/LearningPaths";
-import PublicationPublic from "./pages/PublicationPublic";
-import { PublicationManager, PublicationWorkspace } from "./pages/PublicationManager";
-import PublicationEditor from "./pages/PublicationEditor";
-import PublicationContentManager from "./pages/PublicationContentManager";
-import PublicationNavigation from "./pages/PublicationNavigation";
-import PublicationLearningPaths from "./pages/PublicationLearningPaths";
-import PublicationSettings from "./pages/PublicationSettings";
-import PublicationSearch from "./pages/PublicationSearch";
-import PublicationAudience from "./pages/PublicationAudience";
-import PublicationTags from "./pages/PublicationTags";
-import PublicationPathsAdmin from "./pages/PublicationPathsAdmin";
-import PublicationTemplates from "./pages/PublicationTemplates";
-import PublicationAdminEntry from "./pages/PublicationAdminEntry";
-import PublicationSchedule from "./pages/PublicationSchedule";
-import News from "./pages/News";
-import { GuidesPage, ProPage, TeamsPage } from "./pages/SitePages";
-import WorkflowLibrary from "./pages/WorkflowLibrary";
+
+const ContentDetail = lazy(() => import("./pages/ContentDetail"));
+const PublicationContentDetail = lazy(() => import("./pages/PublicationContentDetail"));
+const ContentPreview = lazy(() => import("./pages/ContentPreview"));
+const LearningPathDetailPage = lazy(() => import("./pages/LearningPaths").then(module => ({ default: module.LearningPathDetailPage })));
+const LearningPathsPage = lazy(() => import("./pages/LearningPaths").then(module => ({ default: module.LearningPathsPage })));
+const TopicDetailPage = lazy(() => import("./pages/LearningPaths").then(module => ({ default: module.TopicDetailPage })));
+const TopicsPage = lazy(() => import("./pages/LearningPaths").then(module => ({ default: module.TopicsPage })));
+const PublicationPublic = lazy(() => import("./pages/PublicationPublic"));
+const PublicationWorkspace = lazy(() => import("./pages/PublicationManager").then(module => ({ default: module.PublicationWorkspace })));
+const PublicationEditor = lazy(() => import("./pages/PublicationEditor"));
+const PublicationContentManager = lazy(() => import("./pages/PublicationContentManager"));
+const PublicationNavigation = lazy(() => import("./pages/PublicationNavigation"));
+const PublicationLearningPaths = lazy(() => import("./pages/PublicationLearningPaths"));
+const PublicationSettings = lazy(() => import("./pages/PublicationSettings"));
+const PublicationSearch = lazy(() => import("./pages/PublicationSearch"));
+const PublicationAudience = lazy(() => import("./pages/PublicationAudience"));
+const PublicationTags = lazy(() => import("./pages/PublicationTags"));
+const PublicationPathsAdmin = lazy(() => import("./pages/PublicationPathsAdmin"));
+const PublicationTemplates = lazy(() => import("./pages/PublicationTemplates"));
+const PublicationAdminEntry = lazy(() => import("./pages/PublicationAdminEntry"));
+const PublicationSchedule = lazy(() => import("./pages/PublicationSchedule"));
+const News = lazy(() => import("./pages/News"));
+const GuidesPage = lazy(() => import("./pages/SitePages").then(module => ({ default: module.GuidesPage })));
+const ProPage = lazy(() => import("./pages/SitePages").then(module => ({ default: module.ProPage })));
+const TeamsPage = lazy(() => import("./pages/SitePages").then(module => ({ default: module.TeamsPage })));
+const WorkflowLibrary = lazy(() => import("./pages/WorkflowLibrary"));
 
 function Router() {
   // make sure to consider if you need authentication for certain routes
@@ -99,7 +106,7 @@ function App() {
       >
         <TooltipProvider>
           <Toaster />
-          <Router />
+          <Suspense fallback={<div className="min-h-screen bg-[#FFF9ED]" />}><Router /></Suspense>
         </TooltipProvider>
       </ThemeProvider>
     </ErrorBoundary>

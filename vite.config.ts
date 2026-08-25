@@ -167,6 +167,18 @@ export default defineConfig({
   build: {
     outDir: path.resolve(import.meta.dirname, "dist/public"),
     emptyOutDir: true,
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (!id.includes("node_modules")) return;
+          if (id.includes("@tiptap") || id.includes("prosemirror")) return "editor-runtime";
+          if (id.includes("@trpc") || id.includes("@tanstack/react-query")) return "data-runtime";
+          if (id.includes("react") || id.includes("scheduler")) return "react-runtime";
+          if (id.includes("lucide") || id.includes("@radix-ui")) return "ui-runtime";
+          return "vendor-runtime";
+        },
+      },
+    },
   },
   server: {
     host: true,

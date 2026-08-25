@@ -1,0 +1,98 @@
+import fs from "node:fs";
+import path from "node:path";
+import { describe, expect, it, vi } from "vitest";
+
+const dbMocks = vi.hoisted(() => ({
+  getPublicationBySlug: vi.fn(),
+  getPublicationMembership: vi.fn(),
+  listPublicationContent: vi.fn(),
+  listPublicationContentForAdmin: vi.fn(),
+  listPublicationContentTags: vi.fn(),
+  listPublicationNavigationItems: vi.fn(),
+  listPublicationLearningPathsForAdmin: vi.fn(),
+  listPublicationTeamInterestLeads: vi.fn(),
+  listPublicationNewsletterSubscribers: vi.fn(),
+  getContentSchedule: vi.fn(),
+}));
+const heartbeatMocks = vi.hoisted(() => ({ listHeartbeatJobs: vi.fn() }));
+
+vi.mock("./db", () => dbMocks);
+vi.mock("./_core/heartbeat", () => heartbeatMocks);
+
+import { appRouter } from "./routers";
+
+describe("invariantes de escala multiblog", () => {
+  it("mantém 500 leituras públicas concorrentes estritamente isoladas por publicationId", async () => {
+    const publications = Array.from({ length: 500 }, (_, index) => ({ id: index + 1, slug: `publicacao-${index + 1}` }));
+    dbMocks.getPublicationBySlug.mockImplementation(async (slug: string) => publications.find((publication) => publication.slug === slug));
+    dbMocks.listPublicationContent.mockImplementation(async (publicationId: number) => [{ id: publicationId * 1000, publicationId, title: `Conteúdo ${publicationId}` }]);
+    const caller = appRouter.createCaller({ user: null, req: { headers: {} }, res: {} } as any);
+
+    const responses = await Promise.all(publications.map((publication) => caller.publications.content({ publicationSlug: publication.slug })));
+
+    expect(responses).toHaveLength(500);
+    responses.forEach((items, index) => {
+      expect(items).toEqual([expect.objectContaining({ publicationId: index + 1, id: (index + 1) * 1000 })]);
+    });
+    expect(dbMocks.listPublicationContent).toHaveBeenCalledTimes(500);
+  });
+
+  it("declara publicationId obrigatório e índices compostos para as leituras críticas", () => {
+    const schema = fs.readFileSync(path.resolve(process.cwd(), "drizzle/schema.ts"), "utf8");
+    const migration = fs.readFileSync(path.resolve(process.cwd(), "drizzle/0016_wealthy_mandroid.sql"), "utf8");
+
+    expect(schema).toMatch(/publicationId:\s*int\("publicationId"\)\.notNull\(\)/);
+    expect(migration).toContain("content_items_publication_status_published_idx");
+    expect(migration).toContain("content_items_publication_status_scheduled_idx");
+    expect(migration).toContain("content_tags_publication_group_name_idx");
+    expect(migration).toContain("learning_paths_publication_status_updated_idx");
+  });
+
+  it("mantém a forma das consultas críticas alinhada à coluna líder dos índices contextuais", () => {
+    const dbSource = fs.readFileSync(path.resolve(process.cwd(), "server/db.ts"), "utf8");
+
+    expect(dbSource).toMatch(/listPublicationContent[\s\S]{0,1800}eq\(contentItems\.publicationId, publicationId\)[\s\S]{0,500}eq\(contentItems\.status, "published"\)/);
+    expect(dbSource).toMatch(/listPublicationContentForAdmin[\s\S]{0,1600}eq\(contentItems\.publicationId, publicationId\)/);
+    expect(dbSource).toMatch(/listPublicationContentTags[\s\S]{0,1200}eq\(contentTags\.publicationId, publicationId\)/);
+    expect(dbSource).toMatch(/listPublicationLearningPaths[\s\S]{0,1400}eq\(learningPaths\.publicationId, publicationId\)/);
+  });
+
+  it("isola em escala os módulos administrativos e públicos de 120 publicações", async () => {
+    const publications = Array.from({ length: 120 }, (_, index) => ({ id: index + 1, slug: `tenant-${index + 1}` }));
+    dbMocks.getPublicationBySlug.mockImplementation(async (slug: string) => publications.find((publication) => publication.slug === slug));
+    dbMocks.getPublicationMembership.mockResolvedValue({ role: "owner" });
+    dbMocks.listPublicationContentForAdmin.mockImplementation(async (publicationId: number) => [{ id: publicationId * 100, publicationId, title: `Conteúdo admin ${publicationId}`, status: "scheduled", scheduledFor: new Date("2030-01-01T12:00:00.000Z") }]);
+    dbMocks.listPublicationContentTags.mockImplementation(async (publicationId: number) => [{ id: publicationId, publicationId, name: `Tag ${publicationId}` }]);
+    dbMocks.listPublicationNavigationItems.mockImplementation(async (publicationId: number) => [{ key: `home-${publicationId}`, publicationId, label: `Home ${publicationId}` }]);
+    dbMocks.listPublicationLearningPathsForAdmin.mockImplementation(async (publicationId: number) => [{ id: publicationId, publicationId, title: `Trilha ${publicationId}` }]);
+    dbMocks.listPublicationTeamInterestLeads.mockImplementation(async (publicationId: number) => [{ id: publicationId, publicationId, email: `time-${publicationId}@exemplo.com` }]);
+    dbMocks.listPublicationNewsletterSubscribers.mockImplementation(async (publicationId: number) => [{ id: publicationId, publicationId, email: `leitor-${publicationId}@exemplo.com` }]);
+    dbMocks.getContentSchedule.mockResolvedValue({ scheduleCronTaskUid: null });
+    heartbeatMocks.listHeartbeatJobs.mockResolvedValue({ jobs: [] });
+    const caller = appRouter.createCaller({ user: { id: 1, role: "admin" }, req: { headers: { cookie: "app_session_id=scale" } }, res: {} } as any);
+
+    const responses = await Promise.all(publications.map(async (publication) => ({
+      id: publication.id,
+      content: await caller.publications.adminContent({ publicationSlug: publication.slug }),
+      tags: await caller.publications.tags({ publicationSlug: publication.slug }),
+      navigation: await caller.publications.navigation({ publicationSlug: publication.slug }),
+      paths: await caller.publications.adminLearningPaths({ publicationSlug: publication.slug }),
+      audience: await caller.publications.adminAudience({ publicationSlug: publication.slug }),
+      schedule: await caller.publications.scheduleTasks({ publicationSlug: publication.slug }),
+    })));
+
+    responses.forEach((response) => {
+      expect(response.content[0]).toMatchObject({ publicationId: response.id });
+      expect(response.tags[0]).toMatchObject({ publicationId: response.id });
+      expect(response.navigation[0]).toMatchObject({ publicationId: response.id });
+      expect(response.paths[0]).toMatchObject({ publicationId: response.id });
+      expect(response.audience.teamLeads[0]).toMatchObject({ publicationId: response.id });
+      expect(response.audience.subscribers[0]).toMatchObject({ publicationId: response.id });
+      expect(response.schedule[0]).toMatchObject({ contentId: response.id * 100, taskState: "missing" });
+    });
+    expect(dbMocks.listPublicationContentForAdmin).toHaveBeenCalledTimes(240);
+    expect(dbMocks.listPublicationContentTags).toHaveBeenCalledTimes(120);
+    expect(dbMocks.listPublicationNavigationItems).toHaveBeenCalledTimes(120);
+    expect(dbMocks.listPublicationLearningPathsForAdmin).toHaveBeenCalledTimes(120);
+  });
+});

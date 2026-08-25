@@ -96,7 +96,7 @@ describe("telas públicas", () => {
     await user.selectOptions(screen.getByLabelText("Tamanho do time"), "11-50");
     await user.click(screen.getByRole("button", { name: /quero participar do piloto/i }));
 
-    expect(mocks.requestTeamContact).toHaveBeenCalledWith({ name: "Ana", email: "ana@empresa.com", company: "Empresa Teste", teamSize: "11-50", challenge: "" });
+    expect(mocks.requestTeamContact).toHaveBeenCalledWith({ publicationSlug: "tutoriais-de-ia", name: "Ana", email: "ana@empresa.com", company: "Empresa Teste", teamSize: "11-50", challenge: "" });
   });
 
   it("cobre carregamento, lista e estado vazio de News", () => {

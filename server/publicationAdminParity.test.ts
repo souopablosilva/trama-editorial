@@ -13,9 +13,12 @@ const dbMocks = vi.hoisted(() => ({
   archivePublicationContentItem: vi.fn(),
   replacePublicationContentRelations: vi.fn(),
   createPublicationContentItem: vi.fn(),
+  duplicatePublicationLearningPath: vi.fn(),
   createContentRevision: vi.fn(),
   serializePublicationCatalogTags: vi.fn(),
   restoreContentRevision: vi.fn(),
+  createNewsletterSubscriber: vi.fn(),
+  createTeamInterestLead: vi.fn(),
 }));
 const heartbeatMocks = vi.hoisted(() => ({ deleteHeartbeatJob: vi.fn(), listHeartbeatJobs: vi.fn() }));
 
@@ -44,9 +47,12 @@ describe("paridade administrativa contextual", () => {
     dbMocks.archivePublicationContentItem.mockResolvedValue({ success: true });
     dbMocks.replacePublicationContentRelations.mockResolvedValue({ success: true });
     dbMocks.createPublicationContentItem.mockResolvedValue({ id: 31, publicationId: 1, title: "Novo guia" });
+    dbMocks.duplicatePublicationLearningPath.mockResolvedValue({ success: true, id: 88 });
     dbMocks.createContentRevision.mockResolvedValue({ success: true, version: 1 });
     dbMocks.serializePublicationCatalogTags.mockResolvedValue("");
     dbMocks.restoreContentRevision.mockResolvedValue({ success: true });
+    dbMocks.createNewsletterSubscriber.mockResolvedValue({ status: "created" });
+    dbMocks.createTeamInterestLead.mockResolvedValue({ success: true });
     heartbeatMocks.listHeartbeatJobs.mockResolvedValue({ jobs: [{ taskUid: "task-21", isEnable: true, nextExecutionAt: "2030-01-02T12:00:00.000Z" }] });
   });
 
@@ -102,6 +108,13 @@ describe("paridade administrativa contextual", () => {
     expect(dbMocks.replacePublicationContentRelations).toHaveBeenCalledWith(1, { sourceContentId: 21, targets: [{ targetContentId: 22, relationType: "next" }] });
   });
 
+  it("duplica uma trilha apenas no escopo da publicação selecionada", async () => {
+    const caller = appRouter.createCaller(context());
+    await expect(caller.publications.duplicateLearningPath({ publicationSlug: "tutoriais-de-ia", id: 91 })).resolves.toEqual({ success: true, id: 88 });
+
+    expect(dbMocks.duplicatePublicationLearningPath).toHaveBeenCalledWith(1, 91);
+  });
+
   it("inspeciona tarefas apenas dos conteúdos agendados da publicação selecionada", async () => {
     const caller = appRouter.createCaller(context());
 
@@ -115,6 +128,23 @@ describe("paridade administrativa contextual", () => {
     await expect(caller.publications.getByDomain({ domain: "cafe.exemplo.com.br" })).resolves.toMatchObject({ id: 30001, slug: "o-cafe-que-te-dei" });
 
     expect(dbMocks.getPublicationByCustomDomain).toHaveBeenCalledWith("cafe.exemplo.com.br");
+  });
+
+  it("vincula newsletter e interesse de equipe à publicação informada", async () => {
+    const caller = appRouter.createCaller(context());
+
+    await expect(caller.newsletter.subscribe({ publicationSlug: "tutoriais-de-ia", email: "leitor@exemplo.com", source: "homepage" })).resolves.toEqual({ status: "created" });
+    await expect(caller.teams.requestContact({ publicationSlug: "tutoriais-de-ia", name: "Equipe Exemplo", email: "equipe@exemplo.com", company: "Trama", teamSize: "10", challenge: "Escalar workflows" })).resolves.toEqual({ success: true });
+
+    expect(dbMocks.createNewsletterSubscriber).toHaveBeenCalledWith(1, { email: "leitor@exemplo.com", source: "homepage" });
+    expect(dbMocks.createTeamInterestLead).toHaveBeenCalledWith(1, expect.objectContaining({ email: "equipe@exemplo.com", company: "Trama" }));
+  });
+
+  it("recusa a superfície administrativa global sem publicationId", async () => {
+    const caller = appRouter.createCaller(context());
+
+    await expect(caller.admin.dashboard()).rejects.toThrow(/painel global legado foi desativado/i);
+    await expect(caller.admin.content.list()).rejects.toThrow(/painel global legado foi desativado/i);
   });
 
   it("expõe autoria apenas quando o autor pertence à publicação do detalhe público", async () => {

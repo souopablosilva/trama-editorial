@@ -122,8 +122,19 @@
 - [x] Adicionar cobertura e validação visual do bloco público de autora no detalhe de conteúdo.
 - [ ] Adicionar templates de conteúdo e duplicação de posts, páginas e trilhas.
 - [x] Permitir duplicar um conteúdo existente como rascunho no mesmo blog, preservando autoria e isolamento contextual.
+- [ ] Permitir duplicar uma trilha existente como rascunho no mesmo blog, preservando seus itens contextualizados.
 - [x] Adicionar validação de links, checklist de publicação e alertas de qualidade editorial.
 - [x] Exibir checklist de publicação e alertas de links no editor contextual antes de salvar ou publicar.
+- [x] Auditar o Ghost e reforçar o Trama para que isolamento de publicação, domínio, acesso e dados seja um invariante do núcleo multiblog.
+- [ ] Criar testes de invariantes multiblog e cenários de escala para suportar qualquer número de publicações independentes.
+- [x] Tornar publicationId obrigatório nas entidades editoriais, de audiência, taxonomia, trilhas e navegação que já possuem dados integralmente contextualizados.
+- [x] Criar índices compostos por publicação para as consultas críticas de conteúdo, agenda e descoberta em escala.
+- [x] Dividir rotas administrativas e editoriais pesadas em chunks assíncronos para reduzir a carga inicial pública do Trama.
+- [ ] Adicionar testes automatizados com múltiplas publicações e volume simulado, verificando que consultas e índices permanecem contextuais.
+- [x] Cobrir em escala as rotas de administração, tags, audiência, trilhas, navegação e agenda para muitas publicações simuladas.
+- [x] Automatizar a verificação de planos de execução ou de um equivalente testável para consultas críticas por publicação.
+- [ ] Cobrir em escala escrita editorial, domínio/host, templates, relações, duplicação, busca e feeds por publicação.
+- [ ] Executar benchmark ou EXPLAIN automatizado contra banco de teste para consultas críticas por publicationId.
 - [x] Adicionar SEO por conteúdo, canônico, metadados sociais e prévia de compartilhamento.
 - [ ] Adicionar sitemap, RSS/Atom, páginas de arquivo e feeds por tag e autora.
 - [x] Adicionar busca pública contextual, conteúdos relacionados e recomendação de próxima leitura.

@@ -147,7 +147,7 @@ export default function Home() {
 
   const handleTeamLead = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    requestTeamContact.mutate(teamForm);
+    requestTeamContact.mutate({ ...teamForm, publicationSlug: "tutoriais-de-ia" });
   };
 
   return (

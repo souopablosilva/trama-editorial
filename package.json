@@ -14,7 +14,8 @@
     "sync:github": "node scripts/sync-github.mjs",
     "sync:github:check": "node scripts/check-github-sync.mjs",
     "prebuild": "pnpm test:quality",
-    "db:push": "drizzle-kit generate && drizzle-kit migrate"
+    "db:push": "drizzle-kit generate && drizzle-kit migrate",
+    "audit:multiblog-indexes": "node scripts/audit-multiblog-indexes.mjs"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.693.0",

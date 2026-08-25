@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   create: vi.fn(),
   update: vi.fn(),
   archive: vi.fn(),
+  duplicate: vi.fn(),
   replaceRelations: vi.fn(),
   invalidate: vi.fn(),
   paths: { data: [], isLoading: false },
@@ -24,6 +25,7 @@ vi.mock("@/lib/trpc", () => ({
       createLearningPath: { useMutation: () => ({ mutate: mocks.create, isPending: false }) },
       updateLearningPath: { useMutation: () => ({ mutate: mocks.update, isPending: false }) },
       archiveLearningPath: { useMutation: () => ({ mutate: mocks.archive, isPending: false }) },
+      duplicateLearningPath: { useMutation: () => ({ mutate: mocks.duplicate, isPending: false }) },
       replaceRelations: { useMutation: () => ({ mutate: mocks.replaceRelations, isPending: false }) },
       relatedContent: { invalidate: mocks.invalidate },
     },
@@ -36,6 +38,7 @@ import PublicationPathsAdmin from "./PublicationPathsAdmin";
 describe("PublicationPathsAdmin", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.paths.data = [];
     window.history.pushState({}, "", "/p/o-cafe-que-te-dei/admin/trilhas");
   });
 
@@ -55,5 +58,14 @@ describe("PublicationPathsAdmin", () => {
       publicationSlug: "o-cafe-que-te-dei",
       path: expect.objectContaining({ title: "Ritual de escrita", items: [{ contentItemId: 61, note: null }] }),
     }));
+  });
+
+  it("duplica uma trilha no mesmo blog como rascunho", async () => {
+    const user = userEvent.setup();
+    mocks.paths.data = [{ id: 91, title: "Trilha do Café", slug: "trilha-do-cafe", summary: "Jornada contextual", category: "Escrita", level: "Começando", estimatedDuration: "30 min", coverImageUrl: null, status: "published", featured: true, items: [{ contentItemId: 61, note: null }] }] as any;
+    render(<PublicationPathsAdmin />);
+
+    await user.click(screen.getByRole("button", { name: "Duplicar como rascunho" }));
+    expect(mocks.duplicate).toHaveBeenCalledWith({ publicationSlug: "o-cafe-que-te-dei", id: 91 });
   });
 });

@@ -17,6 +17,7 @@ import {
   createPublication,
   createLearningPath,
   createPublicationLearningPath,
+  duplicatePublicationLearningPath,
   createNewsletterSubscriber,
   createTeamInterestLead,
   getContentSchedule,
@@ -205,6 +206,10 @@ async function cancelPublicationSchedule(contentId: number, taskUid: string | nu
   await setContentScheduleTask(contentId, null);
 }
 
+function legacyAdminRemoved(): never {
+  throw new Error("O painel global legado foi desativado. Selecione uma publicação no Trama CMS.");
+}
+
 export const appRouter = router({
     // if you need to use socket.io, read and register route in server/_core/index.ts, all api should start with '/api/' so that the gateway can route correctly
   system: systemRouter,
@@ -220,13 +225,18 @@ export const appRouter = router({
   }),
   newsletter: router({
     subscribe: publicProcedure
-      .input(z.object({ email: emailSchema, source: z.string().max(100).default("homepage") }))
-      .mutation(({ input }) => createNewsletterSubscriber(input)),
+      .input(z.object({ publicationSlug: z.string().trim().min(1).max(120), email: emailSchema, source: z.string().max(100).default("homepage") }))
+      .mutation(async ({ input }) => {
+        const publication = await getPublicationBySlug(input.publicationSlug);
+        if (!publication) throw new Error("Publicação não encontrada.");
+        return createNewsletterSubscriber(publication.id, { email: input.email, source: input.source });
+      }),
   }),
   teams: router({
     requestContact: publicProcedure
       .input(
         z.object({
+          publicationSlug: z.string().trim().min(1).max(120),
           name: z.string().trim().min(2, "Informe seu nome.").max(160),
           email: emailSchema,
           company: z.string().trim().min(2, "Informe a empresa.").max(180),
@@ -234,7 +244,12 @@ export const appRouter = router({
           challenge: z.string().trim().max(1500).optional(),
         })
       )
-      .mutation(({ input }) => createTeamInterestLead(input)),
+      .mutation(async ({ input }) => {
+        const publication = await getPublicationBySlug(input.publicationSlug);
+        if (!publication) throw new Error("Publicação não encontrada.");
+        const { publicationSlug: _publicationSlug, ...lead } = input;
+        return createTeamInterestLead(publication.id, lead);
+      }),
   }),
   publications: router({
     getBySlug: publicProcedure.input(z.object({ slug: z.string().trim().min(1).max(120) })).query(({ input }) => getPublicationBySlug(input.slug)),
@@ -285,6 +300,12 @@ export const appRouter = router({
       const publication = await getPublicationBySlug(input.publicationSlug);
       if (!publication) throw new Error("Publicação não encontrada.");
       return createPublicationLearningPath(publication.id, input.path);
+    }),
+    duplicateLearningPath: adminProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(120), id: z.number().int().positive() })).mutation(async ({ ctx, input }) => {
+      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor"]);
+      const publication = await getPublicationBySlug(input.publicationSlug);
+      if (!publication) throw new Error("Publicação não encontrada.");
+      return duplicatePublicationLearningPath(publication.id, input.id);
     }),
     updateLearningPath: adminProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(120), id: z.number().int().positive(), path: learningPathSchema })).mutation(async ({ ctx, input }) => {
       await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor"]);
@@ -523,53 +544,31 @@ export const appRouter = router({
     list: publicProcedure.query(() => listPublicNavigationItems()),
   }),
   admin: router({
-    dashboard: adminProcedure.query(async () => {
-      const [content, teamLeads, subscribers] = await Promise.all([
-        listContentForAdmin(),
-        listTeamInterestLeads(),
-        listNewsletterSubscribers(),
-      ]);
-      return { content, teamLeads, subscribers };
-    }),
+    dashboard: adminProcedure.query(() => legacyAdminRemoved()),
     content: router({
-      list: adminProcedure.query(() => listContentForAdmin()),
-      create: adminProcedure.input(contentInputSchema).mutation(async ({ input, ctx }) => {
-        const content = await createContentItem(await prepareEditorialInput(input));
-        if (input.status === "scheduled" && input.scheduledFor && content.id) await createPublicationSchedule(content.id, new Date(input.scheduledFor), ctx.req.headers.cookie);
-        return content;
-      }),
-      update: adminProcedure.input(z.object({ id: z.number().int().positive(), content: contentInputSchema })).mutation(async ({ input, ctx }) => {
-        const existing = await getContentSchedule(input.id);
-        if (!existing) throw new Error("Conteúdo não encontrado.");
-        if (existing.scheduleCronTaskUid) await cancelPublicationSchedule(input.id, existing.scheduleCronTaskUid, ctx.req.headers.cookie);
-        const result = await updateContentItem(input.id, await prepareEditorialInput(input.content));
-        if (input.content.status === "scheduled" && input.content.scheduledFor) await createPublicationSchedule(input.id, new Date(input.content.scheduledFor), ctx.req.headers.cookie);
-        return result;
-      }),
-      archive: adminProcedure.input(z.object({ id: z.number().int().positive() })).mutation(async ({ input, ctx }) => {
-        const existing = await getContentSchedule(input.id);
-        if (existing?.scheduleCronTaskUid) await cancelPublicationSchedule(input.id, existing.scheduleCronTaskUid, ctx.req.headers.cookie);
-        return archiveContentItem(input.id);
-      }),
+      list: adminProcedure.query(() => legacyAdminRemoved()),
+      create: adminProcedure.input(contentInputSchema).mutation(() => legacyAdminRemoved()),
+      update: adminProcedure.input(z.object({ id: z.number().int().positive(), content: contentInputSchema })).mutation(() => legacyAdminRemoved()),
+      archive: adminProcedure.input(z.object({ id: z.number().int().positive() })).mutation(() => legacyAdminRemoved()),
     }),
     tags: router({
-      create: adminProcedure.input(z.object({ name: z.string().trim().min(2).max(100), group: z.string().trim().min(2).max(80) })).mutation(({ input }) => createContentTag(input)),
+      create: adminProcedure.input(z.object({ name: z.string().trim().min(2).max(100), group: z.string().trim().min(2).max(80) })).mutation(() => legacyAdminRemoved()),
     }),
     leads: router({
-      teams: adminProcedure.query(() => listTeamInterestLeads()),
-      updates: adminProcedure.query(() => listNewsletterSubscribers()),
+      teams: adminProcedure.query(() => legacyAdminRemoved()),
+      updates: adminProcedure.query(() => legacyAdminRemoved()),
     }),
     navigation: router({
-      list: adminProcedure.query(() => listNavigationItemsForAdmin()),
-      update: adminProcedure.input(navigationUpdateSchema).mutation(({ input }) => updateNavigationItems(input)),
+      list: adminProcedure.query(() => legacyAdminRemoved()),
+      update: adminProcedure.input(navigationUpdateSchema).mutation(() => legacyAdminRemoved()),
     }),
     learningPaths: router({
-      list: adminProcedure.query(() => listLearningPathsForAdmin()),
-      create: adminProcedure.input(learningPathSchema).mutation(({ input }) => createLearningPath(input)),
-      update: adminProcedure.input(z.object({ id: z.number().int().positive(), path: learningPathSchema })).mutation(({ input }) => updateLearningPath(input.id, input.path)),
-      archive: adminProcedure.input(z.object({ id: z.number().int().positive() })).mutation(({ input }) => archiveLearningPath(input.id)),
-      relations: adminProcedure.input(z.object({ sourceContentId: z.number().int().positive() })).query(({ input }) => listContentRelationsForAdmin(input.sourceContentId)),
-      replaceRelations: adminProcedure.input(contentRelationsSchema).mutation(({ input }) => replaceContentRelations(input)),
+      list: adminProcedure.query(() => legacyAdminRemoved()),
+      create: adminProcedure.input(learningPathSchema).mutation(() => legacyAdminRemoved()),
+      update: adminProcedure.input(z.object({ id: z.number().int().positive(), path: learningPathSchema })).mutation(() => legacyAdminRemoved()),
+      archive: adminProcedure.input(z.object({ id: z.number().int().positive() })).mutation(() => legacyAdminRemoved()),
+      relations: adminProcedure.input(z.object({ sourceContentId: z.number().int().positive() })).query(() => legacyAdminRemoved()),
+      replaceRelations: adminProcedure.input(contentRelationsSchema).mutation(() => legacyAdminRemoved()),
     }),
     media: router({
       upload: adminProcedure.input(editorImageSchema).mutation(async ({ input, ctx }) => {
