@@ -150,6 +150,7 @@ export const contentItems = mysqlTable("contentItems", {
   publicationId: int("publicationId").notNull(),
   type: mysqlEnum("type", ["news", "guide", "workflow"]).notNull(),
   status: mysqlEnum("status", ["draft", "scheduled", "published", "archived"]).default("draft").notNull(),
+  accessLevel: mysqlEnum("accessLevel", ["public", "member", "pro"]).default("public").notNull(),
   title: varchar("title", { length: 255 }).notNull(),
   slug: varchar("slug", { length: 255 }).notNull(),
   summary: text("summary").notNull(),
@@ -182,6 +183,19 @@ export const contentItems = mysqlTable("contentItems", {
 }, (table) => [index("content_items_schedule_cron_task_uid_idx").on(table.scheduleCronTaskUid), index("content_items_publication_author_idx").on(table.publicationId, table.authorUserId), uniqueIndex("content_items_publication_slug_unique").on(table.publicationId, table.slug), index("content_items_publication_status_published_idx").on(table.publicationId, table.status, table.publishedAt), index("content_items_publication_status_scheduled_idx").on(table.publicationId, table.status, table.scheduledFor)]);
 
 export type ContentItem = typeof contentItems.$inferSelect;
+
+/** Reader entitlement assigned within exactly one publication; payment integration can grant it later. */
+export const readerEntitlements = mysqlTable("readerEntitlements", {
+  id: int("id").autoincrement().primaryKey(),
+  publicationId: int("publicationId").notNull(),
+  userId: int("userId").notNull(),
+  level: mysqlEnum("level", ["member", "pro"]).notNull(),
+  status: mysqlEnum("status", ["active", "revoked"]).default("active").notNull(),
+  source: mysqlEnum("source", ["manual", "beta", "payment"]).default("manual").notNull(),
+  expiresAt: timestamp("expiresAt"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, (table) => [uniqueIndex("reader_entitlements_publication_user_unique").on(table.publicationId, table.userId), index("reader_entitlements_publication_status_level_idx").on(table.publicationId, table.status, table.level), index("reader_entitlements_user_idx").on(table.userId)]);
 
 /** Anonymous editorial interaction event; no personal profile or IP address is persisted. */
 export const contentEvents = mysqlTable("contentEvents", {

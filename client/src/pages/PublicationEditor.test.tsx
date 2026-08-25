@@ -70,6 +70,19 @@ describe("PublicationEditor", () => {
     expect(mocks.createTemplate).toHaveBeenCalledWith(expect.objectContaining({ publicationSlug: "tutoriais-de-ia", title: "Guia de descoberta", contentType: "guide", snapshot: expect.stringContaining("Modelo de guia") }));
   });
 
+  it("envia o nível Pro escolhido no payload do conteúdo contextual", async () => {
+    const user = userEvent.setup();
+    render(<PublicationEditor />);
+
+    await user.type(screen.getByPlaceholderText("Título do conteúdo"), "Guia reservado Pro");
+    await user.type(screen.getByPlaceholderText("Resumo"), "Resumo suficiente para validar o acesso do conteúdo.");
+    await user.type(screen.getByLabelText("Conteúdo rico"), "Conteúdo suficiente para a publicação Pro.");
+    await user.selectOptions(screen.getByLabelText("Acesso do conteúdo"), "pro");
+    await user.click(screen.getByTestId("editor-header-submit"));
+
+    expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({ publicationSlug: "tutoriais-de-ia", content: expect.objectContaining({ accessLevel: "pro" }) }));
+  });
+
   it("ativa o agendamento por controle acessível e mostra o campo de data futura", async () => {
     const user = userEvent.setup();
     render(<PublicationEditor />);

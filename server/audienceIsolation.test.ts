@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createPublicationContentEvent, createPublicationNewsletterCampaign, preparePublicationNewsletterCampaignRecipients, replacePublicationAudienceSegmentMembers, replacePublicationNewsletterSubscriberPreferences, setDbForTesting } from "./db";
+import { createPublicationContentEvent, createPublicationNewsletterCampaign, getPublicationContentBySlug, preparePublicationNewsletterCampaignRecipients, replacePublicationAudienceSegmentMembers, replacePublicationNewsletterSubscriberPreferences, setDbForTesting } from "./db";
 
 function selectResult(rows: unknown[]) {
   const terminal = Promise.resolve(rows) as Promise<unknown[]> & { limit: () => Promise<unknown[]> };
@@ -67,5 +67,20 @@ describe("isolamento de audiência por publicationId", () => {
 
     await expect(createPublicationContentEvent(1, 30001, "view", "sessao-editorial")).rejects.toThrow(/conteúdo não encontrado nesta publicação/i);
     expect(insertEvent).not.toHaveBeenCalled();
+  });
+
+  it("não entrega conteúdo Pro sem um entitlement ativo da publicação", async () => {
+    setDbForTesting({ select: vi.fn(() => selectResult([{ id: 12, publicationId: 1, slug: "guia-pro", accessLevel: "pro" }])) });
+
+    await expect(getPublicationContentBySlug(1, "guia-pro")).resolves.toBeUndefined();
+  });
+
+  it("entrega conteúdo Pro somente após encontrar entitlement ativo no mesmo escopo consultado", async () => {
+    const content = { id: 12, publicationId: 1, slug: "guia-pro", accessLevel: "pro" };
+    const db = { select: vi.fn().mockReturnValueOnce(selectResult([content])).mockReturnValueOnce(selectResult([{ id: 3 }])) };
+    setDbForTesting(db);
+
+    await expect(getPublicationContentBySlug(1, "guia-pro", 7)).resolves.toEqual(content);
+    expect(db.select).toHaveBeenCalledTimes(2);
   });
 });

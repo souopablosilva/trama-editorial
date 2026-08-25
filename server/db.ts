@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, inArray, isNull, like, lte, or } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, inArray, isNull, like, lte, or } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
 import {
   contentItems,
@@ -21,6 +21,7 @@ import {
   newsletterSubscriberPreferences,
   publicationMembers,
   publications,
+  readerEntitlements,
   readerLibraryItems,
   siteNavigationItems,
   teamInterestLeads,
@@ -316,6 +317,7 @@ export async function getPublicationEditorialAnalytics(publicationId: number) {
 export type ContentInput = {
   type: "news" | "guide" | "workflow";
   status: "draft" | "scheduled" | "published" | "archived";
+  accessLevel: "public" | "member" | "pro";
   title: string;
   slug: string;
   summary: string;
@@ -449,23 +451,35 @@ export async function getPublishedContentBySlug(slug: string) {
 export async function listPublicationContent(publicationId: number, type?: ContentInput["type"], category?: string) {
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível no momento.");
-  const conditions = [eq(contentItems.publicationId, publicationId), eq(contentItems.status, "published")];
+  const conditions = [eq(contentItems.publicationId, publicationId), eq(contentItems.status, "published"), eq(contentItems.accessLevel, "public")];
   if (type) conditions.push(eq(contentItems.type, type));
   if (category) conditions.push(eq(contentItems.category, category));
   return db.select().from(contentItems).where(and(...conditions)).orderBy(desc(contentItems.featured), desc(contentItems.publishedAt));
 }
 
-export async function getPublicationContentBySlug(publicationId: number, slug: string) {
+async function canReaderAccessContent(publicationId: number, userId: number | undefined, accessLevel: "public" | "member" | "pro", isSystemAdmin = false) {
+  if (accessLevel === "public") return true;
+  if (accessLevel === "member") return Boolean(userId || isSystemAdmin);
+  if (!userId && !isSystemAdmin) return false;
+  if (isSystemAdmin) return true;
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const entitlement = await db.select({ id: readerEntitlements.id }).from(readerEntitlements).where(and(eq(readerEntitlements.publicationId, publicationId), eq(readerEntitlements.userId, userId!), eq(readerEntitlements.status, "active"), eq(readerEntitlements.level, "pro"), or(isNull(readerEntitlements.expiresAt), gt(readerEntitlements.expiresAt, new Date())))).limit(1);
+  return Boolean(entitlement[0]);
+}
+
+export async function getPublicationContentBySlug(publicationId: number, slug: string, userId?: number, isSystemAdmin = false) {
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível no momento.");
   const result = await db.select().from(contentItems).where(and(eq(contentItems.publicationId, publicationId), eq(contentItems.slug, slug), eq(contentItems.status, "published"))).limit(1);
-  return result[0];
+  if (!result[0]) return undefined;
+  return (await canReaderAccessContent(publicationId, userId, result[0].accessLevel, isSystemAdmin)) ? result[0] : undefined;
 }
 
 export async function listPublicationDiscoverableContent(publicationId: number) {
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível no momento.");
-  return db.select().from(contentItems).where(and(eq(contentItems.publicationId, publicationId), eq(contentItems.status, "published"), eq(contentItems.noIndex, false))).orderBy(desc(contentItems.publishedAt));
+  return db.select().from(contentItems).where(and(eq(contentItems.publicationId, publicationId), eq(contentItems.status, "published"), eq(contentItems.accessLevel, "public"), eq(contentItems.noIndex, false))).orderBy(desc(contentItems.publishedAt));
 }
 
 export async function listReaderLibraryItems(publicationId: number, userId: number) {
@@ -474,11 +488,29 @@ export async function listReaderLibraryItems(publicationId: number, userId: numb
   return db.select({ library: readerLibraryItems, content: contentItems }).from(readerLibraryItems).innerJoin(contentItems, eq(readerLibraryItems.contentItemId, contentItems.id)).where(and(eq(readerLibraryItems.publicationId, publicationId), eq(readerLibraryItems.userId, userId), eq(contentItems.publicationId, publicationId))).orderBy(desc(readerLibraryItems.updatedAt));
 }
 
+export async function listPublicationReaderEntitlements(publicationId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  return db.select({ entitlement: readerEntitlements, user: { id: users.id, name: users.name, email: users.email } }).from(readerEntitlements).innerJoin(users, eq(readerEntitlements.userId, users.id)).where(eq(readerEntitlements.publicationId, publicationId)).orderBy(desc(readerEntitlements.updatedAt));
+}
+
+export async function setPublicationReaderEntitlement(publicationId: number, userId: number, input: { level: "member" | "pro"; status: "active" | "revoked"; source: "manual" | "beta"; expiresAt?: Date | null }) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const user = await db.select({ id: users.id }).from(users).where(eq(users.id, userId)).limit(1);
+  if (!user[0]) throw new Error("Leitor não encontrado.");
+  await db.insert(readerEntitlements).values({ publicationId, userId, level: input.level, status: input.status, source: input.source, expiresAt: input.expiresAt ?? null }).onDuplicateKeyUpdate({ set: { level: input.level, status: input.status, source: input.source, expiresAt: input.expiresAt ?? null } });
+  const entitlement = await db.select().from(readerEntitlements).where(and(eq(readerEntitlements.publicationId, publicationId), eq(readerEntitlements.userId, userId))).limit(1);
+  if (!entitlement[0]) throw new Error("Não foi possível salvar o acesso do leitor.");
+  return entitlement[0];
+}
+
 export async function saveReaderLibraryItem(publicationId: number, userId: number, contentItemId: number) {
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível no momento.");
-  const content = await db.select({ id: contentItems.id }).from(contentItems).where(and(eq(contentItems.id, contentItemId), eq(contentItems.publicationId, publicationId), eq(contentItems.status, "published"))).limit(1);
+  const content = await db.select({ id: contentItems.id, accessLevel: contentItems.accessLevel }).from(contentItems).where(and(eq(contentItems.id, contentItemId), eq(contentItems.publicationId, publicationId), eq(contentItems.status, "published"))).limit(1);
   if (!content[0]) throw new Error("Este conteúdo não está disponível nesta publicação.");
+  if (!(await canReaderAccessContent(publicationId, userId, content[0].accessLevel))) throw new Error("Este conteúdo exige acesso Pro nesta publicação.");
   await db.insert(readerLibraryItems).values({ publicationId, userId, contentItemId }).onDuplicateKeyUpdate({ set: { status: "saved" } });
   return { success: true as const };
 }
@@ -488,7 +520,7 @@ export async function searchPublicationContent(publicationId: number, query: str
   if (!db) throw new Error("Banco de dados indisponível no momento.");
   const term = `%${query.trim().slice(0, 120)}%`;
   if (!query.trim()) return listPublicationContent(publicationId);
-  return db.select().from(contentItems).where(and(eq(contentItems.publicationId, publicationId), eq(contentItems.status, "published"), or(like(contentItems.title, term), like(contentItems.summary, term), like(contentItems.body, term), like(contentItems.tags, term), like(contentItems.category, term))!)).orderBy(desc(contentItems.featured), desc(contentItems.publishedAt)).limit(30);
+  return db.select().from(contentItems).where(and(eq(contentItems.publicationId, publicationId), eq(contentItems.status, "published"), eq(contentItems.accessLevel, "public"), or(like(contentItems.title, term), like(contentItems.summary, term), like(contentItems.body, term), like(contentItems.tags, term), like(contentItems.category, term))!)).orderBy(desc(contentItems.featured), desc(contentItems.publishedAt)).limit(30);
 }
 
 export async function listPublicationRelatedContent(publicationId: number, sourceContentId: number, limit = 4) {

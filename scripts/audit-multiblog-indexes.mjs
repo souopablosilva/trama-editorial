@@ -43,6 +43,11 @@ const checks = [
     expectedIndex: "content_events_publication_content_type_created_idx",
     sql: "EXPLAIN SELECT contentItemId, eventType, COUNT(*) FROM contentEvents WHERE publicationId = 1 GROUP BY contentItemId, eventType",
   },
+  {
+    name: "entitlements Pro",
+    expectedIndex: "reader_entitlements_publication_status_level_idx",
+    sql: "EXPLAIN SELECT userId FROM readerEntitlements WHERE publicationId = 1 AND status = 'active' AND level = 'pro'",
+  },
 ];
 
 const connection = await mysql.createConnection(databaseUrl);

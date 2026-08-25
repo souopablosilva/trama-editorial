@@ -43,6 +43,7 @@ import {
   listPublicationNewsletterSubscriberPreferences,
   listPublicationAudienceSegments,
   listPublicationNewsletterCampaigns,
+  listPublicationReaderEntitlements,
   getPublicationEditorialAnalytics,
   listPublicationTemplates,
   restoreContentRevision,
@@ -71,6 +72,7 @@ import {
   serializeCatalogTags,
   serializePublicationCatalogTags,
   setContentScheduleTask,
+  setPublicationReaderEntitlement,
   replaceContentRelations,
   replacePublicationContentRelations,
   replacePublicationAudienceSegmentMembers,
@@ -114,9 +116,12 @@ const newsletterCampaignSchema = z.object({
 });
 const contentTypeSchema = z.enum(["news", "guide", "workflow"]);
 const contentStatusSchema = z.enum(["draft", "scheduled", "published", "archived"]);
+const contentAccessLevelSchema = z.enum(["public", "member", "pro"]);
+const readerEntitlementSchema = z.object({ userId: z.number().int().positive(), level: z.enum(["member", "pro"]), status: z.enum(["active", "revoked"]), source: z.enum(["manual", "beta"]), expiresAt: z.string().datetime().nullable().optional() });
 const contentInputSchema = z.object({
   type: contentTypeSchema,
   status: contentStatusSchema,
+  accessLevel: contentAccessLevelSchema.default("public"),
   title: z.string().trim().min(4, "Use um título com pelo menos 4 caracteres.").max(255),
   slug: z.string().trim().toLowerCase().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Use apenas letras, números e hífens no slug.").max(255),
   summary: z.string().trim().min(12, "Escreva um resumo mais completo.").max(5000),
@@ -300,10 +305,10 @@ export const appRouter = router({
       const publication = await getPublicationBySlug(input.publicationSlug);
       return publication ? listPublicationContent(publication.id, input.type, input.category) : [];
     }),
-    contentBySlug: publicProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(255), slug: z.string().trim().min(1).max(255) })).query(async ({ input }) => {
+    contentBySlug: publicProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(255), slug: z.string().trim().min(1).max(255) })).query(async ({ ctx, input }) => {
       const publication = await getPublicationBySlug(input.publicationSlug);
       if (!publication) return undefined;
-      const content = await getPublicationContentBySlug(publication.id, input.slug);
+      const content = await getPublicationContentBySlug(publication.id, input.slug, ctx.user?.id, ctx.user?.role === "admin");
       const author = content?.authorUserId ? await getPublicationAuthor(publication.id, content.authorUserId) : undefined;
       return content ? { ...content, author: author ?? null } : undefined;
     }),
@@ -328,6 +333,18 @@ export const appRouter = router({
       const publication = await getPublicationBySlug(input.publicationSlug);
       if (!publication) throw new Error("Publicação não encontrada.");
       return saveReaderLibraryItem(publication.id, ctx.user.id, input.contentId);
+    }),
+    readerEntitlements: adminProcedure.input(z.object({ publicationSlug: publicationSlugSchema })).query(async ({ ctx, input }) => {
+      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor"]);
+      const publication = await getPublicationBySlug(input.publicationSlug);
+      return publication ? listPublicationReaderEntitlements(publication.id) : [];
+    }),
+    setReaderEntitlement: adminProcedure.input(z.object({ publicationSlug: publicationSlugSchema, entitlement: readerEntitlementSchema })).mutation(async ({ ctx, input }) => {
+      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor"]);
+      const publication = await getPublicationBySlug(input.publicationSlug);
+      if (!publication) throw new Error("Publicação não encontrada.");
+      const { userId, ...entitlement } = input.entitlement;
+      return setPublicationReaderEntitlement(publication.id, userId, { ...entitlement, expiresAt: entitlement.expiresAt ? new Date(entitlement.expiresAt) : null });
     }),
     learningPaths: publicProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(120) })).query(async ({ input }) => {
       const publication = await getPublicationBySlug(input.publicationSlug);
@@ -504,6 +521,7 @@ export const appRouter = router({
       const content = await createPublicationContentItem(publication.id, ctx.user.id, {
         type: source.type,
         status: "draft",
+        accessLevel: source.accessLevel,
         title,
         slug: `${source.slug}-copia-${Date.now().toString(36)}`.slice(0, 255),
         summary: source.summary,
