@@ -164,6 +164,7 @@
 - [x] Modelar eventos editoriais e um resumo de desempenho no escopo de cada publicação.
 - [x] Criar campanhas editoriais em rascunho e prévia de destinatários sempre isoladas por publicação.
 - [ ] Adicionar auditoria de ações administrativas, histórico de configuração e retenção de dados.
+- [x] Registrar alterações de configuração, navegação e papéis da equipe na auditoria da publicação.
 - [x] Criar eventos de auditoria administrativa vinculados à publicação, ao ator e à ação executada.
 - [ ] Adicionar central de status, saúde da publicação e alertas operacionais.
 - [x] Criar um resumo contextual de saúde para conteúdo, agenda, audiência e auditoria da publicação.

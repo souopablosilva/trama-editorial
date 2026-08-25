@@ -472,7 +472,9 @@ export const appRouter = router({
       await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner"]);
       const publication = await getPublicationBySlug(input.publicationSlug);
       if (!publication) throw new Error("Publicação não encontrada.");
-      return updatePublication(publication.id, { ...input.publication, slug: publication.slug });
+      const updated = await updatePublication(publication.id, { ...input.publication, slug: publication.slug });
+      await createPublicationAdminAuditEvent({ publicationId: publication.id, actorUserId: ctx.user.id, action: "publication.update", entityType: "publication", entityId: publication.id, summary: `Configurações atualizadas para ${updated.name}.` });
+      return updated;
     }),
     adminContent: adminProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(120) })).query(async ({ ctx, input }) => {
       await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor", "author"]);
@@ -801,7 +803,9 @@ export const appRouter = router({
       await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor"]);
       const publication = await getPublicationBySlug(input.publicationSlug);
       if (!publication) throw new Error("Publicação não encontrada.");
-      return updatePublicationNavigationItems(publication.id, input.items);
+      const navigation = await updatePublicationNavigationItems(publication.id, input.items);
+      await createPublicationAdminAuditEvent({ publicationId: publication.id, actorUserId: ctx.user.id, action: "navigation.update", entityType: "navigation", entityId: null, summary: `${input.items.length} item(ns) de navegação atualizados.` });
+      return navigation;
     }),
   }),
   content: router({

@@ -42,6 +42,8 @@ const dbMocks = vi.hoisted(() => ({
   listPublicationAdminAuditEvents: vi.fn(),
   listPublicationReaderEntitlements: vi.fn(),
   setPublicationReaderEntitlement: vi.fn(),
+  updatePublication: vi.fn(),
+  updatePublicationNavigationItems: vi.fn(),
 }));
 const heartbeatMocks = vi.hoisted(() => ({ deleteHeartbeatJob: vi.fn(), listHeartbeatJobs: vi.fn() }));
 
@@ -49,6 +51,7 @@ vi.mock("./db", () => dbMocks);
 vi.mock("./_core/heartbeat", () => heartbeatMocks);
 
 import { appRouter } from "./routers";
+import { NAVIGATION_ITEM_KEYS } from "../shared/navigation";
 
 const context = () => ({
   user: { id: 7, role: "admin" } as any,
@@ -99,6 +102,8 @@ describe("paridade administrativa contextual", () => {
     dbMocks.listPublicationAdminAuditEvents.mockResolvedValue([{ event: { id: 1, publicationId: 1, action: "content.create", summary: "Conteúdo criado.", createdAt: new Date("2030-01-02T12:00:00.000Z") }, actor: { id: 7, name: "Editora do Trama", email: "editora@trama.example" } }]);
     dbMocks.listPublicationReaderEntitlements.mockResolvedValue([{ entitlement: { id: 1, publicationId: 1, userId: 41, level: "pro", status: "active", source: "beta" }, user: { id: 41, name: "Leitora", email: "leitora@exemplo.com" } }]);
     dbMocks.setPublicationReaderEntitlement.mockResolvedValue({ id: 1, publicationId: 1, userId: 41, level: "pro", status: "active" });
+    dbMocks.updatePublication.mockResolvedValue({ id: 1, name: "Tutoriais de IA atualizado", slug: "tutoriais-de-ia" });
+    dbMocks.updatePublicationNavigationItems.mockResolvedValue([]);
     heartbeatMocks.listHeartbeatJobs.mockResolvedValue({ jobs: [{ taskUid: "task-21", isEnable: true, nextExecutionAt: "2030-01-02T12:00:00.000Z" }] });
   });
 
@@ -108,6 +113,16 @@ describe("paridade administrativa contextual", () => {
 
     expect(heartbeatMocks.deleteHeartbeatJob).toHaveBeenCalledWith("task-21", "session-token");
     expect(dbMocks.archivePublicationContentItem).toHaveBeenCalledWith(1, 21);
+  });
+
+  it("registra configuração e navegação somente no histórico da publicação selecionada", async () => {
+    const caller = appRouter.createCaller(context());
+    await caller.publications.update({ publicationSlug: "tutoriais-de-ia", publication: { name: "Tutoriais de IA atualizado", description: "Descrição editorial atualizada para a publicação.", logoUrl: null, coverImageUrl: null, customDomain: null, theme: null } });
+    expect(dbMocks.createPublicationAdminAuditEvent).toHaveBeenCalledWith(expect.objectContaining({ publicationId: 1, actorUserId: 7, action: "publication.update", entityType: "publication", entityId: 1 }));
+
+    const items = NAVIGATION_ITEM_KEYS.map((key, sortOrder) => ({ key, sortOrder, status: "published" as const }));
+    await caller.publications.updateNavigation({ publicationSlug: "tutoriais-de-ia", items });
+    expect(dbMocks.createPublicationAdminAuditEvent).toHaveBeenLastCalledWith(expect.objectContaining({ publicationId: 1, actorUserId: 7, action: "navigation.update", entityType: "navigation", entityId: null }));
   });
 
   it("recusa arquivamento de conteúdo que não pertence ao blog selecionado", async () => {
