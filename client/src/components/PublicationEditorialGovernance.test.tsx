@@ -6,8 +6,9 @@ const mocks = vi.hoisted(() => ({
   invalidate: vi.fn(),
   addNote: vi.fn(),
   review: vi.fn(),
-  revisions: [],
-  notes: [],
+  restore: vi.fn(),
+  revisions: [] as any[],
+  notes: [] as any[],
 }));
 
 vi.mock("@/lib/trpc", () => ({
@@ -18,6 +19,7 @@ vi.mock("@/lib/trpc", () => ({
       notes: { useQuery: () => ({ data: mocks.notes }) },
       createNote: { useMutation: () => ({ mutate: mocks.addNote, isPending: false }) },
       review: { useMutation: () => ({ mutate: mocks.review }) },
+      restoreRevision: { useMutation: () => ({ mutate: mocks.restore, isPending: false }) },
     },
   },
 }));
@@ -25,7 +27,7 @@ vi.mock("@/lib/trpc", () => ({
 import { PublicationEditorialGovernance } from "./PublicationEditorialGovernance";
 
 describe("PublicationEditorialGovernance", () => {
-  beforeEach(() => { vi.clearAllMocks(); });
+  beforeEach(() => { vi.clearAllMocks(); mocks.revisions = []; mocks.notes = []; });
 
   it("envia notas e status de aprovação apenas com o slug e conteúdo da publicação em edição", () => {
     render(<PublicationEditorialGovernance publicationSlug="tutoriais-de-ia" contentId={21} />);
@@ -36,5 +38,15 @@ describe("PublicationEditorialGovernance", () => {
 
     expect(mocks.addNote).toHaveBeenCalledWith({ publicationSlug: "tutoriais-de-ia", contentId: 21, message: "Revisar introdução" });
     expect(mocks.review).toHaveBeenCalledWith({ publicationSlug: "tutoriais-de-ia", contentId: 21, status: "approved" });
+  });
+
+  it("restaura somente uma revisão do conteúdo contextual e mostra sua autoria", () => {
+    mocks.revisions = [{ id: 8, version: 3, createdAt: new Date("2026-08-25T10:00:00Z"), authorUserId: 41 }];
+    render(<PublicationEditorialGovernance publicationSlug="o-cafe-que-te-dei" contentId={54} />);
+
+    expect(screen.getByText("Autoria contextual: #41")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Restaurar" }));
+
+    expect(mocks.restore).toHaveBeenCalledWith({ publicationSlug: "o-cafe-que-te-dei", contentId: 54, revisionId: 8 });
   });
 });

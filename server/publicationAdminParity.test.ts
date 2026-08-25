@@ -10,6 +10,10 @@ const dbMocks = vi.hoisted(() => ({
   setContentScheduleTask: vi.fn(),
   archivePublicationContentItem: vi.fn(),
   replacePublicationContentRelations: vi.fn(),
+  createPublicationContentItem: vi.fn(),
+  createContentRevision: vi.fn(),
+  serializePublicationCatalogTags: vi.fn(),
+  restoreContentRevision: vi.fn(),
 }));
 const heartbeatMocks = vi.hoisted(() => ({ deleteHeartbeatJob: vi.fn(), listHeartbeatJobs: vi.fn() }));
 
@@ -35,6 +39,10 @@ describe("paridade administrativa contextual", () => {
     dbMocks.listPublicationContentForAdmin.mockResolvedValue([{ id: 21, publicationId: 1, status: "scheduled", title: "Conteúdo programado", scheduledFor: new Date("2030-01-02T12:00:00.000Z") }]);
     dbMocks.archivePublicationContentItem.mockResolvedValue({ success: true });
     dbMocks.replacePublicationContentRelations.mockResolvedValue({ success: true });
+    dbMocks.createPublicationContentItem.mockResolvedValue({ id: 31, publicationId: 1, title: "Novo guia" });
+    dbMocks.createContentRevision.mockResolvedValue({ success: true, version: 1 });
+    dbMocks.serializePublicationCatalogTags.mockResolvedValue("");
+    dbMocks.restoreContentRevision.mockResolvedValue({ success: true });
     heartbeatMocks.listHeartbeatJobs.mockResolvedValue({ jobs: [{ taskUid: "task-21", isEnable: true, nextExecutionAt: "2030-01-02T12:00:00.000Z" }] });
   });
 
@@ -53,6 +61,22 @@ describe("paridade administrativa contextual", () => {
     await expect(caller.publications.archiveContent({ publicationSlug: "tutoriais-de-ia", contentId: 30001 })).rejects.toThrow(/não encontrado nesta publicação/i);
     expect(heartbeatMocks.deleteHeartbeatJob).not.toHaveBeenCalled();
     expect(dbMocks.archivePublicationContentItem).not.toHaveBeenCalled();
+  });
+
+  it("cria a primeira revisão automaticamente ao criar conteúdo contextual", async () => {
+    dbMocks.getPublicationContentForAdmin.mockResolvedValue({ id: 31, publicationId: 1, title: "Novo guia", status: "draft" });
+    const caller = appRouter.createCaller(context());
+    await caller.publications.createContent({ publicationSlug: "tutoriais-de-ia", content: { type: "guide", status: "draft", title: "Novo guia", slug: "novo-guia", summary: "Resumo de criação com snapshot contextual.", body: "Conteúdo inicial para registrar a primeira revisão.", richContent: "", category: "Geral", tools: "", tags: "", level: "Iniciante", duration: "5 min", artifact: "Leitura", promptContent: "", skillContent: "", toolOptions: "", qaChecklist: "", featured: false, scheduledFor: null, seoTitle: null, seoDescription: null, canonicalUrl: null, socialTitle: null, socialDescription: null, socialImageUrl: null, noIndex: false } });
+
+    expect(dbMocks.createPublicationContentItem).toHaveBeenCalledWith(1, expect.objectContaining({ title: "Novo guia", slug: "novo-guia" }));
+    expect(dbMocks.createContentRevision).toHaveBeenCalledWith(expect.objectContaining({ publicationId: 1, contentItemId: 31, authorUserId: 7, changeNote: "Criação editorial", snapshot: expect.stringContaining("Novo guia") }));
+  });
+
+  it("restaura uma revisão somente dentro da publicação e do conteúdo selecionados", async () => {
+    const caller = appRouter.createCaller(context());
+    await expect(caller.publications.restoreRevision({ publicationSlug: "tutoriais-de-ia", contentId: 21, revisionId: 9 })).resolves.toEqual({ success: true });
+
+    expect(dbMocks.restoreContentRevision).toHaveBeenCalledWith(1, 21, 9);
   });
 
   it("envia substituição de relações ao contrato contextual da publicação", async () => {

@@ -359,6 +359,8 @@ export const appRouter = router({
       if (!publication) throw new Error("Publicação não encontrada.");
       const content = await createPublicationContentItem(publication.id, await preparePublicationEditorialInput(publication.id, input.content));
       if (input.content.status === "scheduled" && input.content.scheduledFor && content.id) await createPublicationSchedule(content.id, new Date(input.content.scheduledFor), ctx.req.headers.cookie);
+      const snapshot = await getPublicationContentForAdmin(publication.id, content.id);
+      if (snapshot) await createContentRevision({ publicationId: publication.id, contentItemId: content.id, snapshot: JSON.stringify(snapshot), authorUserId: ctx.user.id, changeNote: "Criação editorial" });
       return content;
     }),
     contentForAdmin: adminProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(120), contentId: z.number().int().positive() })).query(async ({ ctx, input }) => {

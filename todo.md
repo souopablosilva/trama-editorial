@@ -96,6 +96,7 @@
 - [ ] Preparar e executar uma validação operacional reversível do job de publicação agendada, após autorização explícita para publicação temporária.
 - [x] Pesquisar e priorizar mecanismos do Ghost que ampliem a operação editorial, distribuição e futura camada Pro do portal.
 - [x] Mapear o modelo de dados e dependências das evoluções de trilhas, governança, SEO, analytics, Pro e newsletter.
+- [x] Expor restauração segura de revisões e autoria contextual no painel de governança do editor.
 - [x] Implementar trilhas editoriais, relações entre conteúdos e páginas de tópico.
 - [ ] Adicionar revisões, autoria, aprovação e notas internas ao fluxo editorial.
 - [x] Implementar SEO por conteúdo, preview social e feeds de descoberta.
@@ -111,6 +112,7 @@
 - [x] Cobrir o isolamento multiblog com testes de autorização, dados e rotas antes da publicação.
 - [x] Formalizar a identidade Trama CMS e documentar a matriz priorizada de vinte capacidades inspiradas no Ghost.
 - [ ] Adicionar revisão versionada de conteúdo com restauração segura.
+- [ ] Criar snapshot versionado também na criação de conteúdo e validar restauração ponta a ponta de uma revisão persistida.
 - [ ] Adicionar notas internas, comentários editoriais e tarefas de revisão por publicação.
 - [ ] Adicionar autoria visível, perfis de autor e trilha de aprovação editorial.
 - [ ] Adicionar templates de conteúdo e duplicação de posts, páginas e trilhas.

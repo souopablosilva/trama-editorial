@@ -14,7 +14,7 @@ Este documento compara o backoffice legado do Tutoriais de IA com as rotas conte
 | Identidade da publicação | `/p/:publicationSlug/admin/configuracoes` | Concluído | Validar visualmente por publicação. |
 | Trilhas: criar, editar, ordenar itens e arquivar | `/p/:publicationSlug/admin/trilhas` | Concluído | Contratos e interface contextuais recuperados, com validação de itens do mesmo blog. |
 | Relações editoriais | `/p/:publicationSlug/admin/trilhas` | Concluído | Listagem e substituição validam que origem e alvos pertencem à mesma publicação. |
-| Revisões, notas e revisão editorial | Editor contextual | Concluído | O painel de governança foi religado ao modo de edição. |
+| Revisões, notas e revisão editorial | Editor contextual | Concluído | O painel de governança lista autoria contextual, notas, aprovação e restauração segura de revisões no modo de edição. |
 | Templates | `/p/:publicationSlug/admin/templates` | Concluído | Templates são salvos a partir do editor, listados e aplicados exclusivamente no blog correspondente. |
 | Descoberta editorial | Editor e `/tutoriaisdeia/conteudo/:slug` | Concluído | O editor mostra uma prévia social dos metadados SEO; o detalhe público contextual oferece próxima leitura a partir das relações do mesmo blog. |
 | Resolução por domínio personalizado | `{domínio}/admin` | Parcial | O modelo, a configuração e a resolução por host foram implementados. `tutoriaisdeia.com.br` está vinculado ao Tutoriais de IA; falta conectá-lo no hosting/DNS para validação externa. O fallback por slug segue operacional. |
