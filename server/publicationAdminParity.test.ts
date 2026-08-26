@@ -517,4 +517,15 @@ describe("paridade administrativa contextual", () => {
     await expect(account.publications.create({ accountSlug: "pablo-silva", publication: { name: "Bloqueada", slug: "bloqueada", description: "Não deve ser criada com licença suspensa." } })).rejects.toThrow(/licença/i);
     await expect(account.accounts.assignMemberRole({ accountSlug: "pablo-silva", email: "editor@example.com", role: "admin" })).rejects.toThrow(/licença/i);
   });
+
+  it("recusa a criação de publicação ao alcançar o limite comercial da licença", async () => {
+    dbMocks.getAccountBySlug.mockResolvedValue({ id: 14, slug: "pablo-silva", name: "Pablo Silva", status: "active" });
+    dbMocks.getAccountMembership.mockResolvedValue({ role: "owner" });
+    dbMocks.getAccountLicense.mockResolvedValue({ accountId: 14, plan: "starter", status: "active", publicationLimit: 1, seatLimit: 3 });
+    dbMocks.listAccountPublications.mockResolvedValue([{ id: 1, accountId: 14, slug: "tutoriais-de-ia" }]);
+    const caller = appRouter.createCaller({ ...context(), user: { id: 42, role: "user" } } as any);
+
+    await expect(caller.publications.create({ accountSlug: "pablo-silva", publication: { name: "Excedente", slug: "excedente", description: "Não deve ultrapassar o limite comercial." } })).rejects.toThrow(/limite/i);
+    expect(dbMocks.createPublication).not.toHaveBeenCalled();
+  });
 });

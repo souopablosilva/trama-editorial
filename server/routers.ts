@@ -650,6 +650,8 @@ export const appRouter = router({
       const license = await getAccountLicense(account.id);
       if (license?.status === "suspended" || license?.status === "canceled") throw new Error("A licença desta conta está suspensa ou cancelada e não permite criar novas publicações.");
       if (ctx.user.role !== "admin") await requireAccountRole(ctx.user.id, input.accountSlug, ["owner", "admin"]);
+      const publicationCount = (await listAccountPublications(account.id)).length;
+      if (license && publicationCount >= license.publicationLimit) throw new Error(`O limite de ${license.publicationLimit} publicação(ões) desta licença foi atingido.`);
       return createPublication(input.publication, account.id, ctx.user.id);
     }),
     update: adminProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(120), publication: publicationInputSchema.omit({ slug: true }) })).mutation(async ({ ctx, input }) => {
