@@ -682,7 +682,11 @@ export async function exportPublicationEditorialData(publication: { id: number; 
     listPublicationLearningPathsForAdmin(publication.id),
   ]);
   const content = (await Promise.all(contentIndex.map((item) => getPublicationContentForAdmin(publication.id, item.id)))).filter((item): item is NonNullable<typeof item> => Boolean(item));
-  const relations = await Promise.all(content.map(async (item) => ({ sourceContentSlug: item.slug, targets: (await listPublicationContentRelationsForAdmin(publication.id, item.id)).map((relation) => ({ relationType: relation.relationType, targetContentId: relation.targetContentId })) })));
+  const contentSlugById = new Map(content.map((item) => [item.id, item.slug]));
+  const relations = await Promise.all(content.map(async (item) => ({ sourceContentSlug: item.slug, targets: (await listPublicationContentRelationsForAdmin(publication.id, item.id)).flatMap((relation) => {
+    const targetContentSlug = contentSlugById.get(relation.targetContentId);
+    return targetContentSlug ? [{ relationType: relation.relationType, targetContentSlug }] : [];
+  }) })));
   return {
     format: "trama-editorial-export/v1",
     exportedAt: new Date().toISOString(),
