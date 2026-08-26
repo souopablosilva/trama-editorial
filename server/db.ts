@@ -688,7 +688,7 @@ export async function exportPublicationEditorialData(publication: { id: number; 
     exportedAt: new Date().toISOString(),
     publication: { name: publication.name, slug: publication.slug, description: publication.description, logoUrl: publication.logoUrl ?? null, coverImageUrl: publication.coverImageUrl ?? null, theme: publication.theme ?? null },
     content: content.map(({ id: _id, publicationId: _publicationId, authorUserId: _authorUserId, publishedAt: _publishedAt, createdAt: _createdAt, updatedAt: _updatedAt, scheduleCronTaskUid: _scheduleCronTaskUid, ...item }) => item),
-    templates: templates.map(({ id: _id, publicationId: _publicationId, ...template }) => template),
+    templates: templates.map(({ id: _id, publicationId: _publicationId, createdByUserId: _createdByUserId, createdAt: _createdAt, updatedAt: _updatedAt, ...template }) => template),
     tags: tags.map(({ id: _id, publicationId: _publicationId, ...tag }) => tag),
     navigation: navigation.map(({ id: _id, publicationId: _publicationId, ...item }) => item),
     paths: paths.map(({ id: _id, publicationId: _publicationId, ...path }) => path),
@@ -988,6 +988,47 @@ export async function previewPublicationContentImport(publicationId: number, ite
   return { incomingCount: items.length, newCount: items.length - existing.length, conflicts: existing };
 }
 
+export type EditorialTemplateImport = {
+  title: string;
+  description: string;
+  contentType: "news" | "guide" | "workflow";
+  snapshot: string;
+};
+
+export type EditorialImportPackage = {
+  content: ContentInput[];
+  templates: EditorialTemplateImport[];
+};
+
+const normalizeImportedTemplateTitle = (title: string) => title.normalize("NFKC").trim().replace(/\s+/g, " ").toLocaleLowerCase("pt-BR");
+
+function assertDistinctImportedTemplateTitles(templates: EditorialTemplateImport[]) {
+  const normalizedTitles = templates.map((template) => normalizeImportedTemplateTitle(template.title));
+  if (new Set(normalizedTitles).size !== normalizedTitles.length) throw new Error("O pacote contém títulos de template duplicados.");
+}
+
+export async function previewPublicationEditorialImport(publicationId: number, packageData: EditorialImportPackage) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const slugs = Array.from(new Set(packageData.content.map((item) => item.slug)));
+  if (slugs.length !== packageData.content.length) throw new Error("O pacote contém slugs de conteúdo duplicados.");
+  assertDistinctImportedTemplateTitles(packageData.templates);
+  const [existingContent, existingTemplates] = await Promise.all([
+    slugs.length ? db.select({ slug: contentItems.slug, title: contentItems.title }).from(contentItems).where(and(eq(contentItems.publicationId, publicationId), inArray(contentItems.slug, slugs))) : [],
+    db.select({ title: contentTemplates.title }).from(contentTemplates).where(eq(contentTemplates.publicationId, publicationId)),
+  ]);
+  const currentTemplateTitles = new Set(existingTemplates.map((template) => normalizeImportedTemplateTitle(template.title)));
+  const templateConflicts = packageData.templates.filter((template) => currentTemplateTitles.has(normalizeImportedTemplateTitle(template.title))).map((template) => ({ title: template.title }));
+  return {
+    incomingCount: packageData.content.length,
+    newCount: packageData.content.length - existingContent.length,
+    conflicts: existingContent,
+    incomingTemplates: packageData.templates.length,
+    newTemplates: packageData.templates.length - templateConflicts.length,
+    templateConflicts,
+  };
+}
+
 export async function importPublicationContentAsDraft(publicationId: number, authorUserId: number, items: ContentInput[]) {
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível no momento.");
@@ -999,6 +1040,27 @@ export async function importPublicationContentAsDraft(publicationId: number, aut
     if (items.length) await tx.insert(contentItems).values(items.map((item) => ({ ...item, publicationId, authorUserId, status: "draft" as const, scheduledFor: null, publishedAt: null })));
   });
   return { importedCount: items.length, status: "draft" as const };
+}
+
+export async function importPublicationEditorialPackage(publicationId: number, authorUserId: number, packageData: EditorialImportPackage) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  await db.transaction(async (tx) => {
+    const slugs = packageData.content.map((item) => item.slug);
+    if (new Set(slugs).size !== slugs.length) throw new Error("O pacote contém slugs de conteúdo duplicados.");
+    assertDistinctImportedTemplateTitles(packageData.templates);
+    const [contentConflicts, currentTemplates] = await Promise.all([
+      slugs.length ? tx.select({ slug: contentItems.slug }).from(contentItems).where(and(eq(contentItems.publicationId, publicationId), inArray(contentItems.slug, slugs))) : [],
+      tx.select({ title: contentTemplates.title }).from(contentTemplates).where(eq(contentTemplates.publicationId, publicationId)),
+    ]);
+    if (contentConflicts.length) throw new Error(`Existem ${contentConflicts.length} slug(s) que já pertencem a esta publicação.`);
+    const currentTemplateTitles = new Set(currentTemplates.map((template) => normalizeImportedTemplateTitle(template.title)));
+    const templateConflicts = packageData.templates.filter((template) => currentTemplateTitles.has(normalizeImportedTemplateTitle(template.title)));
+    if (templateConflicts.length) throw new Error(`Existem ${templateConflicts.length} template(s) que já pertencem a esta publicação.`);
+    if (packageData.content.length) await tx.insert(contentItems).values(packageData.content.map((item) => ({ ...item, publicationId, authorUserId, status: "draft" as const, scheduledFor: null, publishedAt: null })));
+    if (packageData.templates.length) await tx.insert(contentTemplates).values(packageData.templates.map((template) => ({ ...template, publicationId, createdByUserId: authorUserId })));
+  });
+  return { importedCount: packageData.content.length, importedTemplateCount: packageData.templates.length, status: "draft" as const };
 }
 
 export async function getPublicationAuthor(publicationId: number, userId: number) {

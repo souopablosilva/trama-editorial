@@ -105,8 +105,8 @@ import {
   updateNavigationItems,
   assignPublicationMemberRole,
   listPublicationMembers,
-  previewPublicationContentImport,
-  importPublicationContentAsDraft,
+  previewPublicationEditorialImport,
+  importPublicationEditorialPackage,
   getPublicationAuthorArchive,
   listPublicationAuthorProfiles,
   upsertPublicationAuthorProfile,
@@ -189,17 +189,31 @@ const contentInputSchema = z.object({
   }
   if (new Date(input.scheduledFor).getTime() < Date.now() + 60_000) context.addIssue({ code: "custom", path: ["scheduledFor"], message: "O agendamento precisa estar pelo menos um minuto no futuro." });
 });
-const editorialImportEnvelopeSchema = z.object({ format: z.literal("trama-editorial-export/v1"), content: z.array(z.unknown()).min(1).max(200) });
+const editorialTemplateImportSchema = z.object({
+  title: z.string().trim().min(2).max(160),
+  description: z.string().trim().max(2000),
+  contentType: contentTypeSchema,
+  snapshot: z.string().min(2).max(250000),
+});
+const editorialImportEnvelopeSchema = z.object({ format: z.literal("trama-editorial-export/v1"), content: z.array(z.unknown()).max(200), templates: z.array(z.unknown()).max(100).optional().default([]) }).superRefine((envelope, context) => {
+  if (!envelope.content.length && !envelope.templates.length) context.addIssue({ code: z.ZodIssueCode.custom, message: "O pacote editorial não possui conteúdo ou templates para importar." });
+});
 const parseEditorialImport = (packageJson: string) => {
   let raw: unknown;
   try { raw = JSON.parse(packageJson); } catch { throw new Error("O arquivo não contém um JSON válido."); }
   const envelope = editorialImportEnvelopeSchema.safeParse(raw);
   if (!envelope.success) throw new Error("O arquivo não segue o formato editorial exportável do Trama.");
-  return envelope.data.content.map((item, index) => {
+  const content = envelope.data.content.map((item, index) => {
     const parsed = contentInputSchema.safeParse({ ...(typeof item === "object" && item ? item : {}), status: "draft", scheduledFor: null });
     if (!parsed.success) throw new Error(`Conteúdo ${index + 1} inválido: ${parsed.error.issues[0]?.message ?? "verifique os campos."}`);
     return { ...parsed.data, scheduledFor: null };
   });
+  const templates = envelope.data.templates.map((item, index) => {
+    const parsed = editorialTemplateImportSchema.safeParse(typeof item === "object" && item ? item : {});
+    if (!parsed.success) throw new Error(`Template ${index + 1} inválido: ${parsed.error.issues[0]?.message ?? "verifique os campos."}`);
+    return parsed.data;
+  });
+  return { content, templates };
 };
 const navigationItemKeySchema = z.enum(NAVIGATION_ITEM_KEYS);
 const navigationUpdateSchema = z.array(z.object({
@@ -610,15 +624,15 @@ export const appRouter = router({
       await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner"]);
       const publication = await getPublicationBySlug(input.publicationSlug);
       if (!publication) throw new Error("Publicação não encontrada.");
-      return previewPublicationContentImport(publication.id, parseEditorialImport(input.packageJson));
+      return previewPublicationEditorialImport(publication.id, parseEditorialImport(input.packageJson));
     }),
     applyEditorialImport: adminProcedure.input(z.object({ publicationSlug: publicationSlugSchema, packageJson: z.string().min(20).max(3_000_000) })).mutation(async ({ ctx, input }) => {
       await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner"]);
       const publication = await getPublicationBySlug(input.publicationSlug);
       if (!publication) throw new Error("Publicação não encontrada.");
-      const content = parseEditorialImport(input.packageJson);
-      const result = await importPublicationContentAsDraft(publication.id, ctx.user.id, content);
-      await createPublicationAdminAuditEvent({ publicationId: publication.id, actorUserId: ctx.user.id, action: "editorial_import.apply", entityType: "content_batch", entityId: null, summary: `${result.importedCount} conteúdo(s) importado(s) como rascunho.` });
+      const packageData = parseEditorialImport(input.packageJson);
+      const result = await importPublicationEditorialPackage(publication.id, ctx.user.id, packageData);
+      await createPublicationAdminAuditEvent({ publicationId: publication.id, actorUserId: ctx.user.id, action: "editorial_import.apply", entityType: "editorial_package", entityId: null, summary: `${result.importedCount} conteúdo(s) importado(s) como rascunho e ${result.importedTemplateCount} template(s) criado(s).` });
       return result;
     }),
     apiKeys: adminProcedure.input(z.object({ publicationSlug: publicationSlugSchema })).query(async ({ ctx, input }) => {

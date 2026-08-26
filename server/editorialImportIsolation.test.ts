@@ -1,0 +1,70 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { importPublicationEditorialPackage, previewPublicationEditorialImport, setDbForTesting } from "./db";
+
+function selectResult(rows: unknown[]) {
+  return { from: () => ({ where: () => Promise.resolve(rows) }) };
+}
+
+const content = {
+  type: "guide" as const,
+  status: "draft" as const,
+  accessLevel: "public" as const,
+  title: "Guia importado de IA",
+  slug: "guia-importado-de-ia",
+  summary: "Resumo editorial detalhado para validar importação.",
+  body: "Corpo editorial suficientemente detalhado para validar importação segura.",
+  richContent: "",
+  category: "IA",
+  tools: "ChatGPT",
+  level: "Inicial",
+  duration: "10 min",
+  artifact: "Checklist",
+  promptContent: "",
+  skillContent: "",
+  toolOptions: "",
+  tags: "",
+  qaChecklist: "",
+  seoTitle: null,
+  seoDescription: null,
+  canonicalUrl: null,
+  socialTitle: null,
+  socialDescription: null,
+  socialImageUrl: null,
+  noIndex: false,
+  featured: false,
+  scheduledFor: null,
+};
+
+describe("importação editorial de templates por publicationId", () => {
+  afterEach(() => setDbForTesting(null));
+
+  it("apresenta somente o conflito de título encontrado no catálogo da publicação selecionada", async () => {
+    const db = { select: vi.fn().mockReturnValueOnce(selectResult([{ title: "Modelo de guia" }])) };
+    setDbForTesting(db);
+
+    await expect(previewPublicationEditorialImport(1, { content: [], templates: [{ title: "Modelo de guia", description: "Estrutura de artigo.", contentType: "guide", snapshot: "{\"type\":\"guide\"}" }] })).resolves.toMatchObject({ incomingTemplates: 1, newTemplates: 0, templateConflicts: [{ title: "Modelo de guia" }] });
+    expect(db.select).toHaveBeenCalledTimes(1);
+  });
+
+  it("recusa conflito de template antes de inserir conteúdo ou templates, preservando a atomicidade", async () => {
+    const insert = vi.fn();
+    const tx = { select: vi.fn().mockReturnValueOnce(selectResult([])).mockReturnValueOnce(selectResult([{ title: "Modelo de guia" }])), insert };
+    setDbForTesting({ transaction: async (callback: (transaction: typeof tx) => unknown) => callback(tx) });
+
+    await expect(importPublicationEditorialPackage(1, 7, { content: [content], templates: [{ title: "Modelo de guia", description: "Estrutura de artigo.", contentType: "guide", snapshot: "{\"type\":\"guide\"}" }] })).rejects.toThrow(/template\(s\) que já pertencem a esta publicação/i);
+    expect(insert).not.toHaveBeenCalled();
+  });
+
+  it("recusa títulos duplicados no pacote antes de consultar ou gravar outra publicação", async () => {
+    const tx = { select: vi.fn(), insert: vi.fn() };
+    const transaction = vi.fn(async (callback: (transaction: typeof tx) => unknown) => callback(tx));
+    setDbForTesting({ transaction });
+
+    await expect(importPublicationEditorialPackage(30001, 7, { content: [], templates: [
+      { title: "Modelo de guia", description: "Estrutura de artigo.", contentType: "guide", snapshot: "{\"type\":\"guide\"}" },
+      { title: " modelo  de guia ", description: "Outra estrutura.", contentType: "guide", snapshot: "{\"type\":\"guide\"}" },
+    ] })).rejects.toThrow(/títulos de template duplicados/i);
+    expect(tx.select).not.toHaveBeenCalled();
+    expect(tx.insert).not.toHaveBeenCalled();
+  });
+});

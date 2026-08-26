@@ -16,7 +16,7 @@ vi.mock("@/lib/trpc", () => ({ trpc: { publications: { getBySlug: { useQuery: ()
 import PublicationExport from "./PublicationExport";
 
 describe("PublicationExport", () => {
-  beforeEach(() => { mocks.auth = { user: { role: "admin" }, loading: false, isAuthenticated: true }; mocks.exportInput.mockReset(); mocks.exportQuery.refetch.mockReset(); mocks.preview.mutate.mockReset(); window.history.pushState({}, "", "/p/o-cafe-que-te-dei/admin/exportar"); });
+  beforeEach(() => { mocks.auth = { user: { role: "admin" }, loading: false, isAuthenticated: true }; mocks.exportInput.mockReset(); mocks.exportQuery.refetch.mockReset(); mocks.preview.mutate.mockReset(); mocks.preview.data = undefined; mocks.apply.mutate.mockReset(); window.history.pushState({}, "", "/p/o-cafe-que-te-dei/admin/exportar"); });
 
   it("prepara exportação somente com o slug da publicação selecionada e explica os limites de privacidade", () => {
     render(<PublicationExport />);
@@ -25,5 +25,13 @@ describe("PublicationExport", () => {
     expect(mocks.exportInput).toHaveBeenCalledWith({ publicationSlug: "o-cafe-que-te-dei" });
     fireEvent.click(screen.getByRole("button", { name: "Preparar exportação" }));
     expect(mocks.exportQuery.refetch).toHaveBeenCalled();
+  });
+
+  it("explica que templates inéditos entram sem sobrescrever os existentes e bloqueia conflitos", () => {
+    mocks.preview.data = { incomingCount: 1, newCount: 1, conflicts: [], incomingTemplates: 2, newTemplates: 1, templateConflicts: [{ title: "Guia de abertura" }] };
+    render(<PublicationExport />);
+    expect(screen.getByText("1 template(s)")).toBeInTheDocument();
+    expect(screen.getByText(/Guia de abertura/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Importar pacote" })).not.toBeInTheDocument();
   });
 });
