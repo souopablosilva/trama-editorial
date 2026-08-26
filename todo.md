@@ -336,3 +336,5 @@
 - [x] Cobrir criação e revogação de chaves no contexto da publicação canônica, mantendo o segredo exibível uma única vez.
 - [x] Migrar a gestão de acesso Pro, entitlements e ofertas para a estrutura lateral do painel do Trama.
 - [x] Cobrir a concessão de entitlement e a exibição de ofertas no contexto canônico da publicação.
+- [x] Migrar exportação e importação editorial para a estrutura lateral do painel do Trama.
+- [x] Cobrir a portabilidade editorial no contexto canônico da publicação sem liberar conflito ou escrita parcial.

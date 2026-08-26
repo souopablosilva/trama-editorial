@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   auth: { user: { role: "admin" }, loading: false, isAuthenticated: true },
-  publication: { data: { id: 30001, name: "O café que te dei" } },
+  publication: { data: { id: 30001, name: "O café que te dei", slug: "o-cafe-que-te-dei" }, isLoading: false },
   exportQuery: { data: undefined as any, isFetching: false, error: null, refetch: vi.fn() },
   exportInput: vi.fn(),
   preview: { mutate: vi.fn(), isPending: false, data: undefined as any, reset: vi.fn() },
@@ -20,8 +20,9 @@ describe("PublicationExport", () => {
 
   it("prepara exportação somente com o slug da publicação selecionada e explica os limites de privacidade", () => {
     render(<PublicationExport />);
+    expect(screen.getByText("Portabilidade editorial")).toBeInTheDocument();
     expect(screen.getByText("O café que te dei")).toBeInTheDocument();
-    expect(screen.getByText(/exclui leitores, assinantes, entitlements, auditoria/)).toBeInTheDocument();
+    expect(screen.getByText(/Exclui leitores, assinantes, entitlements, auditoria/)).toBeInTheDocument();
     expect(mocks.exportInput).toHaveBeenCalledWith({ publicationSlug: "o-cafe-que-te-dei" });
     fireEvent.click(screen.getByRole("button", { name: "Preparar exportação" }));
     expect(mocks.exportQuery.refetch).toHaveBeenCalled();
