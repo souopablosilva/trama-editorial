@@ -18,7 +18,7 @@ export default function PublicationExport() {
   const preview = trpc.publications.previewEditorialImport.useMutation({ onError: (error) => toast.error(error.message) });
   const apply = trpc.publications.applyEditorialImport.useMutation({
     onSuccess: (data) => {
-      toast.success(`${data.importedCount} conteúdo(s) em rascunho, ${data.importedTemplateCount} template(s) e ${data.importedTagCount} tag(s) importados.`);
+      toast.success(`${data.importedCount} conteúdo(s) em rascunho, ${data.importedTemplateCount} template(s), ${data.importedTagCount} tag(s) e ${data.importedPathCount ?? 0} trilha(s) importados.`);
       setPackageJson("");
       preview.reset();
     },
@@ -50,7 +50,9 @@ export default function PublicationExport() {
   const conflicts = preview.data?.conflicts.length ?? 0;
   const templateConflicts = preview.data?.templateConflicts.length ?? 0;
   const tagConflicts = preview.data?.tagConflicts.length ?? 0;
-  const hasConflicts = Boolean(conflicts || templateConflicts || tagConflicts);
+  const pathConflicts = preview.data?.pathConflicts.length ?? 0;
+  const pathMissingContent = preview.data?.pathMissingContent.length ?? 0;
+  const hasConflicts = Boolean(conflicts || templateConflicts || tagConflicts || pathConflicts || pathMissingContent);
 
   return (
     <div className="min-h-screen bg-[#FFF9ED] text-[#172126]">
@@ -71,10 +73,10 @@ export default function PublicationExport() {
         </section>
 
         <section className="mt-6 rounded-[28px] border border-[#172126]/10 bg-white p-6">
-          <div className="flex items-start gap-3"><Upload className="mt-1 text-[#C64C31]" size={20} /><div><h3 className="font-display text-2xl font-bold">Importar acervo, templates e tags</h3><p className="mt-2 text-sm leading-6 text-[#536168]">Escolha um pacote `trama-editorial-export/v1`. A prévia bloqueia slugs, templates e tags que já existem neste blog; nenhum item local é substituído.</p></div></div>
+          <div className="flex items-start gap-3"><Upload className="mt-1 text-[#C64C31]" size={20} /><div><h3 className="font-display text-2xl font-bold">Importar acervo editorial</h3><p className="mt-2 text-sm leading-6 text-[#536168]">Escolha um pacote `trama-editorial-export/v1`. A prévia bloqueia conteúdos, templates, tags e trilhas que já existem neste blog. Cada módulo de trilha deve existir no destino; nenhum item local é substituído.</p></div></div>
           <label className="mt-5 block rounded-2xl border border-dashed border-[#172126]/20 bg-[#FFF9ED] p-4 text-sm font-semibold">Selecionar arquivo JSON<input aria-label="Selecionar pacote editorial JSON" type="file" accept="application/json,.json" onChange={(event) => void readFile(event.target.files?.[0])} className="mt-2 block w-full text-sm font-normal" /></label>
           {packageJson && <button onClick={() => preview.mutate({ publicationSlug, packageJson })} disabled={preview.isPending} className="mt-4 inline-flex items-center gap-2 rounded-xl border border-[#006D77] px-4 py-2.5 text-sm font-semibold text-[#006D77] disabled:opacity-50"><FileJson size={16} />{preview.isPending ? "Validando…" : "Ver prévia"}</button>}
-          {preview.data && <div className="mt-5 rounded-2xl bg-[#E8F2F0] p-4 text-sm"><strong>{preview.data.newCount} conteúdo(s)</strong> podem entrar como rascunho de um total de {preview.data.incomingCount}. <strong>{preview.data.newTemplates} template(s)</strong> podem ser criados de um total de {preview.data.incomingTemplates}. <strong>{preview.data.newTags ?? 0} tag(s)</strong> podem ser criadas de um total de {preview.data.incomingTags ?? 0}.{hasConflicts ? <div className="mt-3 space-y-2 text-[#A03C27]">{conflicts ? <Conflict detail={`${conflicts} slug(s) já existe(m): ${preview.data.conflicts.map((item) => item.slug).join(", ")}.`} /> : null}{templateConflicts ? <Conflict detail={`${templateConflicts} template(s) já existe(m): ${preview.data.templateConflicts.map((item) => item.title).join(", ")}.`} /> : null}{tagConflicts ? <Conflict detail={`${tagConflicts} tag(s) já existe(m): ${(preview.data.tagConflicts ?? []).map((item) => item.name).join(", ")}.`} /> : null}<p>Corrija o pacote ou importe em outro blog.</p></div> : <button onClick={() => apply.mutate({ publicationSlug, packageJson })} disabled={apply.isPending} className="mt-4 rounded-xl bg-[#C64C31] px-4 py-2.5 font-semibold text-white disabled:opacity-50">{apply.isPending ? "Importando…" : "Importar pacote"}</button>}</div>}
+          {preview.data && <div className="mt-5 rounded-2xl bg-[#E8F2F0] p-4 text-sm"><strong>{preview.data.newCount} conteúdo(s)</strong> podem entrar como rascunho de um total de {preview.data.incomingCount}. <strong>{preview.data.newTemplates} template(s)</strong> podem ser criados de um total de {preview.data.incomingTemplates}. <strong>{preview.data.newTags ?? 0} tag(s)</strong> podem ser criadas de um total de {preview.data.incomingTags ?? 0}. <strong>{preview.data.newPaths ?? 0} trilha(s)</strong> podem entrar como rascunho de um total de {preview.data.incomingPaths ?? 0}.{hasConflicts ? <div className="mt-3 space-y-2 text-[#A03C27]">{conflicts ? <Conflict detail={`${conflicts} slug(s) já existe(m): ${preview.data.conflicts.map((item) => item.slug).join(", ")}.`} /> : null}{templateConflicts ? <Conflict detail={`${templateConflicts} template(s) já existe(m): ${preview.data.templateConflicts.map((item) => item.title).join(", ")}.`} /> : null}{tagConflicts ? <Conflict detail={`${tagConflicts} tag(s) já existe(m): ${(preview.data.tagConflicts ?? []).map((item) => item.name).join(", ")}.`} /> : null}{pathConflicts ? <Conflict detail={`${pathConflicts} trilha(s) já existe(m): ${(preview.data.pathConflicts ?? []).map((item) => item.slug).join(", ")}.`} /> : null}{pathMissingContent ? <Conflict detail={`${pathMissingContent} módulo(s) de trilha não existe(m) neste blog: ${(preview.data.pathMissingContent ?? []).join(", ")}.`} /> : null}<p>Corrija o pacote ou importe em outro blog.</p></div> : <button onClick={() => apply.mutate({ publicationSlug, packageJson })} disabled={apply.isPending} className="mt-4 rounded-xl bg-[#C64C31] px-4 py-2.5 font-semibold text-white disabled:opacity-50">{apply.isPending ? "Importando…" : "Importar pacote"}</button>}</div>}
         </section>
       </main>
     </div>

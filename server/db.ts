@@ -1003,10 +1003,22 @@ export type EditorialTagImport = {
   group: string;
 };
 
+export type EditorialPathImport = {
+  title: string;
+  slug: string;
+  summary: string;
+  category: string;
+  level: string;
+  estimatedDuration: string;
+  coverImageUrl: string | null;
+  items: Array<{ contentSlug: string; note: string | null }>;
+};
+
 export type EditorialImportPackage = {
   content: ContentInput[];
   templates: EditorialTemplateImport[];
   tags: EditorialTagImport[];
+  paths?: EditorialPathImport[];
 };
 
 const normalizeImportedTemplateTitle = (title: string) => title.normalize("NFKC").trim().replace(/\s+/g, " ").toLocaleLowerCase("pt-BR");
@@ -1024,6 +1036,11 @@ function assertDistinctImportedTags(tags: EditorialTagImport[]) {
   if (new Set(normalizedNames).size !== normalizedNames.length || new Set(slugs).size !== slugs.length) throw new Error("O pacote contém nomes ou slugs de tag duplicados.");
 }
 
+function assertDistinctImportedPaths(paths: EditorialPathImport[]) {
+  const slugs = paths.map((path) => path.slug);
+  if (new Set(slugs).size !== slugs.length) throw new Error("O pacote contém slugs de trilha duplicados.");
+}
+
 export async function previewPublicationEditorialImport(publicationId: number, packageData: EditorialImportPackage) {
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível no momento.");
@@ -1031,16 +1048,24 @@ export async function previewPublicationEditorialImport(publicationId: number, p
   if (slugs.length !== packageData.content.length) throw new Error("O pacote contém slugs de conteúdo duplicados.");
   assertDistinctImportedTemplateTitles(packageData.templates);
   assertDistinctImportedTags(packageData.tags);
-  const [existingContent, existingTemplates, existingTags] = await Promise.all([
+  const paths = packageData.paths ?? [];
+  assertDistinctImportedPaths(paths);
+  const pathContentSlugs = Array.from(new Set(paths.flatMap((path) => path.items.map((item) => item.contentSlug))));
+  const pathSlugs = paths.map((path) => path.slug);
+  const [existingContent, existingTemplates, existingTags, pathContents, existingPaths] = await Promise.all([
     slugs.length ? db.select({ slug: contentItems.slug, title: contentItems.title }).from(contentItems).where(and(eq(contentItems.publicationId, publicationId), inArray(contentItems.slug, slugs))) : [],
     db.select({ title: contentTemplates.title }).from(contentTemplates).where(eq(contentTemplates.publicationId, publicationId)),
     db.select({ name: contentTags.name, slug: contentTags.slug }).from(contentTags).where(eq(contentTags.publicationId, publicationId)),
+    pathContentSlugs.length ? db.select({ slug: contentItems.slug }).from(contentItems).where(and(eq(contentItems.publicationId, publicationId), inArray(contentItems.slug, pathContentSlugs))) : [],
+    pathSlugs.length ? db.select({ slug: learningPaths.slug, title: learningPaths.title }).from(learningPaths).where(and(eq(learningPaths.publicationId, publicationId), inArray(learningPaths.slug, pathSlugs))) : [],
   ]);
   const currentTemplateTitles = new Set(existingTemplates.map((template) => normalizeImportedTemplateTitle(template.title)));
   const templateConflicts = packageData.templates.filter((template) => currentTemplateTitles.has(normalizeImportedTemplateTitle(template.title))).map((template) => ({ title: template.title }));
   const currentTagNames = new Set(existingTags.map((tag) => normalizeImportedTagName(tag.name)));
   const currentTagSlugs = new Set(existingTags.map((tag) => tag.slug));
   const tagConflicts = packageData.tags.filter((tag) => currentTagNames.has(normalizeImportedTagName(tag.name)) || currentTagSlugs.has(tagSlug(tag.name))).map((tag) => ({ name: tag.name, slug: tagSlug(tag.name) }));
+  const availablePathContentSlugs = new Set([...pathContents.map((item) => item.slug), ...packageData.content.map((item) => item.slug)]);
+  const pathMissingContent = Array.from(new Set(pathContentSlugs.filter((slug) => !availablePathContentSlugs.has(slug))));
   return {
     incomingCount: packageData.content.length,
     newCount: packageData.content.length - existingContent.length,
@@ -1051,6 +1076,10 @@ export async function previewPublicationEditorialImport(publicationId: number, p
     incomingTags: packageData.tags.length,
     newTags: packageData.tags.length - tagConflicts.length,
     tagConflicts,
+    incomingPaths: paths.length,
+    newPaths: paths.length - existingPaths.length,
+    pathConflicts: existingPaths,
+    pathMissingContent,
   };
 }
 
@@ -1075,10 +1104,16 @@ export async function importPublicationEditorialPackage(publicationId: number, a
     if (new Set(slugs).size !== slugs.length) throw new Error("O pacote contém slugs de conteúdo duplicados.");
     assertDistinctImportedTemplateTitles(packageData.templates);
     assertDistinctImportedTags(packageData.tags);
-    const [contentConflicts, currentTemplates, currentTags] = await Promise.all([
+    const paths = packageData.paths ?? [];
+    assertDistinctImportedPaths(paths);
+    const pathContentSlugs = Array.from(new Set(paths.flatMap((path) => path.items.map((item) => item.contentSlug))));
+    const pathSlugs = paths.map((path) => path.slug);
+    const [contentConflicts, currentTemplates, currentTags, pathContents, pathConflicts] = await Promise.all([
       slugs.length ? tx.select({ slug: contentItems.slug }).from(contentItems).where(and(eq(contentItems.publicationId, publicationId), inArray(contentItems.slug, slugs))) : [],
       tx.select({ title: contentTemplates.title }).from(contentTemplates).where(eq(contentTemplates.publicationId, publicationId)),
       tx.select({ name: contentTags.name, slug: contentTags.slug }).from(contentTags).where(eq(contentTags.publicationId, publicationId)),
+      pathContentSlugs.length ? tx.select({ slug: contentItems.slug }).from(contentItems).where(and(eq(contentItems.publicationId, publicationId), inArray(contentItems.slug, pathContentSlugs))) : [],
+      pathSlugs.length ? tx.select({ slug: learningPaths.slug }).from(learningPaths).where(and(eq(learningPaths.publicationId, publicationId), inArray(learningPaths.slug, pathSlugs))) : [],
     ]);
     if (contentConflicts.length) throw new Error(`Existem ${contentConflicts.length} slug(s) que já pertencem a esta publicação.`);
     const currentTemplateTitles = new Set(currentTemplates.map((template) => normalizeImportedTemplateTitle(template.title)));
@@ -1088,11 +1123,26 @@ export async function importPublicationEditorialPackage(publicationId: number, a
     const currentTagSlugs = new Set(currentTags.map((tag) => tag.slug));
     const tagConflicts = packageData.tags.filter((tag) => currentTagNames.has(normalizeImportedTagName(tag.name)) || currentTagSlugs.has(tagSlug(tag.name)));
     if (tagConflicts.length) throw new Error(`Existem ${tagConflicts.length} tag(s) que já pertencem a esta publicação.`);
+    if (pathConflicts.length) throw new Error(`Existem ${pathConflicts.length} trilha(s) que já pertencem a esta publicação.`);
+    const availablePathContentSlugs = new Set([...pathContents.map((item) => item.slug), ...packageData.content.map((item) => item.slug)]);
+    const missingPathContent = Array.from(new Set(pathContentSlugs.filter((slug) => !availablePathContentSlugs.has(slug))));
+    if (missingPathContent.length) throw new Error(`Existem ${missingPathContent.length} conteúdo(s) de trilha ausente(s) nesta publicação.`);
     if (packageData.content.length) await tx.insert(contentItems).values(packageData.content.map((item) => ({ ...item, publicationId, authorUserId, status: "draft" as const, scheduledFor: null, publishedAt: null })));
     if (packageData.templates.length) await tx.insert(contentTemplates).values(packageData.templates.map((template) => ({ ...template, publicationId, createdByUserId: authorUserId })));
     if (packageData.tags.length) await tx.insert(contentTags).values(packageData.tags.map((tag) => ({ publicationId, name: tag.name.trim().replace(/\s+/g, " "), slug: tagSlug(tag.name), group: tag.group.trim().replace(/\s+/g, " ") })));
+    if (paths.length) {
+      await tx.insert(learningPaths).values(paths.map((path) => ({ publicationId, title: path.title, slug: path.slug, summary: path.summary, category: path.category, level: path.level, estimatedDuration: path.estimatedDuration, coverImageUrl: path.coverImageUrl, status: "draft" as const, featured: false })));
+      const [createdPaths, resolvedContent] = await Promise.all([
+        tx.select({ id: learningPaths.id, slug: learningPaths.slug }).from(learningPaths).where(and(eq(learningPaths.publicationId, publicationId), inArray(learningPaths.slug, pathSlugs))),
+        pathContentSlugs.length ? tx.select({ id: contentItems.id, slug: contentItems.slug }).from(contentItems).where(and(eq(contentItems.publicationId, publicationId), inArray(contentItems.slug, pathContentSlugs))) : [],
+      ]);
+      const pathIdBySlug = new Map(createdPaths.map((path) => [path.slug, path.id]));
+      const contentIdBySlug = new Map(resolvedContent.map((item) => [item.slug, item.id]));
+      const importedItems = paths.flatMap((path) => path.items.map((item, index) => ({ learningPathId: pathIdBySlug.get(path.slug)!, contentItemId: contentIdBySlug.get(item.contentSlug)!, sortOrder: (index + 1) * 10, note: item.note })));
+      if (importedItems.length) await tx.insert(learningPathItems).values(importedItems);
+    }
   });
-  return { importedCount: packageData.content.length, importedTemplateCount: packageData.templates.length, importedTagCount: packageData.tags.length, status: "draft" as const };
+  return { importedCount: packageData.content.length, importedTemplateCount: packageData.templates.length, importedTagCount: packageData.tags.length, importedPathCount: (packageData.paths ?? []).length, status: "draft" as const };
 }
 
 export async function getPublicationAuthor(publicationId: number, userId: number) {

@@ -76,4 +76,16 @@ describe("importação editorial de templates por publicationId", () => {
     await expect(importPublicationEditorialPackage(1, 7, { content: [], templates: [], tags: [{ name: "IA aplicada", group: "Tema" }] })).rejects.toThrow(/tag\(s\) que já pertencem a esta publicação/i);
     expect(insert).not.toHaveBeenCalled();
   });
+
+  it("recusa o pacote inteiro quando uma trilha referencia conteúdo ausente na publicação atual", async () => {
+    const insert = vi.fn();
+    const tx = { select: vi.fn().mockReturnValue(selectResult([])), insert };
+    setDbForTesting({ transaction: async (callback: (transaction: typeof tx) => unknown) => callback(tx) });
+
+    await expect(importPublicationEditorialPackage(1, 7, {
+      content: [], templates: [], tags: [],
+      paths: [{ title: "Trilha importada", slug: "trilha-importada", summary: "Resumo suficientemente detalhado da trilha importada.", category: "IA", level: "Inicial", estimatedDuration: "30 min", coverImageUrl: null, items: [{ contentSlug: "conteudo-ausente", note: null }] }],
+    })).rejects.toThrow(/conteúdo\(s\) de trilha ausente/i);
+    expect(insert).not.toHaveBeenCalled();
+  });
 });
