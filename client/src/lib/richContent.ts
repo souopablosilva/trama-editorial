@@ -20,8 +20,27 @@ export function parseRichContent(value?: string | null): RichDocument | null {
   }
 }
 
+function inlineMarkdown(value: string): RichNode[] {
+  const nodes: RichNode[] = [];
+  const pattern = /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)|(\*\*|__)(.+?)\3|`([^`]+)`|(\*|_)([^*_]+)\6/g;
+  let cursor = 0;
+  let match: RegExpExecArray | null;
+
+  while ((match = pattern.exec(value))) {
+    if (match.index > cursor) nodes.push({ type: "text", text: value.slice(cursor, match.index) });
+    if (match[1] && match[2]) nodes.push({ type: "text", text: match[1], marks: [{ type: "link", attrs: { href: match[2] } }] });
+    else if (match[4]) nodes.push({ type: "text", text: match[4], marks: [{ type: "bold" }] });
+    else if (match[5]) nodes.push({ type: "text", text: match[5], marks: [{ type: "code" }] });
+    else if (match[7]) nodes.push({ type: "text", text: match[7], marks: [{ type: "italic" }] });
+    cursor = pattern.lastIndex;
+  }
+
+  if (cursor < value.length) nodes.push({ type: "text", text: value.slice(cursor) });
+  return nodes;
+}
+
 function textParagraph(value: string): RichNode {
-  return { type: "paragraph", content: value ? [{ type: "text", text: value }] : [] };
+  return { type: "paragraph", content: value ? inlineMarkdown(value) : [] };
 }
 
 function splitMarkdownTableRow(value: string): string[] | null {
@@ -103,7 +122,7 @@ export function createRichDocumentFromText(value: string): RichDocument {
     const heading = /^(#{1,3})\s+(.+?)\s*#*$/.exec(line.trim());
     if (heading) {
       flushParagraphs();
-      content.push({ type: "heading", attrs: { level: heading[1]?.length ?? 2 }, content: [{ type: "text", text: heading[2] ?? "" }] });
+      content.push({ type: "heading", attrs: { level: heading[1]?.length ?? 2 }, content: inlineMarkdown(heading[2] ?? "") });
       continue;
     }
 

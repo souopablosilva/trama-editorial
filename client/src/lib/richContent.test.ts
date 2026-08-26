@@ -32,6 +32,18 @@ describe("richContent", () => {
     expect(document.content[5]?.attrs?.language).toBe("json");
   });
 
+  it("converte ênfase, links e código inline em marcas ricas", () => {
+    const document = createRichDocumentFromText("Use **decisão crítica**, *revisão humana*, `status=ok` e [o checklist](https://example.com/checklist).");
+    const marks = document.content[0]?.content?.filter(node => node.type === "text").map(node => ({ text: node.text, marks: node.marks?.map(mark => mark.type) })) ?? [];
+
+    expect(marks).toEqual(expect.arrayContaining([
+      { text: "decisão crítica", marks: ["bold"] },
+      { text: "revisão humana", marks: ["italic"] },
+      { text: "status=ok", marks: ["code"] },
+      { text: "o checklist", marks: ["link"] },
+    ]));
+  });
+
   it("aceita somente documentos JSON válidos e usa o fallback para conteúdo legado", () => {
     const serialized = JSON.stringify({ type: "doc", content: [{ type: "heading", attrs: { level: 2 }, content: [{ type: "text", text: "Contexto" }] }] });
     expect(parseRichContent(serialized)?.content[0]?.type).toBe("heading");

@@ -346,3 +346,5 @@
 - [x] Cobrir em testes a importação, edição e exibição de tabelas de workflow sem texto residual separado por barras verticais.
 - [x] Converter títulos, listas, tarefas, citações e blocos de código Markdown de workflows em blocos ricos do editor.
 - [x] Cobrir em testes a renderização estruturada dos blocos Markdown de workflows além das tabelas.
+- [x] Converter ênfase, links e código inline de workflows Markdown em marcas ricas no editor e na renderização pública.
+- [x] Cobrir em testes a formatação inline de workflows sem expor sintaxe Markdown literal ao leitor.
