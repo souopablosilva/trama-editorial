@@ -276,6 +276,12 @@ export async function listAccountAuditEvents(accountId: number, limit = 80) {
   return db.select({ event: accountAuditEvents, actor: { id: users.id, name: users.name, email: users.email } }).from(accountAuditEvents).innerJoin(users, eq(accountAuditEvents.actorUserId, users.id)).where(eq(accountAuditEvents.accountId, accountId)).orderBy(desc(accountAuditEvents.createdAt)).limit(Math.min(Math.max(limit, 1), 200));
 }
 
+export async function listPlatformAccountAuditEvents(limit = 50) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  return db.select({ event: accountAuditEvents, account: { id: accounts.id, name: accounts.name, slug: accounts.slug }, actor: { id: users.id, name: users.name, email: users.email } }).from(accountAuditEvents).innerJoin(accounts, eq(accountAuditEvents.accountId, accounts.id)).innerJoin(users, eq(accountAuditEvents.actorUserId, users.id)).orderBy(desc(accountAuditEvents.createdAt)).limit(Math.min(Math.max(limit, 1), 200));
+}
+
 async function getAccountOverviewRows(where?: ReturnType<typeof eq>) {
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível no momento.");

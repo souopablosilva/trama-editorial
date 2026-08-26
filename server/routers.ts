@@ -120,6 +120,7 @@ import {
   listAccountPublications,
   listAccountMembers,
   listAccountsForUser,
+  listPlatformAccountAuditEvents,
   listPlatformAccounts,
   updateAccountLicense,
   updateAccountStatus,
@@ -366,6 +367,7 @@ export const appRouter = router({
   }),
   platform: router({
     accounts: adminProcedure.query(() => listPlatformAccounts()),
+    auditEvents: adminProcedure.query(() => listPlatformAccountAuditEvents(40)),
   }),
   accounts: router({
     mine: protectedProcedure.query(({ ctx }) => listAccountsForUser(ctx.user.id)),

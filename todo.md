@@ -321,3 +321,5 @@
 - [x] Cobrir a descoberta de contas na central SaaS sem expor dados ou ações de portfólios fora da lista filtrada.
 - [x] Bloquear operações da conta quando sua licença estiver suspensa ou cancelada, mantendo a inspeção pela plataforma.
 - [x] Cobrir os gates de licença para portfólio e criação de publicações com autorização contextual em testes.
+- [x] Exibir na operação global os eventos recentes de contas com referência à cliente e à pessoa responsável.
+- [x] Cobrir a visibilidade administrativa da linha do tempo global sem expor eventos a integrantes de outras contas.

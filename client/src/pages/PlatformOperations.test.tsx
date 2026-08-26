@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const state = vi.hoisted(() => ({
   auth: { loading: false, isAuthenticated: true, user: { role: "admin" } as { role: string } | null },
   accounts: { data: [{ account: { id: 1, slug: "pablo-silva", name: "Pablo Silva", status: "active" }, license: { plan: "studio", status: "trial", publicationLimit: 10 }, owner: { name: "Pablo Silva" }, publicationCount: 2, memberCount: 3 }, { account: { id: 2, slug: "cafe-editorial", name: "Café Editorial", status: "suspended" }, license: { plan: "starter", status: "suspended", publicationLimit: 1 }, owner: { name: "Sofia Costa", email: "sofia@cafe.example" }, publicationCount: 1, memberCount: 1 }], isLoading: false },
+  audit: { data: [{ event: { id: 8, action: "license.update", summary: "Licença atualizada.", createdAt: new Date("2030-01-02T12:00:00.000Z") }, account: { id: 1, name: "Pablo Silva", slug: "pablo-silva" }, actor: { id: 7, name: "Pablo Silva", email: "pablo@example.com" } }], isLoading: false },
   create: vi.fn(),
   updateStatus: vi.fn(),
   invalidate: vi.fn(),
@@ -13,7 +14,7 @@ const state = vi.hoisted(() => ({
 
 vi.mock("@/_core/hooks/useAuth", () => ({ useAuth: () => state.auth }));
 vi.mock("@/const", () => ({ startLogin: vi.fn() }));
-vi.mock("@/lib/trpc", () => ({ trpc: { useUtils: () => ({ platform: { accounts: { invalidate: state.invalidate } } }), platform: { accounts: { useQuery: () => state.accounts } }, accounts: { create: { useMutation: () => ({ mutate: state.create, isPending: false }) }, updateStatus: { useMutation: () => ({ mutate: state.updateStatus, isPending: false }) } } } }));
+vi.mock("@/lib/trpc", () => ({ trpc: { useUtils: () => ({ platform: { accounts: { invalidate: state.invalidate } } }), platform: { accounts: { useQuery: () => state.accounts }, auditEvents: { useQuery: () => state.audit } }, accounts: { create: { useMutation: () => ({ mutate: state.create, isPending: false }) }, updateStatus: { useMutation: () => ({ mutate: state.updateStatus, isPending: false }) } } } }));
 
 import PlatformOperations from "./PlatformOperations";
 
@@ -24,7 +25,7 @@ describe("PlatformOperations", () => {
     const user = userEvent.setup();
     render(<PlatformOperations />);
     expect(screen.getByRole("heading", { name: /operação da plataforma/i })).toBeInTheDocument();
-    expect(screen.getByText("Pablo Silva")).toBeInTheDocument();
+    expect(screen.getAllByText("Pablo Silva").length).toBeGreaterThan(0);
     expect(screen.getByText(/studio · em avaliação/i)).toBeInTheDocument();
     await user.click(screen.getAllByRole("button", { name: /abrir conta/i })[0]);
     expect(window.location.pathname).toBe("/pablo-silva");
@@ -71,7 +72,17 @@ describe("PlatformOperations", () => {
     await user.selectOptions(screen.getByLabelText("Filtrar por plano"), "studio");
     expect(screen.getByText(/nenhuma conta corresponde aos filtros/i)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /limpar/i }));
-    expect(screen.getByText("Pablo Silva")).toBeInTheDocument();
-    expect(screen.getByText("Café Editorial")).toBeInTheDocument();
+    expect(screen.getAllByText("Pablo Silva").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Café Editorial").length).toBeGreaterThan(0);
+  });
+
+  it("mostra os eventos recentes com conta e autoria e abre o contexto relacionado", async () => {
+    const user = userEvent.setup();
+    render(<PlatformOperations />);
+    expect(screen.getByRole("heading", { name: /operações recentes da plataforma/i })).toBeInTheDocument();
+    expect(screen.getByText("Licença atualizada.")).toBeInTheDocument();
+    expect(screen.getAllByText("Pablo Silva").length).toBeGreaterThan(1);
+    await user.click(screen.getAllByRole("button", { name: "Pablo Silva" }).at(-1)!);
+    expect(window.location.pathname).toBe("/pablo-silva");
   });
 });
