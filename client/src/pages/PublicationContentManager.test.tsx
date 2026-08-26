@@ -42,6 +42,11 @@ describe("PublicationContentManager", () => {
     expect(screen.getByText("Rascunho do Café")).toBeInTheDocument();
     expect(screen.queryByText("Conteúdo do Tutoriais de IA")).not.toBeInTheDocument();
 
+    await user.type(screen.getByLabelText("Buscar conteúdo"), "roteiro");
+    expect(screen.getByText("Roteiro do Café")).toBeInTheDocument();
+    expect(screen.queryByText("Rascunho do Café")).not.toBeInTheDocument();
+    await user.clear(screen.getByLabelText("Buscar conteúdo"));
+
     await user.selectOptions(screen.getByLabelText("Tipo"), "workflow");
     expect(screen.getByText("Roteiro do Café")).toBeInTheDocument();
     expect(screen.queryByText("Rascunho do Café")).not.toBeInTheDocument();

@@ -327,3 +327,6 @@
 - [x] Exibir a capacidade de publicação no portfólio da conta e cobrir o bloqueio de limite em testes.
 - [x] Impedir a inclusão de novas integrantes acima do limite de assentos definido pela licença da conta.
 - [x] Exibir a capacidade de equipe na governança da conta e cobrir o bloqueio de assentos em testes.
+- [x] Auditar os workspaces editoriais contextuais para priorizar a próxima lacuna operacional do backoffice por publicação.
+- [x] Evoluir o controle editorial prioritário preservando dados, permissões e identidade no publicationId selecionado.
+- [x] Cobrir a evolução editorial prioritária com testes de interface e isolamento multiblog.
