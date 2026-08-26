@@ -33,8 +33,10 @@ describe("PublicationWorkspace", () => {
     render(<PublicationWorkspace />);
 
     expect(screen.getAllByText("Tutoriais de IA").length).toBeGreaterThan(0);
-    expect(screen.getByText("203 itens editoriais")).toBeInTheDocument();
-    expect(screen.getByText("433 tags deste blog")).toBeInTheDocument();
+    expect(screen.getByText("Itens editoriais")).toBeInTheDocument();
+    expect(screen.getByText("203")).toBeInTheDocument();
+    expect(screen.getByText("Tags")).toBeInTheDocument();
+    expect(screen.getByText("433")).toBeInTheDocument();
     expect(screen.queryByText("O café que te dei")).not.toBeInTheDocument();
   });
 
@@ -43,7 +45,7 @@ describe("PublicationWorkspace", () => {
     auth.user = null;
     render(<PublicationWorkspace />);
 
-    expect(screen.getByRole("heading", { name: "Entre para administrar seus blogs." })).toBeInTheDocument();
-    expect(screen.queryByText("203 itens editoriais")).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Entre para administrar suas publicações." })).toBeInTheDocument();
+    expect(screen.queryByText("Itens editoriais")).not.toBeInTheDocument();
   });
 });

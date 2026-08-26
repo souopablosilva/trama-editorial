@@ -31,7 +31,7 @@ describe("PublicationManager", () => {
     render(<PublicationManager />);
 
     expect(screen.getByText("O café que te dei")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: /administrar/i }));
+    await user.click(screen.getByRole("button", { name: /abrir operação/i }));
     expect(window.location.pathname).toBe("/p/o-cafe-que-te-dei/admin");
   });
 });
