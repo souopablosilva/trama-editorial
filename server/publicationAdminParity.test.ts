@@ -503,4 +503,18 @@ describe("paridade administrativa contextual", () => {
     await expect(platform.accounts.getBySlug({ accountSlug: "pablo-silva" })).resolves.toMatchObject({ isOperational: true, publications: [{ accountId: 14 }] });
     await expect(account.publications.create({ accountSlug: "pablo-silva", publication: { name: "Bloqueada", slug: "bloqueada", description: "Não deve ser criada numa conta suspensa." } })).rejects.toThrow(/suspensa|arquivada/i);
   });
+
+  it("bloqueia a operação por licença restrita, mas preserva a inspeção da plataforma", async () => {
+    dbMocks.getAccountBySlug.mockResolvedValue({ id: 14, slug: "pablo-silva", name: "Pablo Silva", status: "active" });
+    dbMocks.getAccountMembership.mockResolvedValue({ role: "owner" });
+    dbMocks.getAccountLicense.mockResolvedValue({ accountId: 14, plan: "studio", status: "suspended", publicationLimit: 10, seatLimit: 3 });
+    dbMocks.listAccountPublications.mockResolvedValue([{ id: 1, accountId: 14, slug: "tutoriais-de-ia" }]);
+    const account = appRouter.createCaller({ ...context(), user: { id: 42, role: "user" } } as any);
+    const platform = appRouter.createCaller(context());
+
+    await expect(account.accounts.getBySlug({ accountSlug: "pablo-silva" })).resolves.toMatchObject({ isOperational: false, operationalBlock: "license_status", publications: [] });
+    await expect(platform.accounts.getBySlug({ accountSlug: "pablo-silva" })).resolves.toMatchObject({ isOperational: true, publications: [{ accountId: 14 }] });
+    await expect(account.publications.create({ accountSlug: "pablo-silva", publication: { name: "Bloqueada", slug: "bloqueada", description: "Não deve ser criada com licença suspensa." } })).rejects.toThrow(/licença/i);
+    await expect(account.accounts.assignMemberRole({ accountSlug: "pablo-silva", email: "editor@example.com", role: "admin" })).rejects.toThrow(/licença/i);
+  });
 });

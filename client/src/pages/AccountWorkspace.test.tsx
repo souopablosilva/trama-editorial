@@ -19,7 +19,7 @@ vi.mock("@/lib/trpc", () => ({ trpc: { useUtils: () => ({ accounts: { getBySlug:
 import AccountWorkspace from "./AccountWorkspace";
 
 describe("AccountWorkspace", () => {
-  beforeEach(() => { vi.clearAllMocks(); state.auth.isAuthenticated = true; state.auth.user = { role: "user" }; state.portfolio.data.account.status = "active"; state.portfolio.data.isOperational = true; window.history.pushState({}, "", "/pablo-silva"); });
+  beforeEach(() => { vi.clearAllMocks(); state.auth.isAuthenticated = true; state.auth.user = { role: "user" }; state.portfolio.data.account.status = "active"; state.portfolio.data.license.status = "trial"; state.portfolio.data.isOperational = true; (state.portfolio.data as any).operationalBlock = null; window.history.pushState({}, "", "/pablo-silva"); });
 
   it("abre o workspace canônico da publicação escolhida", async () => {
     const user = userEvent.setup();
@@ -61,6 +61,16 @@ describe("AccountWorkspace", () => {
     state.portfolio.data.isOperational = false;
     render(<AccountWorkspace accountSlug="pablo-silva" />);
     expect(screen.getByRole("heading", { name: /este portfólio não está disponível/i })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /criar publicação/i })).not.toBeInTheDocument();
+  });
+
+  it("informa a licença suspensa sem expor ações operacionais do portfólio", () => {
+    state.portfolio.data.license.status = "suspended";
+    state.portfolio.data.isOperational = false;
+    (state.portfolio.data as any).operationalBlock = "license_status";
+    render(<AccountWorkspace accountSlug="pablo-silva" />);
+    expect(screen.getByText(/licença suspensa/i)).toBeInTheDocument();
+    expect(screen.getByText(/licença da conta/i)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /criar publicação/i })).not.toBeInTheDocument();
   });
 });

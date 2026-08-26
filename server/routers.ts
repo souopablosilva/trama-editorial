@@ -375,10 +375,13 @@ export const appRouter = router({
       const membership = await getAccountMembership(input.accountSlug, ctx.user.id);
       if (ctx.user.role !== "admin" && !membership) throw new Error("Você não tem acesso a esta conta.");
       const isPlatformOperator = ctx.user.role === "admin";
-      const isOperational = account.status === "active" || isPlatformOperator;
+      const license = await getAccountLicense(account.id);
+      const licenseAllowsOperation = !license || (license.status !== "suspended" && license.status !== "canceled");
+      const isOperational = isPlatformOperator || (account.status === "active" && licenseAllowsOperation);
       const canManageMembers = ctx.user.role === "admin" || membership?.role === "owner" || membership?.role === "admin";
-      const [license, publications, members, auditEvents] = await Promise.all([getAccountLicense(account.id), isOperational ? listAccountPublications(account.id) : Promise.resolve([]), isOperational && canManageMembers ? listAccountMembers(account.id) : Promise.resolve([]), isOperational && canManageMembers ? listAccountAuditEvents(account.id, 40) : Promise.resolve([])]);
-      return { account, role: membership?.role ?? null, license, publications, members, auditEvents, isOperational };
+      const [publications, members, auditEvents] = await Promise.all([isOperational ? listAccountPublications(account.id) : Promise.resolve([]), isOperational && canManageMembers ? listAccountMembers(account.id) : Promise.resolve([]), isOperational && canManageMembers ? listAccountAuditEvents(account.id, 40) : Promise.resolve([])]);
+      const operationalBlock = !isOperational ? (account.status !== "active" ? "account_status" : "license_status") : null;
+      return { account, role: membership?.role ?? null, license, publications, members, auditEvents, isOperational, operationalBlock };
     }),
     create: adminProcedure.input(z.object({ name: z.string().trim().min(2).max(160), slug: accountSlugSchema, ownerEmail: emailSchema.optional(), plan: z.enum(["starter", "studio", "enterprise"]).optional(), publicationLimit: z.number().int().min(1).max(1000).optional(), seatLimit: z.number().int().min(1).max(10000).optional() })).mutation(async ({ ctx, input }) => {
       const { ownerEmail, ...accountInput } = input;
@@ -404,6 +407,8 @@ export const appRouter = router({
       const account = await getAccountBySlug(input.accountSlug);
       if (!account) throw new Error("Conta não encontrada.");
       if (ctx.user.role !== "admin" && account.status !== "active") throw new Error("Esta conta está suspensa ou arquivada e não pode alterar sua equipe.");
+      const license = await getAccountLicense(account.id);
+      if (ctx.user.role !== "admin" && (license?.status === "suspended" || license?.status === "canceled")) throw new Error("A licença desta conta está suspensa ou cancelada e não permite alterar a equipe.");
       return assignAccountMemberRole(account.id, input.email, input.role, ctx.user.id);
     }),
   }),
@@ -640,6 +645,8 @@ export const appRouter = router({
       const account = await getAccountBySlug(input.accountSlug);
       if (!account) throw new Error("Conta não encontrada.");
       if (account.status !== "active") throw new Error("Esta conta está suspensa ou arquivada e não pode criar novas publicações.");
+      const license = await getAccountLicense(account.id);
+      if (license?.status === "suspended" || license?.status === "canceled") throw new Error("A licença desta conta está suspensa ou cancelada e não permite criar novas publicações.");
       if (ctx.user.role !== "admin") await requireAccountRole(ctx.user.id, input.accountSlug, ["owner", "admin"]);
       return createPublication(input.publication, account.id, ctx.user.id);
     }),

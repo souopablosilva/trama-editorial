@@ -319,3 +319,5 @@
 - [x] Exibir o histórico autorizado de operações da conta no portfólio contextual, sem expor eventos de outras clientes.
 - [x] Permitir buscar e filtrar contas na operação global por nome, endereço, status e plano de licença.
 - [x] Cobrir a descoberta de contas na central SaaS sem expor dados ou ações de portfólios fora da lista filtrada.
+- [x] Bloquear operações da conta quando sua licença estiver suspensa ou cancelada, mantendo a inspeção pela plataforma.
+- [x] Cobrir os gates de licença para portfólio e criação de publicações com autorização contextual em testes.
