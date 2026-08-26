@@ -126,8 +126,9 @@
 - [ ] Adicionar templates de conteúdo e duplicação de posts, páginas e trilhas.
 - [x] Permitir duplicar um conteúdo existente como rascunho no mesmo blog, preservando autoria e isolamento contextual.
 - [x] Permitir duplicar uma trilha existente como rascunho no mesmo blog, preservando seus itens contextualizados.
-- [ ] Validar em teste de banco e interface que a cópia de trilha nasce em rascunho e mantém somente itens da mesma publicação.
-- [ ] Cobrir a duplicação integrada de trilha com criação real de rascunho, slug novo e refetch no blog correto.
+- [x] Validar em teste de banco e interface que a cópia de trilha nasce em rascunho e mantém somente itens da mesma publicação.
+- [x] Cobrir a duplicação integrada de trilha com criação real de rascunho, slug novo e refetch no blog correto.
+- [x] Validar na interface o refetch da cópia de trilha em rascunho no blog selecionado.
 - [x] Executar a duplicação de trilha contra banco de teste com registros reais, confirmando rascunho, slug único e rejeição de itens externos.
 - [x] Executar no banco real, com rollback, uma duplicação de trilha contendo item externo e confirmar a rejeição antes da gravação.
 - [x] Adicionar validação de links, checklist de publicação e alertas de qualidade editorial.
