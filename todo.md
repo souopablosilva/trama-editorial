@@ -338,3 +338,5 @@
 - [x] Cobrir a concessão de entitlement e a exibição de ofertas no contexto canônico da publicação.
 - [x] Migrar exportação e importação editorial para a estrutura lateral do painel do Trama.
 - [x] Cobrir a portabilidade editorial no contexto canônico da publicação sem liberar conflito ou escrita parcial.
+- [x] Migrar a auditoria administrativa da publicação para a estrutura lateral do painel do Trama.
+- [x] Cobrir consulta e exportação da trilha administrativa no contexto canônico da publicação.
