@@ -334,3 +334,5 @@
 - [x] Cobrir a atribuição e alteração de papéis de equipe no contexto da publicação canônica.
 - [x] Migrar a gestão de integrações e chaves da publicação para a estrutura lateral do painel do Trama.
 - [x] Cobrir criação e revogação de chaves no contexto da publicação canônica, mantendo o segredo exibível uma única vez.
+- [x] Migrar a gestão de acesso Pro, entitlements e ofertas para a estrutura lateral do painel do Trama.
+- [x] Cobrir a concessão de entitlement e a exibição de ofertas no contexto canônico da publicação.

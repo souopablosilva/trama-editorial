@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ auth: { user: { role: "admin" }, loading: false, isAuthenticated: true }, grant: vi.fn(), saveOffer: vi.fn(), invalidate: vi.fn(), publication: { data: { id: 30001, name: "O café que te dei" }, isLoading: false }, entitlements: { data: [{ entitlement: { id: 5, userId: 33, level: "pro", status: "active", source: "beta", expiresAt: null }, user: { id: 33, name: "Leitora beta", email: "leitora@cafe.example" } }], isLoading: false }, offers: { data: [], isLoading: false } }));
+const mocks = vi.hoisted(() => ({ auth: { user: { role: "admin" }, loading: false, isAuthenticated: true }, grant: vi.fn(), saveOffer: vi.fn(), invalidate: vi.fn(), publication: { data: { id: 30001, name: "O café que te dei", slug: "o-cafe-que-te-dei" }, isLoading: false }, entitlements: { data: [{ entitlement: { id: 5, userId: 33, level: "pro", status: "active", source: "beta", expiresAt: null }, user: { id: 33, name: "Leitora beta", email: "leitora@cafe.example" } }], isLoading: false }, offers: { data: [], isLoading: false } }));
 vi.mock("@/_core/hooks/useAuth", () => ({ useAuth: () => mocks.auth }));
 vi.mock("@/lib/trpc", () => ({ trpc: { useUtils: () => ({ publications: { readerEntitlements: { invalidate: mocks.invalidate }, adminAccessOffers: { invalidate: mocks.invalidate } } }), publications: { getBySlug: { useQuery: () => mocks.publication }, readerEntitlements: { useQuery: () => mocks.entitlements }, adminAccessOffers: { useQuery: () => mocks.offers }, setReaderEntitlement: { useMutation: () => ({ mutate: mocks.grant, isPending: false, error: null }) }, upsertAccessOffer: { useMutation: () => ({ mutate: mocks.saveOffer, isPending: false, error: null }) } } } }));
 
@@ -13,6 +13,7 @@ describe("PublicationAccess", () => {
 
   it("lista e concede entitlements somente com o slug contextual", () => {
     render(<PublicationAccess />);
+    expect(screen.getByText("Acesso e benefícios")).toBeInTheDocument();
     expect(screen.getByText("Leitora beta")).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("ID do leitor"), { target: { value: "41" } });
     fireEvent.change(screen.getByLabelText("Nível de acesso"), { target: { value: "member" } });
