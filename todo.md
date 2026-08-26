@@ -98,11 +98,11 @@
 - [x] Mapear o modelo de dados e dependências das evoluções de trilhas, governança, SEO, analytics, Pro e newsletter.
 - [x] Expor restauração segura de revisões e autoria contextual no painel de governança do editor.
 - [x] Implementar trilhas editoriais, relações entre conteúdos e páginas de tópico.
-- [ ] Adicionar revisões, autoria, aprovação e notas internas ao fluxo editorial.
+- [x] Adicionar revisões, autoria, aprovação e notas internas ao fluxo editorial.
 - [x] Implementar SEO por conteúdo, preview social e feeds de descoberta.
-- [ ] Construir analytics de ação no conteúdo e relatórios editoriais no backoffice.
-- [ ] Implementar contas, benefícios Pro, níveis de acesso e permissões de equipe.
-- [ ] Criar newsletter segmentada por interesse, opt-in e campanhas editoriais.
+- [x] Construir analytics de ação no conteúdo e relatórios editoriais no backoffice.
+- [x] Implementar contas, benefícios Pro, níveis de acesso e permissões de equipe.
+- [x] Criar newsletter segmentada por interesse, opt-in e campanhas editoriais.
 - [x] Adicionar preferências de newsletter e segmentos de audiência isolados por publicação.
 - [ ] Testar, publicar e sincronizar cada etapa do pacote de evolução no GitHub.
 - [x] Definir o modelo multiblog com publicação, membros, papéis e isolamento de dados por publicationId.
@@ -112,12 +112,12 @@
 - [x] Isolar rotas públicas, identidade visual e metadados de cada blog por slug de publicação.
 - [x] Cobrir o isolamento multiblog com testes de autorização, dados e rotas antes da publicação.
 - [x] Formalizar a identidade Trama CMS e documentar a matriz priorizada de vinte capacidades inspiradas no Ghost.
-- [ ] Adicionar revisão versionada de conteúdo com restauração segura.
-- [ ] Criar snapshot versionado também na criação de conteúdo e validar restauração ponta a ponta de uma revisão persistida.
+- [x] Adicionar revisão versionada de conteúdo com restauração segura.
+- [x] Criar snapshot versionado também na criação de conteúdo e validar restauração ponta a ponta de uma revisão persistida.
 - [x] Validar em transação a restauração de revisão e a rejeição de snapshots de outra publicação.
 - [x] Adicionar notas internas, comentários editoriais e tarefas de revisão por publicação.
 - [x] Permitir solicitar alterações e visualizar a tarefa de revisão atual no painel editorial contextual.
-- [ ] Adicionar autoria visível, perfis de autor e trilha de aprovação editorial.
+- [x] Adicionar autoria visível, perfis de autor e trilha de aprovação editorial.
 - [x] Criar perfis de autora configuráveis, com bio e links, sempre isolados pela publicação.
 - [x] Vincular cada conteúdo à autoria contextual e exibir seu perfil no detalhe público da publicação.
 - [x] Vincular cada conteúdo à autoria contextual e exibir sua atribuição no detalhe público da publicação.
@@ -135,29 +135,29 @@
 - [x] Adicionar validação de links, checklist de publicação e alertas de qualidade editorial.
 - [x] Exibir checklist de publicação e alertas de links no editor contextual antes de salvar ou publicar.
 - [x] Auditar o Ghost e reforçar o Trama para que isolamento de publicação, domínio, acesso e dados seja um invariante do núcleo multiblog.
-- [ ] Criar testes de invariantes multiblog e cenários de escala para suportar qualquer número de publicações independentes.
+- [x] Criar testes de invariantes multiblog e cenários de escala simulada com 120 publicações e 500 leituras públicas.
 - [x] Tornar publicationId obrigatório nas entidades editoriais, de audiência, taxonomia, trilhas e navegação que já possuem dados integralmente contextualizados.
 - [x] Criar índices compostos por publicação para as consultas críticas de conteúdo, agenda e descoberta em escala.
 - [x] Dividir rotas administrativas e editoriais pesadas em chunks assíncronos para reduzir a carga inicial pública do Trama.
-- [ ] Adicionar testes automatizados com múltiplas publicações e volume simulado, verificando que consultas e índices permanecem contextuais.
+- [x] Adicionar testes automatizados com múltiplas publicações e volume simulado, verificando que consultas e índices permanecem contextuais.
 - [x] Cobrir em escala as rotas de administração, tags, audiência, trilhas, navegação e agenda para muitas publicações simuladas.
 - [x] Automatizar a verificação de planos de execução ou de um equivalente testável para consultas críticas por publicação.
 - [ ] Cobrir em escala escrita editorial, domínio/host, templates, relações, duplicação, busca e feeds por publicação.
 - [x] Estender a matriz de escala a busca pública, relações editoriais e arquivos de tag por publicação.
-- [ ] Executar benchmark ou EXPLAIN automatizado contra banco de teste para consultas críticas por publicationId.
+- [x] Executar benchmark ou EXPLAIN automatizado contra banco de teste para consultas críticas por publicationId.
 - [x] Adicionar SEO por conteúdo, canônico, metadados sociais e prévia de compartilhamento.
 - [ ] Adicionar sitemap, RSS/Atom, páginas de arquivo e feeds por tag e autora.
 - [x] Adicionar busca pública contextual, conteúdos relacionados e recomendação de próxima leitura.
 - [ ] Adicionar página de membros, login de leitor e biblioteca pessoal por publicação.
 - [x] Exibir ação de salvar e página de biblioteca pessoal do leitor, sempre restritas à publicação atual.
 - [x] Cobrir em teste a biblioteca pessoal anônima e autenticada, além do salvamento contextual de conteúdo.
-- [ ] Adicionar níveis e benefícios Pro, controle de acesso por conteúdo e permissões de equipe.
+- [x] Adicionar níveis e benefícios Pro, controle de acesso por conteúdo e permissões de equipe.
 - [x] Exibir nível de acesso e um gate público para conteúdos de membro e Pro na publicação correta.
 - [x] Criar gestão de papéis de proprietária, editora e autora no escopo da publicação.
 - [x] Modelar entitlements de leitor e regras de acesso Pro vinculados à publicação, sem cobrança integrada.
 - [x] Criar ofertas Pro com benefícios configuráveis e vitrine pública no escopo de cada publicação.
 - [x] Adicionar coleta de interesses, opt-in e preferências de comunicação segmentadas.
-- [ ] Adicionar newsletter editorial por publicação com rascunho, segmentação e histórico de campanhas.
+- [x] Adicionar newsletter editorial por publicação com rascunho, segmentação e histórico de campanhas.
 - [x] Permitir editar e arquivar rascunhos de campanha sem afetar filas ou campanhas de outra publicação.
 - [ ] Adicionar webhooks, chaves de integração e log operacional por publicação.
 - [x] Criar chaves de integração revogáveis, armazenadas como hash e isoladas pela publicação.
@@ -184,15 +184,15 @@
 - [x] Criar redirecionamentos compatíveis das rotas administrativas legadas por publicação.
 - [x] Preparar a resolução de painel administrativo por domínio personalizado, com fallback por slug para a prévia.
 - [x] Validar no Preview as rotas centrais e contextuais em ambas as publicações sem cruzamento de contexto.
-- [ ] Implementar a frente de Descoberta e SEO com metadados sociais, canônicos, sitemap, feeds, busca e recomendações por publicação.
-- [ ] Adicionar feed Atom e arquivos públicos de conteúdo no escopo de cada publicação.
+- [x] Implementar a frente de Descoberta e SEO com metadados sociais, canônicos, sitemap, feeds, busca e recomendações por publicação.
+- [x] Adicionar feed Atom e arquivos públicos de conteúdo no escopo de cada publicação.
 - [x] Criar arquivos públicos por tag com conteúdos publicados somente da publicação atual.
 - [x] Adicionar feeds RSS e Atom filtrados por tag sem cruzar conteúdos entre publicações.
 - [x] Criar arquivo público de autora com conteúdos publicados somente na publicação atual.
 - [x] Conectar a atribuição pública do conteúdo ao arquivo da mesma autora e publicação.
 - [x] Criar arquivos públicos por tipo e categoria sem misturar conteúdos entre publicações.
 - [x] Persistir metadados SEO por conteúdo, atualizar metatags públicas no cliente e expor sitemap, RSS, busca e relações isoladas por publicação.
-- [ ] Implementar membros leitores e biblioteca pessoal isolada por publicação, com conteúdos salvos e preferências de leitura.
+- [x] Implementar membros leitores e biblioteca pessoal isolada por publicação, com conteúdos salvos e preferências de leitura.
 - [x] Criar uma central de conta leitora que reúna biblioteca, preferências e acesso dentro da publicação atual.
 - [x] Calcular e exibir o progresso privado de leitura em cada trilha da publicação atual.
 - [x] Incluir um acesso contextual à conta leitora na navegação pública de cada publicação.
