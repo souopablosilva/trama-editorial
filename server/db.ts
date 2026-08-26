@@ -156,6 +156,7 @@ export type PublicationInput = {
 };
 export type AccountInput = { name: string; slug: string; plan?: "starter" | "studio" | "enterprise"; publicationLimit?: number; seatLimit?: number };
 export type AccountLicenseInput = { plan: "starter" | "studio" | "enterprise"; status: "trial" | "active" | "past_due" | "suspended" | "canceled"; publicationLimit: number; seatLimit: number; currentPeriodEndsAt?: Date | null };
+export type AccountStatus = "active" | "suspended" | "archived";
 
 function assertRootSlugIsAvailable(slug: string) {
   if (RESERVED_ROOT_SLUGS.has(slug.toLowerCase())) throw new Error("Este endereço é reservado pela plataforma.");
@@ -204,6 +205,15 @@ export async function getAccountLicense(accountId: number) {
   if (!db) throw new Error("Banco de dados indisponível no momento.");
   const result = await db.select().from(accountLicenses).where(eq(accountLicenses.accountId, accountId)).limit(1);
   return result[0];
+}
+
+export async function updateAccountStatus(accountId: number, status: AccountStatus) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  await db.update(accounts).set({ status }).where(eq(accounts.id, accountId));
+  const updated = await db.select().from(accounts).where(eq(accounts.id, accountId)).limit(1);
+  if (!updated[0]) throw new Error("Conta não encontrada.");
+  return updated[0];
 }
 
 export async function listAccountMembers(accountId: number) {

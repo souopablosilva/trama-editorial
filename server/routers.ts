@@ -121,6 +121,7 @@ import {
   listAccountsForUser,
   listPlatformAccounts,
   updateAccountLicense,
+  updateAccountStatus,
   upsertPublicationAuthorProfile,
   listPublicationApiKeys,
   createPublicationApiKey,
@@ -386,6 +387,11 @@ export const appRouter = router({
       const account = await getAccountBySlug(input.accountSlug);
       if (!account) throw new Error("Conta não encontrada.");
       return updateAccountLicense(account.id, { ...input.license, currentPeriodEndsAt: input.license.currentPeriodEndsAt ? new Date(input.license.currentPeriodEndsAt) : null });
+    }),
+    updateStatus: adminProcedure.input(z.object({ accountSlug: accountSlugSchema, status: z.enum(["active", "suspended", "archived"]) })).mutation(async ({ input }) => {
+      const account = await getAccountBySlug(input.accountSlug);
+      if (!account) throw new Error("Conta não encontrada.");
+      return updateAccountStatus(account.id, input.status);
     }),
     assignMemberRole: protectedProcedure.input(z.object({ accountSlug: accountSlugSchema, email: emailSchema, role: z.enum(["owner", "admin", "member"]) })).mutation(async ({ ctx, input }) => {
       if (ctx.user.role !== "admin") {

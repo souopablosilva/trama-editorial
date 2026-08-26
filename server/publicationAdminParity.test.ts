@@ -9,6 +9,7 @@ const dbMocks = vi.hoisted(() => ({
   getUserByEmail: vi.fn(),
   assignAccountMemberRole: vi.fn(),
   updateAccountLicense: vi.fn(),
+  updateAccountStatus: vi.fn(),
   listAccountMembers: vi.fn(),
   listAccountPublications: vi.fn(),
   listAccountsForUser: vi.fn(),
@@ -475,5 +476,16 @@ describe("paridade administrativa contextual", () => {
     await expect(platform.accounts.create({ name: "Cliente novo", slug: "cliente-novo", ownerEmail: "cliente@example.com", plan: "starter", publicationLimit: 2, seatLimit: 4 })).resolves.toMatchObject({ ownerUserId: 88, slug: "cliente-novo" });
     expect(dbMocks.getUserByEmail).toHaveBeenCalledWith("cliente@example.com");
     expect(dbMocks.createAccount).toHaveBeenCalledWith(expect.objectContaining({ name: "Cliente novo", plan: "starter", publicationLimit: 2, seatLimit: 4 }), 88);
+  });
+
+  it("atualiza o status somente pela operação global da plataforma", async () => {
+    dbMocks.getAccountBySlug.mockResolvedValue({ id: 14, slug: "pablo-silva", name: "Pablo Silva", status: "active" });
+    dbMocks.updateAccountStatus.mockResolvedValue({ id: 14, slug: "pablo-silva", status: "suspended" });
+    const platform = appRouter.createCaller(context());
+    const account = appRouter.createCaller({ ...context(), user: { id: 42, role: "user" } } as any);
+
+    await expect(platform.accounts.updateStatus({ accountSlug: "pablo-silva", status: "suspended" })).resolves.toMatchObject({ id: 14, status: "suspended" });
+    await expect(account.accounts.updateStatus({ accountSlug: "pablo-silva", status: "active" })).rejects.toThrow();
+    expect(dbMocks.updateAccountStatus).toHaveBeenCalledWith(14, "suspended");
   });
 });

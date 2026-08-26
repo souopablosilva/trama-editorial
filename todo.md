@@ -311,3 +311,5 @@
 - [x] Cobrir alterações de licença e membros com autorização administrativa de plataforma e isolamento por accountId.
 - [x] Permitir que a operação global do Trama crie uma conta de cliente com plano e limites iniciais controlados.
 - [x] Cobrir em testes a criação administrativa de uma conta e sua abertura no portfólio recém-criado.
+- [x] Permitir que a operação global altere com segurança o status ativo, suspenso ou arquivado de uma conta de cliente.
+- [x] Cobrir o controle de status de conta com autorização de plataforma e atualização visual da central SaaS.
