@@ -292,4 +292,4 @@
 - [ ] Validar o isolamento visual e de conteúdo entre a home de café e os demais blogs.
 - [x] Reposicionar a identidade institucional do CMS como Trama Editorial, preservando Trama como nome curto do produto.
 - [x] Aplicar o título institucional “Trama Editorial — sistema para criar, organizar e operar publicações independentes.”
-- [ ] Renomear o repositório GitHub para trama-editorial e confirmar a sincronização da branch principal.
+- [x] Renomear o repositório GitHub para trama-editorial e confirmar a sincronização da branch principal.
