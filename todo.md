@@ -332,3 +332,5 @@
 - [x] Cobrir a evolução editorial prioritária com testes de interface e isolamento multiblog.
 - [x] Migrar a gestão editorial de equipe para a estrutura lateral do painel do Trama, mantendo papéis isolados por publicationId.
 - [x] Cobrir a atribuição e alteração de papéis de equipe no contexto da publicação canônica.
+- [x] Migrar a gestão de integrações e chaves da publicação para a estrutura lateral do painel do Trama.
+- [x] Cobrir criação e revogação de chaves no contexto da publicação canônica, mantendo o segredo exibível uma única vez.
