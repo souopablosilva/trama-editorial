@@ -59,6 +59,18 @@ export const accountLicenses = mysqlTable("accountLicenses", {
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
 }, (table) => [uniqueIndex("account_licenses_account_unique").on(table.accountId), index("account_licenses_status_idx").on(table.status)]);
 
+/** Immutable SaaS operations trail; summaries exclude credentials and editorial payloads. */
+export const accountAuditEvents = mysqlTable("accountAuditEvents", {
+  id: int("id").autoincrement().primaryKey(),
+  accountId: int("accountId").notNull(),
+  actorUserId: int("actorUserId").notNull(),
+  action: varchar("action", { length: 100 }).notNull(),
+  entityType: varchar("entityType", { length: 80 }).notNull(),
+  entityId: int("entityId"),
+  summary: varchar("summary", { length: 500 }).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, (table) => [index("account_audit_events_account_created_idx").on(table.accountId, table.createdAt), index("account_audit_events_account_actor_created_idx").on(table.accountId, table.actorUserId, table.createdAt), index("account_audit_events_account_action_created_idx").on(table.accountId, table.action, table.createdAt)]);
+
 /** Global route reservation makes account and publication slugs unambiguous at the site root. */
 export const routeSlugs = mysqlTable("routeSlugs", {
   id: int("id").autoincrement().primaryKey(),
@@ -447,3 +459,4 @@ export type PublicationMember = typeof publicationMembers.$inferSelect;
 export type Account = typeof accounts.$inferSelect;
 export type AccountMember = typeof accountMembers.$inferSelect;
 export type AccountLicense = typeof accountLicenses.$inferSelect;
+export type AccountAuditEvent = typeof accountAuditEvents.$inferSelect;

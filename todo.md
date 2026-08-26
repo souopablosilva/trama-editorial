@@ -315,3 +315,5 @@
 - [x] Cobrir o controle de status de conta com autorização de plataforma e atualização visual da central SaaS.
 - [x] Bloquear operações de conta suspensa ou arquivada para suas integrantes, mantendo a inspeção pela plataforma.
 - [x] Impedir a criação de novas publicações quando a conta não estiver ativa e cobrir o gate em testes.
+- [x] Registrar alterações de licença, estado e equipe na trilha de auditoria da conta.
+- [x] Exibir o histórico autorizado de operações da conta no portfólio contextual, sem expor eventos de outras clientes.

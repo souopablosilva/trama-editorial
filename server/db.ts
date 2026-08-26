@@ -11,6 +11,7 @@ import {
   contentTemplates,
   audienceSegmentMembers,
   audienceSegments,
+  accountAuditEvents,
   accountLicenses,
   accountMembers,
   accounts,
@@ -207,13 +208,16 @@ export async function getAccountLicense(accountId: number) {
   return result[0];
 }
 
-export async function updateAccountStatus(accountId: number, status: AccountStatus) {
+export async function updateAccountStatus(accountId: number, status: AccountStatus, actorUserId: number) {
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível no momento.");
-  await db.update(accounts).set({ status }).where(eq(accounts.id, accountId));
-  const updated = await db.select().from(accounts).where(eq(accounts.id, accountId)).limit(1);
-  if (!updated[0]) throw new Error("Conta não encontrada.");
-  return updated[0];
+  return db.transaction(async tx => {
+    await tx.update(accounts).set({ status }).where(eq(accounts.id, accountId));
+    const updated = await tx.select().from(accounts).where(eq(accounts.id, accountId)).limit(1);
+    if (!updated[0]) throw new Error("Conta não encontrada.");
+    await tx.insert(accountAuditEvents).values({ accountId, actorUserId, action: "account.status_update", entityType: "account", entityId: accountId, summary: `Status da conta alterado para ${status}.` });
+    return updated[0];
+  });
 }
 
 export async function listAccountMembers(accountId: number) {
@@ -222,7 +226,7 @@ export async function listAccountMembers(accountId: number) {
   return db.select({ member: accountMembers, user: { id: users.id, name: users.name, email: users.email } }).from(accountMembers).innerJoin(users, eq(accountMembers.userId, users.id)).where(eq(accountMembers.accountId, accountId)).orderBy(asc(users.name), asc(users.email));
 }
 
-export async function updateAccountLicense(accountId: number, input: AccountLicenseInput) {
+export async function updateAccountLicense(accountId: number, input: AccountLicenseInput, actorUserId: number) {
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível no momento.");
   return db.transaction(async tx => {
@@ -236,11 +240,12 @@ export async function updateAccountLicense(accountId: number, input: AccountLice
     if (input.seatLimit < Number(memberTotal[0]?.total ?? 0)) throw new Error("O limite de assentos não pode ficar abaixo da equipe atual.");
     await tx.insert(accountLicenses).values({ accountId, ...input }).onDuplicateKeyUpdate({ set: input });
     const updated = await tx.select().from(accountLicenses).where(eq(accountLicenses.accountId, accountId)).limit(1);
+    await tx.insert(accountAuditEvents).values({ accountId, actorUserId, action: "account.license_update", entityType: "account_license", entityId: updated[0]?.id ?? null, summary: `Licença atualizada para o plano ${input.plan}, com ${input.publicationLimit} publicação(ões) e ${input.seatLimit} assento(s).` });
     return updated[0];
   });
 }
 
-export async function assignAccountMemberRole(accountId: number, email: string, role: AccountRole) {
+export async function assignAccountMemberRole(accountId: number, email: string, role: AccountRole, actorUserId: number) {
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível no momento.");
   const normalizedEmail = email.trim().toLowerCase();
@@ -260,8 +265,15 @@ export async function assignAccountMemberRole(accountId: number, email: string, 
     }
     if (!existing[0] && license[0] && Number(memberTotal[0]?.total ?? 0) >= license[0].seatLimit) throw new Error("O limite de assentos desta licença foi atingido.");
     await tx.insert(accountMembers).values({ accountId, userId: user[0].id, role }).onDuplicateKeyUpdate({ set: { role } });
+    await tx.insert(accountAuditEvents).values({ accountId, actorUserId, action: "account.member_role_assign", entityType: "account_member", entityId: user[0].id, summary: `Papel ${role} atribuído a ${user[0].email ?? user[0].name ?? `pessoa #${user[0].id}`}.` });
     return { user: user[0], role };
   });
+}
+
+export async function listAccountAuditEvents(accountId: number, limit = 80) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  return db.select({ event: accountAuditEvents, actor: { id: users.id, name: users.name, email: users.email } }).from(accountAuditEvents).innerJoin(users, eq(accountAuditEvents.actorUserId, users.id)).where(eq(accountAuditEvents.accountId, accountId)).orderBy(desc(accountAuditEvents.createdAt)).limit(Math.min(Math.max(limit, 1), 200));
 }
 
 async function getAccountOverviewRows(where?: ReturnType<typeof eq>) {
@@ -290,7 +302,7 @@ export async function listAccountsForUser(userId: number) {
   return overviews.map(item => ({ ...item, role: roles.get(item.account.id)! }));
 }
 
-export async function createAccount(input: AccountInput, ownerUserId: number) {
+export async function createAccount(input: AccountInput, ownerUserId: number, actorUserId = ownerUserId) {
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível no momento.");
   return db.transaction(async tx => {
@@ -303,6 +315,7 @@ export async function createAccount(input: AccountInput, ownerUserId: number) {
     await tx.insert(accountMembers).values({ accountId: created[0].id, userId: ownerUserId, role: "owner" });
     await tx.insert(accountLicenses).values({ accountId: created[0].id, plan: input.plan ?? "starter", status: "trial", publicationLimit: input.publicationLimit ?? 1, seatLimit: input.seatLimit ?? 3 });
     await tx.insert(routeSlugs).values({ slug: input.slug, kind: "account", accountId: created[0].id });
+    await tx.insert(accountAuditEvents).values({ accountId: created[0].id, actorUserId, action: "account.create", entityType: "account", entityId: created[0].id, summary: `Conta criada com o plano ${input.plan ?? "starter"}.` });
     return created[0];
   });
 }

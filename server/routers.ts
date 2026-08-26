@@ -35,6 +35,7 @@ import {
   getPublicationBySlug,
   getAccountBySlug,
   getAccountLicense,
+  listAccountAuditEvents,
   getUserByEmail,
   getAccountMembership,
   resolveRootRoute,
@@ -376,24 +377,24 @@ export const appRouter = router({
       const isPlatformOperator = ctx.user.role === "admin";
       const isOperational = account.status === "active" || isPlatformOperator;
       const canManageMembers = ctx.user.role === "admin" || membership?.role === "owner" || membership?.role === "admin";
-      const [license, publications, members] = await Promise.all([getAccountLicense(account.id), isOperational ? listAccountPublications(account.id) : Promise.resolve([]), isOperational && canManageMembers ? listAccountMembers(account.id) : Promise.resolve([])]);
-      return { account, role: membership?.role ?? null, license, publications, members, isOperational };
+      const [license, publications, members, auditEvents] = await Promise.all([getAccountLicense(account.id), isOperational ? listAccountPublications(account.id) : Promise.resolve([]), isOperational && canManageMembers ? listAccountMembers(account.id) : Promise.resolve([]), isOperational && canManageMembers ? listAccountAuditEvents(account.id, 40) : Promise.resolve([])]);
+      return { account, role: membership?.role ?? null, license, publications, members, auditEvents, isOperational };
     }),
     create: adminProcedure.input(z.object({ name: z.string().trim().min(2).max(160), slug: accountSlugSchema, ownerEmail: emailSchema.optional(), plan: z.enum(["starter", "studio", "enterprise"]).optional(), publicationLimit: z.number().int().min(1).max(1000).optional(), seatLimit: z.number().int().min(1).max(10000).optional() })).mutation(async ({ ctx, input }) => {
       const { ownerEmail, ...accountInput } = input;
       const owner = ownerEmail ? await getUserByEmail(ownerEmail) : ctx.user;
       if (!owner) throw new Error("A proprietária informada precisa ter uma conta de acesso no Trama.");
-      return createAccount(accountInput, owner.id);
+      return createAccount(accountInput, owner.id, ctx.user.id);
     }),
-    updateLicense: adminProcedure.input(z.object({ accountSlug: accountSlugSchema, license: z.object({ plan: z.enum(["starter", "studio", "enterprise"]), status: z.enum(["trial", "active", "past_due", "suspended", "canceled"]), publicationLimit: z.number().int().min(1).max(1000), seatLimit: z.number().int().min(1).max(10000), currentPeriodEndsAt: z.string().datetime().nullable().optional() }) })).mutation(async ({ input }) => {
+    updateLicense: adminProcedure.input(z.object({ accountSlug: accountSlugSchema, license: z.object({ plan: z.enum(["starter", "studio", "enterprise"]), status: z.enum(["trial", "active", "past_due", "suspended", "canceled"]), publicationLimit: z.number().int().min(1).max(1000), seatLimit: z.number().int().min(1).max(10000), currentPeriodEndsAt: z.string().datetime().nullable().optional() }) })).mutation(async ({ ctx, input }) => {
       const account = await getAccountBySlug(input.accountSlug);
       if (!account) throw new Error("Conta não encontrada.");
-      return updateAccountLicense(account.id, { ...input.license, currentPeriodEndsAt: input.license.currentPeriodEndsAt ? new Date(input.license.currentPeriodEndsAt) : null });
+      return updateAccountLicense(account.id, { ...input.license, currentPeriodEndsAt: input.license.currentPeriodEndsAt ? new Date(input.license.currentPeriodEndsAt) : null }, ctx.user.id);
     }),
-    updateStatus: adminProcedure.input(z.object({ accountSlug: accountSlugSchema, status: z.enum(["active", "suspended", "archived"]) })).mutation(async ({ input }) => {
+    updateStatus: adminProcedure.input(z.object({ accountSlug: accountSlugSchema, status: z.enum(["active", "suspended", "archived"]) })).mutation(async ({ ctx, input }) => {
       const account = await getAccountBySlug(input.accountSlug);
       if (!account) throw new Error("Conta não encontrada.");
-      return updateAccountStatus(account.id, input.status);
+      return updateAccountStatus(account.id, input.status, ctx.user.id);
     }),
     assignMemberRole: protectedProcedure.input(z.object({ accountSlug: accountSlugSchema, email: emailSchema, role: z.enum(["owner", "admin", "member"]) })).mutation(async ({ ctx, input }) => {
       if (ctx.user.role !== "admin") {
@@ -403,7 +404,7 @@ export const appRouter = router({
       const account = await getAccountBySlug(input.accountSlug);
       if (!account) throw new Error("Conta não encontrada.");
       if (ctx.user.role !== "admin" && account.status !== "active") throw new Error("Esta conta está suspensa ou arquivada e não pode alterar sua equipe.");
-      return assignAccountMemberRole(account.id, input.email, input.role);
+      return assignAccountMemberRole(account.id, input.email, input.role, ctx.user.id);
     }),
   }),
   routes: router({

@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
   auth: { loading: false, isAuthenticated: true, user: { role: "user" } as { role: string } | null },
-  portfolio: { data: { account: { id: 1, slug: "pablo-silva", name: "Pablo Silva", status: "active" }, role: "owner", isOperational: true, license: { plan: "studio", status: "trial", publicationLimit: 10, seatLimit: 3 }, members: [{ member: { id: 1, role: "owner" }, user: { id: 7, name: "Pablo Silva", email: "pablo@example.com" } }], publications: [{ id: 1, slug: "tutoriais-de-ia", name: "Tutoriais de IA", description: "IA que vira trabalho feito." }] }, isLoading: false },
+  portfolio: { data: { account: { id: 1, slug: "pablo-silva", name: "Pablo Silva", status: "active" }, role: "owner", isOperational: true, license: { plan: "studio", status: "trial", publicationLimit: 10, seatLimit: 3 }, members: [{ member: { id: 1, role: "owner" }, user: { id: 7, name: "Pablo Silva", email: "pablo@example.com" } }], auditEvents: [{ event: { id: 1, action: "account.create", summary: "Conta criada.", createdAt: new Date("2030-01-02T12:00:00.000Z") }, actor: { id: 7, name: "Pablo Silva", email: "pablo@example.com" } }], publications: [{ id: 1, slug: "tutoriais-de-ia", name: "Tutoriais de IA", description: "IA que vira trabalho feito." }] }, isLoading: false },
   create: vi.fn(),
   updateLicense: vi.fn(),
   assignMember: vi.fn(),
