@@ -179,6 +179,7 @@
 - [x] Integrar a tela de audiência ao shell lateral do Trama, preservando campanhas, segmentos e preferências por publicationId.
 - [x] Integrar a agenda editorial ao shell lateral do Trama, preservando a visualização contextual de tarefas programadas.
 - [x] Integrar a central de saúde operacional ao shell lateral do Trama, preservando alertas e métricas por publicationId.
+- [x] Integrar analytics editorial à estrutura do painel do Trama, preservando funil e desempenho por publicationId.
 - [x] Integrar a agenda editorial ao shell lateral do Trama, preservando a visualização contextual de tarefas programadas.
 - [ ] Permitir importar relações editoriais inéditas, resolvendo origem e destino somente por slug no blog de destino.
 - [x] Criar exportação JSON do acervo editorial e configurações não sensíveis no escopo de uma publicação.
