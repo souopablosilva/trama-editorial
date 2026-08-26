@@ -330,3 +330,5 @@
 - [x] Auditar os workspaces editoriais contextuais para priorizar a próxima lacuna operacional do backoffice por publicação.
 - [x] Evoluir o controle editorial prioritário preservando dados, permissões e identidade no publicationId selecionado.
 - [x] Cobrir a evolução editorial prioritária com testes de interface e isolamento multiblog.
+- [x] Migrar a gestão editorial de equipe para a estrutura lateral do painel do Trama, mantendo papéis isolados por publicationId.
+- [x] Cobrir a atribuição e alteração de papéis de equipe no contexto da publicação canônica.
