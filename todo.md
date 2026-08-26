@@ -342,3 +342,5 @@
 - [x] Cobrir consulta e exportação da trilha administrativa no contexto canônico da publicação.
 - [x] Migrar a gestão de perfis de autoria para a estrutura lateral do painel do Trama.
 - [x] Cobrir a edição de perfis de autoria no contexto canônico da publicação.
+- [x] Converter tabelas Markdown presentes em workflows para nós de tabela estruturados no editor e na renderização pública.
+- [x] Cobrir em testes a importação, edição e exibição de tabelas de workflow sem texto residual separado por barras verticais.

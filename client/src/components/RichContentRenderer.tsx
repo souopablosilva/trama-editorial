@@ -44,7 +44,13 @@ export function RichNodeView({ node, path = "node" }: { node: RichNode; path?: s
     if (!images.length) return null;
     return <figure className="my-8"><div className="grid gap-3 sm:grid-cols-2">{images.map((image, index) => <figure key={`${String(image.src)}-${index}`} className="overflow-hidden rounded-[18px] border border-[#172126]/10 bg-[#F2E9D8]"><img src={String(image.src)} alt={typeof image.alt === "string" ? image.alt : ""} className="aspect-[4/3] w-full object-cover" />{typeof image.caption === "string" && image.caption ? <figcaption className="px-3 py-2 text-sm text-[#536168]">{image.caption}</figcaption> : null}</figure>)}</div></figure>;
   }
-  if (node.type === "table") return <div className="my-8 overflow-x-auto rounded-[18px] border border-[#172126]/12"><table className="w-full min-w-[560px] border-collapse text-left text-sm">{renderChildren(node, path)}</table></div>;
+  if (node.type === "table") {
+    const rows = node.content ?? [];
+    const firstRow = rows[0];
+    const hasHeader = Boolean(firstRow?.content?.length && firstRow.content.every(cell => cell.type === "tableHeader"));
+    const bodyRows = hasHeader ? rows.slice(1) : rows;
+    return <div className="my-8 overflow-x-auto rounded-[18px] border border-[#172126]/12"><table className="w-full min-w-[560px] border-collapse text-left text-sm">{hasHeader && firstRow ? <thead><RichNodeView node={firstRow} path={`${path}-head`} /></thead> : null}<tbody>{bodyRows.map((row, index) => <RichNodeView key={`${path}-body-${index}`} node={row} path={`${path}-body-${index}`} />)}</tbody></table></div>;
+  }
   if (node.type === "tableRow") return <tr className="border-b border-[#172126]/10 last:border-b-0">{renderChildren(node, path)}</tr>;
   if (node.type === "tableHeader") return <th scope="col" className="bg-[#E8F2F0] px-4 py-3 font-display text-sm font-bold text-[#172126]">{renderChildren(node, path)}</th>;
   if (node.type === "tableCell") return <td className="px-4 py-3 align-top text-[#314349]">{renderChildren(node, path)}</td>;

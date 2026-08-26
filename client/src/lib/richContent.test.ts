@@ -9,6 +9,17 @@ describe("richContent", () => {
     expect(richContentToPlainText(document)).toBe("Primeiro parágrafo.\n\nSegundo parágrafo.");
   });
 
+  it("converte tabelas Markdown de workflows em linhas e células estruturadas", () => {
+    const markdown = "Antes da matriz.\n\n| Etapa | Responsável |\n| --- | --- |\n| Preparar pauta | Produto |\n| Revisar saída | Operações |\n\nDepois da matriz.";
+    const document = createRichDocumentFromText(markdown);
+    const table = document.content.find(node => node.type === "table");
+    expect(document.content.map(node => node.type)).toEqual(["paragraph", "table", "paragraph"]);
+    expect(table?.content).toHaveLength(3);
+    expect(table?.content?.[0]?.content?.[0]?.type).toBe("tableHeader");
+    expect(table?.content?.[1]?.content?.[0]?.content?.[0]?.content?.[0]?.text).toBe("Preparar pauta");
+    expect(richDocumentForEditor(null, markdown).content[1]?.type).toBe("table");
+  });
+
   it("aceita somente documentos JSON válidos e usa o fallback para conteúdo legado", () => {
     const serialized = JSON.stringify({ type: "doc", content: [{ type: "heading", attrs: { level: 2 }, content: [{ type: "text", text: "Contexto" }] }] });
     expect(parseRichContent(serialized)?.content[0]?.type).toBe("heading");
