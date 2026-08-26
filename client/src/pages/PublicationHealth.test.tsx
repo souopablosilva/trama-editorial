@@ -13,7 +13,7 @@ describe("PublicationHealth", () => {
 
   it("renderiza apenas os sinais operacionais da publicação selecionada", () => {
     render(<PublicationHealth />);
-    expect(screen.getByText("O café que te dei")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "O café que te dei" })).toBeInTheDocument();
     expect(screen.getByText("18")).toBeInTheDocument();
     expect(screen.getByText("5 destinatário(s) aguardando campanha")).toBeInTheDocument();
   });
