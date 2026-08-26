@@ -20,6 +20,18 @@ describe("richContent", () => {
     expect(richDocumentForEditor(null, markdown).content[1]?.type).toBe("table");
   });
 
+  it("converte os blocos Markdown mais usados em workflows sem deixar marcadores literais", () => {
+    const markdown = "## Resultado\n\n- Organizar os sinais\n- Priorizar a decisão\n\n1. Preparar contexto\n2. Revisar saída\n\n- [x] Dados verificados\n- [ ] Pessoa responsável definida\n\n> Revise com uma pessoa responsável antes de distribuir.\n\n```json\n{\n  \"status\": \"pronto\"\n}\n```";
+    const document = createRichDocumentFromText(markdown);
+
+    expect(document.content.map(node => node.type)).toEqual(["heading", "bulletList", "orderedList", "taskList", "blockquote", "codeBlock"]);
+    expect(document.content[0]?.content?.[0]?.text).toBe("Resultado");
+    expect(document.content[1]?.content?.[0]?.content?.[0]?.content?.[0]?.text).toBe("Organizar os sinais");
+    expect(document.content[3]?.content?.[0]?.attrs?.checked).toBe(true);
+    expect(document.content[4]?.content?.[0]?.content?.[0]?.text).toContain("Revise com uma pessoa responsável");
+    expect(document.content[5]?.attrs?.language).toBe("json");
+  });
+
   it("aceita somente documentos JSON válidos e usa o fallback para conteúdo legado", () => {
     const serialized = JSON.stringify({ type: "doc", content: [{ type: "heading", attrs: { level: 2 }, content: [{ type: "text", text: "Contexto" }] }] });
     expect(parseRichContent(serialized)?.content[0]?.type).toBe("heading");

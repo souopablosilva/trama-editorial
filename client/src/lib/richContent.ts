@@ -56,6 +56,10 @@ function paragraphsFromLines(lines: string[]): RichNode[] {
   return lines.join("\n").split(/\n{2,}/).map(paragraph => paragraph.trim()).filter(Boolean).map(textParagraph);
 }
 
+function listItem(value: string, checked?: boolean): RichNode {
+  return { type: checked === undefined ? "listItem" : "taskItem", attrs: checked === undefined ? undefined : { checked }, content: [textParagraph(value)] };
+}
+
 export function createRichDocumentFromText(value: string): RichDocument {
   const lines = value.replace(/\r\n?/g, "\n").split("\n");
   const content: RichNode[] = [];
@@ -66,6 +70,20 @@ export function createRichDocumentFromText(value: string): RichDocument {
   };
 
   for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index] ?? "";
+    if (/^```/.test(line.trim())) {
+      flushParagraphs();
+      const language = line.trim().slice(3).trim();
+      const code: string[] = [];
+      index += 1;
+      while (index < lines.length && !/^```/.test((lines[index] ?? "").trim())) {
+        code.push(lines[index] ?? "");
+        index += 1;
+      }
+      content.push({ type: "codeBlock", attrs: language ? { language } : undefined, content: code.length ? [{ type: "text", text: code.join("\n") }] : [] });
+      continue;
+    }
+
     const header = splitMarkdownTableRow(lines[index] ?? "");
     if (header && isMarkdownTableSeparator(lines[index + 1] ?? "")) {
       flushParagraphs();
@@ -81,7 +99,78 @@ export function createRichDocumentFromText(value: string): RichDocument {
       index -= 1;
       continue;
     }
-    paragraphBuffer.push(lines[index] ?? "");
+
+    const heading = /^(#{1,3})\s+(.+?)\s*#*$/.exec(line.trim());
+    if (heading) {
+      flushParagraphs();
+      content.push({ type: "heading", attrs: { level: heading[1]?.length ?? 2 }, content: [{ type: "text", text: heading[2] ?? "" }] });
+      continue;
+    }
+
+    if (/^(?:---+|\*\*\*+|___+)$/.test(line.trim())) {
+      flushParagraphs();
+      content.push({ type: "horizontalRule" });
+      continue;
+    }
+
+    if (/^>\s?/.test(line)) {
+      flushParagraphs();
+      const quote: string[] = [];
+      while (index < lines.length && /^>\s?/.test(lines[index] ?? "")) {
+        quote.push((lines[index] ?? "").replace(/^>\s?/, ""));
+        index += 1;
+      }
+      content.push({ type: "blockquote", content: [textParagraph(quote.join("\n"))] });
+      index -= 1;
+      continue;
+    }
+
+    const task = /^\s*[-*+]\s+\[([ xX])\]\s+(.+)$/.exec(line);
+    if (task) {
+      flushParagraphs();
+      const items: RichNode[] = [];
+      while (index < lines.length) {
+        const current = /^\s*[-*+]\s+\[([ xX])\]\s+(.+)$/.exec(lines[index] ?? "");
+        if (!current) break;
+        items.push(listItem(current[2] ?? "", current[1]?.toLowerCase() === "x"));
+        index += 1;
+      }
+      content.push({ type: "taskList", content: items });
+      index -= 1;
+      continue;
+    }
+
+    const ordered = /^\s*\d+[.)]\s+(.+)$/.exec(line);
+    if (ordered) {
+      flushParagraphs();
+      const items: RichNode[] = [];
+      while (index < lines.length) {
+        const current = /^\s*\d+[.)]\s+(.+)$/.exec(lines[index] ?? "");
+        if (!current) break;
+        items.push(listItem(current[1] ?? ""));
+        index += 1;
+      }
+      content.push({ type: "orderedList", content: items });
+      index -= 1;
+      continue;
+    }
+
+    const bullet = /^\s*[-*+]\s+(.+)$/.exec(line);
+    if (bullet) {
+      flushParagraphs();
+      const items: RichNode[] = [];
+      while (index < lines.length) {
+        const current = /^\s*[-*+]\s+(.+)$/.exec(lines[index] ?? "");
+        if (!current || /^\s*[-*+]\s+\[([ xX])\]\s+/.test(lines[index] ?? "")) break;
+        items.push(listItem(current[1] ?? ""));
+        index += 1;
+      }
+      content.push({ type: "bulletList", content: items });
+      index -= 1;
+      continue;
+    }
+
+    paragraphBuffer.push(line);
   }
   flushParagraphs();
   return { type: "doc", content: content.length ? content : [textParagraph("")] };
