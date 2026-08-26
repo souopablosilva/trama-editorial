@@ -183,6 +183,7 @@
 - [x] Integrar a biblioteca de conteúdo à estrutura do painel do Trama, preservando filtros, duplicação e arquivamento por publicationId.
 - [x] Integrar a biblioteca de templates à estrutura do painel do Trama, preservando seu acervo e atalhos por publicationId.
 - [x] Integrar a navegação editorial à estrutura do painel do Trama, preservando ordem e visibilidade por publicationId.
+- [x] Integrar configurações de identidade à estrutura do painel do Trama, preservando domínio, home e tema por publicationId.
 - [x] Validar a responsividade da estrutura do painel nas telas administrativas em dispositivos móveis.
 - [x] Integrar a agenda editorial ao shell lateral do Trama, preservando a visualização contextual de tarefas programadas.
 - [ ] Permitir importar relações editoriais inéditas, resolvendo origem e destino somente por slug no blog de destino.

@@ -4,6 +4,7 @@
  */
 import { PUBLICATION_HOME_OPTIONS } from "@/components/PublicationHomeRegistry";
 import { trpc } from "@/lib/trpc";
+import { WorkspaceSidebar } from "@/pages/PublicationManager";
 import { ArrowLeft, Save, SlidersHorizontal } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
@@ -59,7 +60,7 @@ export default function PublicationSettings() {
   if (publication.isLoading) return <div className="grid min-h-screen place-items-center bg-[#FFF9ED]"><span className="font-mono-brand text-xs uppercase tracking-[.14em] text-[#006D77]">Carregando identidade…</span></div>;
   if (!publication.data) return <div className="grid min-h-screen place-items-center bg-[#FFF9ED]"><span className="font-display text-3xl font-bold">Publicação não encontrada</span></div>;
 
-  return <div className="min-h-screen bg-[#FFF9ED] text-[#172126]">
+  return <div className="min-h-screen bg-[#F3F5F7] text-[#152133]"><div className="flex"><WorkspaceSidebar publication={publication.data} active="Configurações" /><div className="min-w-0 flex-1">
     <header className="flex min-h-[76px] items-center justify-between border-b border-[#172126]/10 bg-white px-5 sm:px-8">
       <div><div className="font-mono-brand text-[10px] uppercase tracking-[.13em] text-[#006D77]">Configuração contextual</div><h1 className="font-display text-xl font-bold">Identidade do blog</h1></div>
       <button onClick={() => setLocation(`/p/${publicationSlug}/admin`)} className="inline-flex items-center gap-2 rounded-full border border-[#172126]/15 px-4 py-2 text-sm font-semibold"><ArrowLeft size={15} /> Workspace</button>
@@ -78,5 +79,5 @@ export default function PublicationSettings() {
         <button disabled={update.isPending} className="mt-8 inline-flex items-center gap-2 rounded-full bg-[#C64C31] px-5 py-3 text-sm font-bold text-white disabled:opacity-50"><Save size={16} />Salvar identidade e home</button>
       </form>
     </main>
-  </div>;
+  </div></div></div>;
 }
