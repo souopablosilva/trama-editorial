@@ -411,6 +411,10 @@ export const appRouter = router({
       if (ctx.user.role !== "admin" && account.status !== "active") throw new Error("Esta conta está suspensa ou arquivada e não pode alterar sua equipe.");
       const license = await getAccountLicense(account.id);
       if (ctx.user.role !== "admin" && (license?.status === "suspended" || license?.status === "canceled")) throw new Error("A licença desta conta está suspensa ou cancelada e não permite alterar a equipe.");
+      const existingUser = await getUserByEmail(input.email);
+      const members = await listAccountMembers(account.id);
+      const memberAlreadyExists = existingUser ? members.some(({ user }) => user.id === existingUser.id) : false;
+      if (!memberAlreadyExists && license && members.length >= license.seatLimit) throw new Error(`O limite de ${license.seatLimit} assento(s) desta licença foi atingido.`);
       return assignAccountMemberRole(account.id, input.email, input.role, ctx.user.id);
     }),
   }),

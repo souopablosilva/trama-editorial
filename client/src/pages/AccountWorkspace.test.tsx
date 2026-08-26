@@ -19,7 +19,7 @@ vi.mock("@/lib/trpc", () => ({ trpc: { useUtils: () => ({ accounts: { getBySlug:
 import AccountWorkspace from "./AccountWorkspace";
 
 describe("AccountWorkspace", () => {
-  beforeEach(() => { vi.clearAllMocks(); state.auth.isAuthenticated = true; state.auth.user = { role: "user" }; state.portfolio.data.account.status = "active"; state.portfolio.data.license.status = "trial"; state.portfolio.data.license.publicationLimit = 10; state.portfolio.data.isOperational = true; (state.portfolio.data as any).operationalBlock = null; window.history.pushState({}, "", "/pablo-silva"); });
+  beforeEach(() => { vi.clearAllMocks(); state.auth.isAuthenticated = true; state.auth.user = { role: "user" }; state.portfolio.data.account.status = "active"; state.portfolio.data.license.status = "trial"; state.portfolio.data.license.publicationLimit = 10; state.portfolio.data.license.seatLimit = 3; state.portfolio.data.isOperational = true; (state.portfolio.data as any).operationalBlock = null; window.history.pushState({}, "", "/pablo-silva"); });
 
   it("abre o workspace canônico da publicação escolhida", async () => {
     const user = userEvent.setup();
@@ -81,5 +81,13 @@ describe("AccountWorkspace", () => {
     expect(screen.getByText(/limite de publicações atingido/i)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /limite atingido/i })).toBeDisabled();
     expect(screen.getByLabelText("Nome")).toBeDisabled();
+  });
+
+  it("mostra a capacidade e bloqueia novas integrantes quando a conta alcança o limite de assentos", () => {
+    state.portfolio.data.license.seatLimit = 1;
+    render(<AccountWorkspace accountSlug="pablo-silva" />);
+    expect(screen.getByText("1 / 1 assento(s)")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /limite atingido/i })).toBeDisabled();
+    expect(screen.getByPlaceholderText("pessoa@empresa.com")).toBeDisabled();
   });
 });

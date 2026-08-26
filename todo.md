@@ -325,3 +325,5 @@
 - [x] Cobrir a visibilidade administrativa da linha do tempo global sem expor eventos a integrantes de outras contas.
 - [x] Impedir a criação de publicações acima do limite definido pela licença da conta.
 - [x] Exibir a capacidade de publicação no portfólio da conta e cobrir o bloqueio de limite em testes.
+- [x] Impedir a inclusão de novas integrantes acima do limite de assentos definido pela licença da conta.
+- [x] Exibir a capacidade de equipe na governança da conta e cobrir o bloqueio de assentos em testes.
