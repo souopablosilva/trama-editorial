@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
   auth: { loading: false, isAuthenticated: true, user: { role: "admin" } as { role: string } | null },
-  accounts: { data: [{ account: { id: 1, slug: "pablo-silva", name: "Pablo Silva", status: "active" }, license: { plan: "studio", status: "trial", publicationLimit: 10 }, owner: { name: "Pablo Silva" }, publicationCount: 2, memberCount: 3 }], isLoading: false },
+  accounts: { data: [{ account: { id: 1, slug: "pablo-silva", name: "Pablo Silva", status: "active" }, license: { plan: "studio", status: "trial", publicationLimit: 10 }, owner: { name: "Pablo Silva" }, publicationCount: 2, memberCount: 3 }, { account: { id: 2, slug: "cafe-editorial", name: "Café Editorial", status: "suspended" }, license: { plan: "starter", status: "suspended", publicationLimit: 1 }, owner: { name: "Sofia Costa", email: "sofia@cafe.example" }, publicationCount: 1, memberCount: 1 }], isLoading: false },
   create: vi.fn(),
   updateStatus: vi.fn(),
   invalidate: vi.fn(),
@@ -18,7 +18,7 @@ vi.mock("@/lib/trpc", () => ({ trpc: { useUtils: () => ({ platform: { accounts: 
 import PlatformOperations from "./PlatformOperations";
 
 describe("PlatformOperations", () => {
-  beforeEach(() => { vi.clearAllMocks(); state.auth.isAuthenticated = true; state.auth.user = { role: "admin" }; window.history.pushState({}, "", "/admin"); });
+  beforeEach(() => { vi.clearAllMocks(); state.auth.isAuthenticated = true; state.auth.user = { role: "admin" }; state.accounts.data = [{ account: { id: 1, slug: "pablo-silva", name: "Pablo Silva", status: "active" }, license: { plan: "studio", status: "trial", publicationLimit: 10 }, owner: { name: "Pablo Silva" }, publicationCount: 2, memberCount: 3 }, { account: { id: 2, slug: "cafe-editorial", name: "Café Editorial", status: "suspended" }, license: { plan: "starter", status: "suspended", publicationLimit: 1 }, owner: { name: "Sofia Costa", email: "sofia@cafe.example" }, publicationCount: 1, memberCount: 1 }]; window.history.pushState({}, "", "/admin"); });
 
   it("lista contas, licença e abre o portfólio contextual da cliente", async () => {
     const user = userEvent.setup();
@@ -26,7 +26,7 @@ describe("PlatformOperations", () => {
     expect(screen.getByRole("heading", { name: /operação da plataforma/i })).toBeInTheDocument();
     expect(screen.getByText("Pablo Silva")).toBeInTheDocument();
     expect(screen.getByText(/studio · em avaliação/i)).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: /abrir conta/i }));
+    await user.click(screen.getAllByRole("button", { name: /abrir conta/i })[0]);
     expect(window.location.pathname).toBe("/pablo-silva");
   });
 
@@ -51,7 +51,27 @@ describe("PlatformOperations", () => {
     const user = userEvent.setup();
     render(<PlatformOperations />);
     await user.selectOptions(screen.getByLabelText("Status de pablo-silva"), "suspended");
-    await user.click(screen.getByRole("button", { name: "Salvar" }));
+    await user.click(screen.getAllByRole("button", { name: "Salvar" })[0]);
     expect(state.updateStatus).toHaveBeenCalledWith({ accountSlug: "pablo-silva", status: "suspended" });
+  });
+
+  it("busca e filtra contas sem exibir portfólios fora do recorte operacional", async () => {
+    const user = userEvent.setup();
+    render(<PlatformOperations />);
+
+    await user.type(screen.getByLabelText("Buscar contas"), "sofia");
+    expect(screen.getByText("Café Editorial")).toBeInTheDocument();
+    expect(screen.queryByText("Pablo Silva")).not.toBeInTheDocument();
+
+    await user.clear(screen.getByLabelText("Buscar contas"));
+    await user.selectOptions(screen.getByLabelText("Filtrar por status"), "suspended");
+    expect(screen.getByText("Café Editorial")).toBeInTheDocument();
+    expect(screen.queryByText("Pablo Silva")).not.toBeInTheDocument();
+
+    await user.selectOptions(screen.getByLabelText("Filtrar por plano"), "studio");
+    expect(screen.getByText(/nenhuma conta corresponde aos filtros/i)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /limpar/i }));
+    expect(screen.getByText("Pablo Silva")).toBeInTheDocument();
+    expect(screen.getByText("Café Editorial")).toBeInTheDocument();
   });
 });
