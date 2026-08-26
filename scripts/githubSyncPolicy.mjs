@@ -1,6 +1,6 @@
 export const GITHUB_REMOTE = "github";
 export const GITHUB_MAIN_BRANCH = "main";
-export const EXPECTED_GITHUB_URL = "https://github.com/souopablosilva/tutoriais-de-ia.git";
+export const EXPECTED_GITHUB_URL = "https://github.com/souopablosilva/trama-editorial.git";
 
 export function validateGitHubSyncState({ branch, remoteUrl, remoteIsAncestor }) {
   const issues = [];

@@ -2,6 +2,10 @@ import { describe, expect, it } from "vitest";
 import { EXPECTED_GITHUB_URL, shouldPushGitHub, validateGitHubSyncState } from "../scripts/githubSyncPolicy.mjs";
 
 describe("política de sincronização do GitHub", () => {
+  it("protege a origem oficial do Trama Editorial", () => {
+    expect(EXPECTED_GITHUB_URL).toBe("https://github.com/souopablosilva/trama-editorial.git");
+  });
+
   it("aceita apenas a branch principal com o remoto privado esperado e histórico compatível", () => {
     expect(validateGitHubSyncState({ branch: "main", remoteUrl: EXPECTED_GITHUB_URL, remoteIsAncestor: true })).toEqual([]);
   });
