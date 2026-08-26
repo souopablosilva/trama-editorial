@@ -148,6 +148,7 @@ export type PublicationInput = {
   theme?: string | null;
 };
 export type AccountInput = { name: string; slug: string; plan?: "starter" | "studio" | "enterprise"; publicationLimit?: number; seatLimit?: number };
+export type AccountLicenseInput = { plan: "starter" | "studio" | "enterprise"; status: "trial" | "active" | "past_due" | "suspended" | "canceled"; publicationLimit: number; seatLimit: number; currentPeriodEndsAt?: Date | null };
 
 function assertRootSlugIsAvailable(slug: string) {
   if (RESERVED_ROOT_SLUGS.has(slug.toLowerCase())) throw new Error("Este endereço é reservado pela plataforma.");
@@ -189,6 +190,61 @@ export async function listAccountPublications(accountId: number) {
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível no momento.");
   return db.select().from(publications).where(eq(publications.accountId, accountId)).orderBy(asc(publications.name));
+}
+
+export async function getAccountLicense(accountId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const result = await db.select().from(accountLicenses).where(eq(accountLicenses.accountId, accountId)).limit(1);
+  return result[0];
+}
+
+export async function listAccountMembers(accountId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  return db.select({ member: accountMembers, user: { id: users.id, name: users.name, email: users.email } }).from(accountMembers).innerJoin(users, eq(accountMembers.userId, users.id)).where(eq(accountMembers.accountId, accountId)).orderBy(asc(users.name), asc(users.email));
+}
+
+export async function updateAccountLicense(accountId: number, input: AccountLicenseInput) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  return db.transaction(async tx => {
+    const [account, publicationTotal, memberTotal] = await Promise.all([
+      tx.select({ id: accounts.id }).from(accounts).where(eq(accounts.id, accountId)).limit(1),
+      tx.select({ total: count(publications.id) }).from(publications).where(eq(publications.accountId, accountId)),
+      tx.select({ total: count(accountMembers.id) }).from(accountMembers).where(eq(accountMembers.accountId, accountId)),
+    ]);
+    if (!account[0]) throw new Error("Conta não encontrada.");
+    if (input.publicationLimit < Number(publicationTotal[0]?.total ?? 0)) throw new Error("O limite de publicações não pode ficar abaixo do portfólio atual.");
+    if (input.seatLimit < Number(memberTotal[0]?.total ?? 0)) throw new Error("O limite de assentos não pode ficar abaixo da equipe atual.");
+    await tx.insert(accountLicenses).values({ accountId, ...input }).onDuplicateKeyUpdate({ set: input });
+    const updated = await tx.select().from(accountLicenses).where(eq(accountLicenses.accountId, accountId)).limit(1);
+    return updated[0];
+  });
+}
+
+export async function assignAccountMemberRole(accountId: number, email: string, role: AccountRole) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const normalizedEmail = email.trim().toLowerCase();
+  return db.transaction(async tx => {
+    const [account, user, license, memberTotal] = await Promise.all([
+      tx.select({ id: accounts.id }).from(accounts).where(eq(accounts.id, accountId)).limit(1),
+      tx.select({ id: users.id, name: users.name, email: users.email }).from(users).where(eq(users.email, normalizedEmail)).limit(1),
+      tx.select().from(accountLicenses).where(eq(accountLicenses.accountId, accountId)).limit(1),
+      tx.select({ total: count(accountMembers.id) }).from(accountMembers).where(eq(accountMembers.accountId, accountId)),
+    ]);
+    if (!account[0]) throw new Error("Conta não encontrada.");
+    if (!user[0]) throw new Error("Nenhuma pessoa existente foi encontrada com este e-mail.");
+    const existing = await tx.select().from(accountMembers).where(and(eq(accountMembers.accountId, accountId), eq(accountMembers.userId, user[0].id))).limit(1);
+    if (existing[0]?.role === "owner" && role !== "owner") {
+      const ownerTotal = await tx.select({ total: count(accountMembers.id) }).from(accountMembers).where(and(eq(accountMembers.accountId, accountId), eq(accountMembers.role, "owner")));
+      if (Number(ownerTotal[0]?.total ?? 0) <= 1) throw new Error("A conta precisa manter ao menos uma proprietária.");
+    }
+    if (!existing[0] && license[0] && Number(memberTotal[0]?.total ?? 0) >= license[0].seatLimit) throw new Error("O limite de assentos desta licença foi atingido.");
+    await tx.insert(accountMembers).values({ accountId, userId: user[0].id, role }).onDuplicateKeyUpdate({ set: { role } });
+    return { user: user[0], role };
+  });
 }
 
 async function getAccountOverviewRows(where?: ReturnType<typeof eq>) {

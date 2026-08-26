@@ -4,7 +4,11 @@ const dbMocks = vi.hoisted(() => ({
   createAccount: vi.fn(),
   createPublication: vi.fn(),
   getAccountBySlug: vi.fn(),
+  getAccountLicense: vi.fn(),
   getAccountMembership: vi.fn(),
+  assignAccountMemberRole: vi.fn(),
+  updateAccountLicense: vi.fn(),
+  listAccountMembers: vi.fn(),
   listAccountPublications: vi.fn(),
   listAccountsForUser: vi.fn(),
   listPlatformAccounts: vi.fn(),
@@ -426,12 +430,14 @@ describe("paridade administrativa contextual", () => {
     dbMocks.getAccountBySlug.mockResolvedValue({ id: 14, slug: "pablo-silva", name: "Pablo Silva", status: "active" });
     dbMocks.getAccountMembership.mockResolvedValue({ role: "owner" });
     dbMocks.listAccountPublications.mockResolvedValue([{ id: 1, accountId: 14, slug: "tutoriais-de-ia" }]);
+    dbMocks.getAccountLicense.mockResolvedValue({ accountId: 14, plan: "studio", status: "trial", publicationLimit: 10, seatLimit: 3 });
+    dbMocks.listAccountMembers.mockResolvedValue([{ member: { accountId: 14, role: "owner" }, user: { id: 42, email: "pablo@example.com" } }]);
 
     const platform = appRouter.createCaller(context());
     const account = appRouter.createCaller({ ...context(), user: { id: 42, role: "user" } } as any);
 
     await expect(platform.platform.accounts()).resolves.toHaveLength(1);
-    await expect(account.accounts.getBySlug({ accountSlug: "pablo-silva" })).resolves.toMatchObject({ account: { id: 14 }, role: "owner", publications: [{ accountId: 14 }] });
+    await expect(account.accounts.getBySlug({ accountSlug: "pablo-silva" })).resolves.toMatchObject({ account: { id: 14 }, role: "owner", license: { plan: "studio" }, members: [{ member: { accountId: 14 } }], publications: [{ accountId: 14 }] });
     expect(dbMocks.listPlatformAccounts).toHaveBeenCalledOnce();
     expect(dbMocks.listAccountPublications).toHaveBeenCalledWith(14);
   });
@@ -444,5 +450,19 @@ describe("paridade administrativa contextual", () => {
 
     await expect(caller.publications.create({ accountSlug: "pablo-silva", publication: { name: "Nova publicação", slug: "nova-publicacao", description: "Uma publicação independente dentro da conta." } })).resolves.toMatchObject({ accountId: 14, slug: "nova-publicacao" });
     expect(dbMocks.createPublication).toHaveBeenCalledWith(expect.objectContaining({ slug: "nova-publicacao" }), 14, 42);
+  });
+
+  it("limita licença à operação global e equipe à própria conta autorizada", async () => {
+    dbMocks.getAccountBySlug.mockResolvedValue({ id: 14, slug: "pablo-silva", name: "Pablo Silva", status: "active" });
+    dbMocks.getAccountMembership.mockResolvedValue({ role: "owner" });
+    dbMocks.updateAccountLicense.mockResolvedValue({ accountId: 14, plan: "enterprise", status: "active", publicationLimit: 20, seatLimit: 10 });
+    dbMocks.assignAccountMemberRole.mockResolvedValue({ user: { id: 88, email: "editor@example.com" }, role: "admin" });
+    const platform = appRouter.createCaller(context());
+    const account = appRouter.createCaller({ ...context(), user: { id: 42, role: "user" } } as any);
+
+    await expect(platform.accounts.updateLicense({ accountSlug: "pablo-silva", license: { plan: "enterprise", status: "active", publicationLimit: 20, seatLimit: 10 } })).resolves.toMatchObject({ accountId: 14, plan: "enterprise" });
+    await expect(account.accounts.assignMemberRole({ accountSlug: "pablo-silva", email: "editor@example.com", role: "admin" })).resolves.toMatchObject({ role: "admin" });
+    expect(dbMocks.updateAccountLicense).toHaveBeenCalledWith(14, expect.objectContaining({ plan: "enterprise", publicationLimit: 20 }));
+    expect(dbMocks.assignAccountMemberRole).toHaveBeenCalledWith(14, "editor@example.com", "admin");
   });
 });

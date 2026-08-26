@@ -14,6 +14,7 @@ import {
   createEditorialNote,
   createContentTag,
   createAccount,
+  assignAccountMemberRole,
   createPublicationContentTag,
   createPublication,
   createPublicationAudienceSegment,
@@ -33,6 +34,7 @@ import {
   getPublicationByCustomDomain,
   getPublicationBySlug,
   getAccountBySlug,
+  getAccountLicense,
   getAccountMembership,
   resolveRootRoute,
   getPublicationMembership,
@@ -114,8 +116,10 @@ import {
   getPublicationAuthorArchive,
   listPublicationAuthorProfiles,
   listAccountPublications,
+  listAccountMembers,
   listAccountsForUser,
   listPlatformAccounts,
+  updateAccountLicense,
   upsertPublicationAuthorProfile,
   listPublicationApiKeys,
   createPublicationApiKey,
@@ -367,9 +371,25 @@ export const appRouter = router({
       if (!account) return undefined;
       const membership = await getAccountMembership(input.accountSlug, ctx.user.id);
       if (ctx.user.role !== "admin" && !membership) throw new Error("Você não tem acesso a esta conta.");
-      return { account, role: membership?.role ?? null, publications: await listAccountPublications(account.id) };
+      const canManageMembers = ctx.user.role === "admin" || membership?.role === "owner" || membership?.role === "admin";
+      const [license, publications, members] = await Promise.all([getAccountLicense(account.id), listAccountPublications(account.id), canManageMembers ? listAccountMembers(account.id) : Promise.resolve([])]);
+      return { account, role: membership?.role ?? null, license, publications, members };
     }),
     create: adminProcedure.input(z.object({ name: z.string().trim().min(2).max(160), slug: accountSlugSchema, plan: z.enum(["starter", "studio", "enterprise"]).optional(), publicationLimit: z.number().int().min(1).max(1000).optional(), seatLimit: z.number().int().min(1).max(10000).optional() })).mutation(({ ctx, input }) => createAccount(input, ctx.user.id)),
+    updateLicense: adminProcedure.input(z.object({ accountSlug: accountSlugSchema, license: z.object({ plan: z.enum(["starter", "studio", "enterprise"]), status: z.enum(["trial", "active", "past_due", "suspended", "canceled"]), publicationLimit: z.number().int().min(1).max(1000), seatLimit: z.number().int().min(1).max(10000), currentPeriodEndsAt: z.string().datetime().nullable().optional() }) })).mutation(async ({ input }) => {
+      const account = await getAccountBySlug(input.accountSlug);
+      if (!account) throw new Error("Conta não encontrada.");
+      return updateAccountLicense(account.id, { ...input.license, currentPeriodEndsAt: input.license.currentPeriodEndsAt ? new Date(input.license.currentPeriodEndsAt) : null });
+    }),
+    assignMemberRole: protectedProcedure.input(z.object({ accountSlug: accountSlugSchema, email: emailSchema, role: z.enum(["owner", "admin", "member"]) })).mutation(async ({ ctx, input }) => {
+      if (ctx.user.role !== "admin") {
+        const membership = await requireAccountRole(ctx.user.id, input.accountSlug, ["owner", "admin"]);
+        if (input.role === "owner" && membership.role !== "owner") throw new Error("Somente uma proprietária pode atribuir a propriedade da conta.");
+      }
+      const account = await getAccountBySlug(input.accountSlug);
+      if (!account) throw new Error("Conta não encontrada.");
+      return assignAccountMemberRole(account.id, input.email, input.role);
+    }),
   }),
   routes: router({
     resolveRoot: publicProcedure.input(z.object({ slug: z.string().trim().toLowerCase().min(1).max(120) })).query(({ input }) => resolveRootRoute(input.slug)),

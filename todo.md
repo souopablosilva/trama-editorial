@@ -306,3 +306,6 @@
 - [x] Criar em `/:conta` o portfólio administrativo contextual da conta, com sua lista isolada de blogs.
 - [x] Migrar a experiência pública para `/:blog` e definir uma política segura para colisões entre slugs de contas e publicações.
 - [x] Remover rotas legadas somente após criar os equivalentes e cobrir as novas navegações em testes automatizados.
+- [x] Expor na operação do Trama controles seguros para editar o estado, o plano e os limites da licença de uma conta.
+- [x] Permitir que proprietárias de conta visualizem e gerenciem os membros da própria conta, sem acesso a outras clientes.
+- [x] Cobrir alterações de licença e membros com autorização administrativa de plataforma e isolamento por accountId.
