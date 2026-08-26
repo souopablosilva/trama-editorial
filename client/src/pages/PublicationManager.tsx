@@ -29,7 +29,7 @@ export function PublicationManager() {
 
 type Module = { title: string; detail: string; icon: React.ReactNode; href: string; group: "publish" | "understand" | "operate" | "configure" };
 
-function WorkspaceSidebar({ publication, active = "Visão geral" }: { publication: { name: string; slug: string }; active?: string }) {
+export function WorkspaceSidebar({ publication, active = "Visão geral" }: { publication: { name: string; slug: string }; active?: string }) {
   const [, setLocation] = useLocation();
   const nav = [
     { label: "Visão geral", href: `/p/${publication.slug}/admin`, icon: <LayoutDashboard size={17} /> },

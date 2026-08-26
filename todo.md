@@ -172,6 +172,8 @@
 - [x] Redesenhar o shell administrativo contextual do Trama com navegação lateral, visão operacional e identidade visual própria.
 - [x] Reorganizar os principais workspaces editoriais, de analytics e de audiência sem cruzar publicationId.
 - [ ] Aplicar o shell administrativo do Trama às principais rotas contextuais, preservando funções e isolation por publicationId.
+- [ ] Integrar o shell do Trama às telas contextuais de analytics, audiência e conteúdo, mantendo suas consultas e permissões atuais.
+- [x] Integrar a tela de audiência ao shell lateral do Trama, preservando campanhas, segmentos e preferências por publicationId.
 - [ ] Permitir importar relações editoriais inéditas, resolvendo origem e destino somente por slug no blog de destino.
 - [x] Criar exportação JSON do acervo editorial e configurações não sensíveis no escopo de uma publicação.
 - [ ] Adicionar analytics de ação, funil editorial e relatório por conteúdo, trilha e campanha.
