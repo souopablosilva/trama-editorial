@@ -143,6 +143,7 @@
 - [x] Cobrir em escala as rotas de administração, tags, audiência, trilhas, navegação e agenda para muitas publicações simuladas.
 - [x] Automatizar a verificação de planos de execução ou de um equivalente testável para consultas críticas por publicação.
 - [ ] Cobrir em escala escrita editorial, domínio/host, templates, relações, duplicação, busca e feeds por publicação.
+- [x] Estender a matriz simulada a criação editorial, templates, duplicação e resolução de host por publicação.
 - [x] Estender a matriz de escala a busca pública, relações editoriais e arquivos de tag por publicação.
 - [x] Executar benchmark ou EXPLAIN automatizado contra banco de teste para consultas críticas por publicationId.
 - [x] Adicionar SEO por conteúdo, canônico, metadados sociais e prévia de compartilhamento.

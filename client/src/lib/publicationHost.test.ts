@@ -12,4 +12,15 @@ describe("publicationHost", () => {
     expect(getCustomPublicationHost("3000-projeto.manus.computer")).toBeNull();
     expect(getCustomPublicationHost("localhost")).toBeNull();
   });
+
+  it("mantém 120 hosts personalizados normalizados sem colisões entre publicações simuladas", () => {
+    const hosts = Array.from({ length: 120 }, (_, index) => `https://Blog-${index + 1}.Exemplo.com.br:443/admin`);
+    const resolved = hosts.map(getCustomPublicationHost);
+
+    expect(resolved).toHaveLength(120);
+    expect(new Set(resolved).size).toBe(120);
+    resolved.forEach((host, index) => {
+      expect(host).toBe(`blog-${index + 1}.exemplo.com.br`);
+    });
+  });
 });

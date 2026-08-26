@@ -5,6 +5,11 @@ import { describe, expect, it, vi } from "vitest";
 const dbMocks = vi.hoisted(() => ({
   getPublicationBySlug: vi.fn(),
   getPublicationMembership: vi.fn(),
+  createPublicationContentItem: vi.fn(),
+  getPublicationContentForAdmin: vi.fn(),
+  createContentRevision: vi.fn(),
+  createPublicationAdminAuditEvent: vi.fn(),
+  serializePublicationCatalogTags: vi.fn(),
   listPublicationContent: vi.fn(),
   listPublicationContentForAdmin: vi.fn(),
   listPublicationContentTags: vi.fn(),
@@ -32,6 +37,8 @@ const dbMocks = vi.hoisted(() => ({
   listPublicationApiKeys: vi.fn(),
   createPublicationApiKey: vi.fn(),
   revokePublicationApiKey: vi.fn(),
+  listPublicationTemplates: vi.fn(),
+  createPublicationTemplate: vi.fn(),
   getContentSchedule: vi.fn(),
 }));
 const heartbeatMocks = vi.hoisted(() => ({ listHeartbeatJobs: vi.fn() }));
@@ -82,6 +89,11 @@ describe("invariantes de escala multiblog", () => {
     const publications = Array.from({ length: 120 }, (_, index) => ({ id: index + 1, slug: `tenant-${index + 1}` }));
     dbMocks.getPublicationBySlug.mockImplementation(async (slug: string) => publications.find((publication) => publication.slug === slug));
     dbMocks.getPublicationMembership.mockResolvedValue({ role: "owner" });
+    dbMocks.createPublicationContentItem.mockImplementation(async (publicationId: number, userId: number, input: Record<string, unknown>) => ({ id: publicationId * 10000, publicationId, authorUserId: userId, ...input }));
+    dbMocks.getPublicationContentForAdmin.mockImplementation(async (publicationId: number, contentId: number) => ({ id: contentId, publicationId, type: "guide", status: "draft", title: `Conteúdo ${publicationId}`, slug: `conteudo-${publicationId}`, summary: "Resumo editorial contextual.", body: "Corpo editorial contextual.", richContent: "", category: "Geral", tools: "", tags: "", level: "Iniciante", duration: "5 min", artifact: "Leitura", promptContent: "", skillContent: "", toolOptions: "", qaChecklist: "", featured: false, accessLevel: "public" }));
+    dbMocks.createContentRevision.mockResolvedValue(undefined);
+    dbMocks.createPublicationAdminAuditEvent.mockResolvedValue(undefined);
+    dbMocks.serializePublicationCatalogTags.mockImplementation(async (_publicationId: number, tags: string) => tags);
     dbMocks.listPublicationContentForAdmin.mockImplementation(async (publicationId: number) => [{ id: publicationId * 100, publicationId, title: `Conteúdo admin ${publicationId}`, status: "scheduled", scheduledFor: new Date("2030-01-01T12:00:00.000Z") }]);
     dbMocks.listPublicationContentTags.mockImplementation(async (publicationId: number) => [{ id: publicationId, publicationId, name: `Tag ${publicationId}` }]);
     dbMocks.listPublicationNavigationItems.mockImplementation(async (publicationId: number) => [{ key: `home-${publicationId}`, publicationId, label: `Home ${publicationId}` }]);
@@ -106,6 +118,8 @@ describe("invariantes de escala multiblog", () => {
     dbMocks.listPublicationRelatedContent.mockImplementation(async (publicationId: number, contentId: number) => [{ id: contentId + 1, publicationId, title: `Relacionado ${publicationId}`, slug: `relacionado-${publicationId}` }]);
     dbMocks.updateReaderLibraryItemStatus.mockImplementation(async (publicationId: number, _userId: number, contentId: number, status: string) => ({ success: true, publicationId, contentId, status }));
     dbMocks.listPublicationApiKeys.mockImplementation(async (publicationId: number) => [{ id: publicationId, publicationId, label: `Integração ${publicationId}`, keyPrefix: `trama_pk_${publicationId}`, status: "active" }]);
+    dbMocks.listPublicationTemplates.mockImplementation(async (publicationId: number) => [{ id: publicationId, publicationId, title: `Template ${publicationId}`, contentType: "guide" }]);
+    dbMocks.createPublicationTemplate.mockImplementation(async (input: { publicationId: number; title: string; description: string; contentType: string; snapshot: string; createdByUserId: number }) => ({ id: input.publicationId * 100, ...input }));
     dbMocks.getContentSchedule.mockResolvedValue({ scheduleCronTaskUid: null });
     heartbeatMocks.listHeartbeatJobs.mockResolvedValue({ jobs: [] });
     const caller = appRouter.createCaller({ user: { id: 1, role: "admin" }, req: { headers: { cookie: "app_session_id=scale" } }, res: {} } as any);
@@ -132,6 +146,10 @@ describe("invariantes de escala multiblog", () => {
       related: await caller.publications.relatedContent({ publicationSlug: publication.slug, contentId: publication.id * 100 }),
       libraryStatus: await caller.publications.updateLibraryStatus({ publicationSlug: publication.slug, contentId: publication.id * 100, status: "reading" }),
       apiKeys: await caller.publications.apiKeys({ publicationSlug: publication.slug }),
+      templates: await caller.publications.templates({ publicationSlug: publication.slug }),
+      createdTemplate: await caller.publications.createTemplate({ publicationSlug: publication.slug, title: `Template novo ${publication.id}`, description: "Template contextual criado no cenário de escala.", contentType: "guide", snapshot: JSON.stringify({ title: `Template novo ${publication.id}` }) }),
+      createdContent: await caller.publications.createContent({ publicationSlug: publication.slug, content: { type: "guide", status: "draft", title: `Conteúdo novo ${publication.id}`, slug: `conteudo-novo-${publication.id}`, summary: "Resumo de criação contextual em escala.", body: "Corpo de criação contextual em escala.", richContent: "", category: "Geral", tools: "", tags: "", level: "Iniciante", duration: "5 min", artifact: "Leitura", promptContent: "", skillContent: "", toolOptions: "", qaChecklist: "", featured: false, scheduledFor: null, seoTitle: null, seoDescription: null, canonicalUrl: null, socialTitle: null, socialDescription: null, socialImageUrl: null, noIndex: false } }),
+      duplicatedContent: await caller.publications.duplicateContent({ publicationSlug: publication.slug, contentId: publication.id * 100 }),
       schedule: await caller.publications.scheduleTasks({ publicationSlug: publication.slug }),
     })));
 
@@ -159,6 +177,11 @@ describe("invariantes de escala multiblog", () => {
       expect(response.related[0]).toMatchObject({ publicationId: response.id, slug: `relacionado-${response.id}` });
       expect(response.libraryStatus).toMatchObject({ publicationId: response.id, contentId: response.id * 100, status: "reading" });
       expect(response.apiKeys[0]).toMatchObject({ publicationId: response.id, keyPrefix: `trama_pk_${response.id}` });
+      expect(response.templates[0]).toMatchObject({ publicationId: response.id, title: `Template ${response.id}` });
+      expect(response.createdTemplate).toMatchObject({ publicationId: response.id, title: `Template novo ${response.id}`, createdByUserId: 1 });
+      expect(response.createdContent).toMatchObject({ publicationId: response.id, authorUserId: 1, title: `Conteúdo novo ${response.id}`, slug: `conteudo-novo-${response.id}` });
+      expect(response.duplicatedContent).toMatchObject({ publicationId: response.id, authorUserId: 1, title: `Conteúdo ${response.id} (cópia)`, status: "draft" });
+      expect(response.duplicatedContent.slug).toMatch(new RegExp(`^conteudo-${response.id}-copia-`));
       expect(response.schedule[0]).toMatchObject({ contentId: response.id * 100, taskState: "missing" });
     });
     expect(dbMocks.listPublicationContentForAdmin).toHaveBeenCalledTimes(240);
