@@ -14,6 +14,7 @@ const state = vi.hoisted(() => ({
     ],
     isLoading: false,
   },
+  accounts: { data: [{ account: { id: 1, slug: "pablo-silva", name: "Pablo Silva" }, role: "owner" as const }], isLoading: false },
 }));
 
 vi.mock("@/_core/hooks/useAuth", () => ({ useAuth: () => state.auth }));
@@ -25,6 +26,7 @@ vi.mock("@/lib/trpc", () => ({
       mine: { useQuery: () => state.publications },
       create: { useMutation: () => ({ mutate: state.create, isPending: false }) },
     },
+    accounts: { mine: { useQuery: () => state.accounts } },
   },
 }));
 

@@ -11,6 +11,9 @@ import {
   contentTemplates,
   audienceSegmentMembers,
   audienceSegments,
+  accountLicenses,
+  accountMembers,
+  accounts,
   editorialNotes,
   editorialReviews,
   ContentItem,
@@ -28,6 +31,7 @@ import {
   publications,
   readerEntitlements,
   readerLibraryItems,
+  routeSlugs,
   siteNavigationItems,
   teamInterestLeads,
   users,
@@ -132,6 +136,8 @@ export async function getUserByOpenId(openId: string) {
 }
 
 export type PublicationRole = "owner" | "editor" | "author";
+export type AccountRole = "owner" | "admin" | "member";
+const RESERVED_ROOT_SLUGS = new Set(["admin", "api", "login", "logout", "404", "preview", "p", "assets", "favicon.ico"]);
 export type PublicationInput = {
   name: string;
   slug: string;
@@ -141,6 +147,102 @@ export type PublicationInput = {
   customDomain?: string | null;
   theme?: string | null;
 };
+export type AccountInput = { name: string; slug: string; plan?: "starter" | "studio" | "enterprise"; publicationLimit?: number; seatLimit?: number };
+
+function assertRootSlugIsAvailable(slug: string) {
+  if (RESERVED_ROOT_SLUGS.has(slug.toLowerCase())) throw new Error("Este endereço é reservado pela plataforma.");
+}
+
+export async function getAccountBySlug(slug: string) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const result = await db.select().from(accounts).where(eq(accounts.slug, slug)).limit(1);
+  return result[0];
+}
+
+export async function getAccountMembership(accountSlug: string, userId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const result = await db.select({ account: accounts, role: accountMembers.role }).from(accountMembers).innerJoin(accounts, eq(accountMembers.accountId, accounts.id)).where(and(eq(accounts.slug, accountSlug), eq(accountMembers.userId, userId))).limit(1);
+  return result[0];
+}
+
+export async function resolveRootRoute(slug: string) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const route = await db.select().from(routeSlugs).where(eq(routeSlugs.slug, slug)).limit(1);
+  if (!route[0]) return undefined;
+  if (route[0].kind === "account" && route[0].accountId) {
+    const account = await db.select().from(accounts).where(eq(accounts.id, route[0].accountId)).limit(1);
+    return account[0] ? { kind: "account" as const, account: account[0] } : undefined;
+  }
+  if (route[0].kind === "publication" && route[0].publicationId) {
+    const publication = await db.select().from(publications).where(eq(publications.id, route[0].publicationId)).limit(1);
+    if (!publication[0]) return undefined;
+    const account = await db.select().from(accounts).where(eq(accounts.id, publication[0].accountId)).limit(1);
+    return { kind: "publication" as const, publication: publication[0], account: account[0] ?? null };
+  }
+  return undefined;
+}
+
+export async function listAccountPublications(accountId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  return db.select().from(publications).where(eq(publications.accountId, accountId)).orderBy(asc(publications.name));
+}
+
+async function getAccountOverviewRows(where?: ReturnType<typeof eq>) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const base = db.select({ account: accounts, license: accountLicenses, owner: { id: users.id, name: users.name, email: users.email } }).from(accounts).leftJoin(accountLicenses, eq(accountLicenses.accountId, accounts.id)).leftJoin(users, eq(accounts.ownerUserId, users.id));
+  const rows = await (where ? base.where(where) : base).orderBy(asc(accounts.name));
+  const publicationCounts = await db.select({ accountId: publications.accountId, total: count(publications.id) }).from(publications).groupBy(publications.accountId);
+  const memberCounts = await db.select({ accountId: accountMembers.accountId, total: count(accountMembers.id) }).from(accountMembers).groupBy(accountMembers.accountId);
+  const publicationsByAccount = new Map(publicationCounts.map(item => [item.accountId, Number(item.total)]));
+  const membersByAccount = new Map(memberCounts.map(item => [item.accountId, Number(item.total)]));
+  return rows.map(item => ({ ...item, publicationCount: publicationsByAccount.get(item.account.id) ?? 0, memberCount: membersByAccount.get(item.account.id) ?? 0 }));
+}
+
+export async function listPlatformAccounts() {
+  return getAccountOverviewRows();
+}
+
+export async function listAccountsForUser(userId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const memberships = await db.select({ accountId: accountMembers.accountId, role: accountMembers.role }).from(accountMembers).where(eq(accountMembers.userId, userId));
+  if (!memberships.length) return [];
+  const overviews = await getAccountOverviewRows(inArray(accounts.id, memberships.map(item => item.accountId)));
+  const roles = new Map(memberships.map(item => [item.accountId, item.role]));
+  return overviews.map(item => ({ ...item, role: roles.get(item.account.id)! }));
+}
+
+export async function createAccount(input: AccountInput, ownerUserId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  return db.transaction(async tx => {
+    assertRootSlugIsAvailable(input.slug);
+    const reserved = await tx.select({ id: routeSlugs.id }).from(routeSlugs).where(eq(routeSlugs.slug, input.slug)).limit(1);
+    if (reserved[0]) throw new Error("Este endereço já pertence a uma conta ou publicação.");
+    await tx.insert(accounts).values({ name: input.name, slug: input.slug, ownerUserId, status: "active" });
+    const created = await tx.select().from(accounts).where(eq(accounts.slug, input.slug)).limit(1);
+    if (!created[0]) throw new Error("Não foi possível criar a conta.");
+    await tx.insert(accountMembers).values({ accountId: created[0].id, userId: ownerUserId, role: "owner" });
+    await tx.insert(accountLicenses).values({ accountId: created[0].id, plan: input.plan ?? "starter", status: "trial", publicationLimit: input.publicationLimit ?? 1, seatLimit: input.seatLimit ?? 3 });
+    await tx.insert(routeSlugs).values({ slug: input.slug, kind: "account", accountId: created[0].id });
+    return created[0];
+  });
+}
+
+async function getOrCreateAccountForOwner(ownerUserId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const existing = await db.select().from(accounts).where(eq(accounts.ownerUserId, ownerUserId)).orderBy(asc(accounts.id)).limit(1);
+  if (existing[0]) return existing[0];
+  const owner = await db.select({ name: users.name }).from(users).where(eq(users.id, ownerUserId)).limit(1);
+  const account = await createAccount({ name: owner[0]?.name?.trim() || `Conta ${ownerUserId}`, slug: `conta-${ownerUserId}` }, ownerUserId);
+  return account;
+}
 
 export async function getPublicationBySlug(slug: string) {
   const db = await getDb();
@@ -200,15 +302,28 @@ export async function assignPublicationMemberRole(publicationId: number, email: 
   });
 }
 
-export async function createPublication(input: PublicationInput, ownerUserId: number) {
+export async function createPublication(input: PublicationInput, accountId: number, ownerUserId: number) {
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível no momento.");
-  await db.insert(publications).values({ ...input, logoUrl: input.logoUrl || null, coverImageUrl: input.coverImageUrl || null, customDomain: input.customDomain || null, theme: input.theme || null, ownerUserId });
-  const publication = await getPublicationBySlug(input.slug);
-  if (!publication) throw new Error("Não foi possível criar a publicação.");
-  await db.insert(publicationMembers).values({ publicationId: publication.id, userId: ownerUserId, role: "owner" });
-  await db.insert(siteNavigationItems).values(DEFAULT_NAVIGATION_ITEMS.map(item => ({ ...item, publicationId: publication.id })));
-  return publication;
+  return db.transaction(async tx => {
+    assertRootSlugIsAvailable(input.slug);
+    const [account, license, existingRoute, publicationCount] = await Promise.all([
+      tx.select().from(accounts).where(eq(accounts.id, accountId)).limit(1),
+      tx.select().from(accountLicenses).where(eq(accountLicenses.accountId, accountId)).limit(1),
+      tx.select({ id: routeSlugs.id }).from(routeSlugs).where(eq(routeSlugs.slug, input.slug)).limit(1),
+      tx.select({ total: count(publications.id) }).from(publications).where(eq(publications.accountId, accountId)),
+    ]);
+    if (!account[0] || account[0].status !== "active") throw new Error("A conta selecionada não está ativa.");
+    if (existingRoute[0]) throw new Error("Este endereço já pertence a uma conta ou publicação.");
+    if (license[0] && Number(publicationCount[0]?.total ?? 0) >= license[0].publicationLimit) throw new Error("O limite de publicações desta licença foi atingido.");
+    await tx.insert(publications).values({ ...input, accountId, logoUrl: input.logoUrl || null, coverImageUrl: input.coverImageUrl || null, customDomain: input.customDomain || null, theme: input.theme || null, ownerUserId });
+    const publication = await tx.select().from(publications).where(eq(publications.slug, input.slug)).limit(1);
+    if (!publication[0]) throw new Error("Não foi possível criar a publicação.");
+    await tx.insert(publicationMembers).values({ publicationId: publication[0].id, userId: ownerUserId, role: "owner" });
+    await tx.insert(siteNavigationItems).values(DEFAULT_NAVIGATION_ITEMS.map(item => ({ ...item, publicationId: publication[0].id })));
+    await tx.insert(routeSlugs).values({ slug: publication[0].slug, kind: "publication", publicationId: publication[0].id });
+    return publication[0];
+  });
 }
 
 /**
@@ -218,6 +333,7 @@ export async function createPublication(input: PublicationInput, ownerUserId: nu
 export async function ensureOCafePublicationForOwner(ownerUserId: number) {
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const account = await getOrCreateAccountForOwner(ownerUserId);
 
   return ensureOCafePublication({
     findBySlug: async (slug) => {
@@ -225,9 +341,10 @@ export async function ensureOCafePublicationForOwner(ownerUserId: number) {
       return result[0];
     },
     create: async (ownerId) => {
-      await db.insert(publications).values({ ...O_CAFE_PUBLICATION, ownerUserId: ownerId });
+      await db.insert(publications).values({ ...O_CAFE_PUBLICATION, accountId: account.id, ownerUserId: ownerId });
       const created = await db.select({ id: publications.id, ownerUserId: publications.ownerUserId }).from(publications).where(eq(publications.slug, O_CAFE_PUBLICATION.slug)).limit(1);
       if (!created[0]) throw new Error("Não foi possível inicializar O café que te dei.");
+      await db.insert(routeSlugs).values({ slug: O_CAFE_PUBLICATION.slug, kind: "publication", publicationId: created[0].id }).onDuplicateKeyUpdate({ set: { publicationId: created[0].id } });
       return created[0];
     },
     claimOwnership: async (publicationId, ownerId) => {

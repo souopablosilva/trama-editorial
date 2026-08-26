@@ -1,5 +1,7 @@
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { CanonicalPublicationRouteBridge } from "@/components/CanonicalPublicationRouteBridge";
+import { CanonicalPublicRouteBridge } from "@/components/CanonicalPublicRouteBridge";
 import NotFound from "@/pages/NotFound";
 import { lazy, Suspense } from "react";
 import { Redirect, Route, Switch } from "wouter";
@@ -39,6 +41,8 @@ const PublicationTags = lazy(() => import("./pages/PublicationTags"));
 const PublicationPathsAdmin = lazy(() => import("./pages/PublicationPathsAdmin"));
 const PublicationTemplates = lazy(() => import("./pages/PublicationTemplates"));
 const PublicationAdminEntry = lazy(() => import("./pages/PublicationAdminEntry"));
+const PlatformOperations = lazy(() => import("./pages/PlatformOperations"));
+const RootRouteEntry = lazy(() => import("./pages/RootRouteEntry"));
 const PublicationSchedule = lazy(() => import("./pages/PublicationSchedule"));
 const News = lazy(() => import("./pages/News"));
 const GuidesPage = lazy(() => import("./pages/SitePages").then(module => ({ default: module.GuidesPage })));
@@ -56,69 +60,40 @@ function Router() {
   return (
     <Switch>
       <Route path={"/"} component={TramaHome} />
-      <Route path={"/tutoriaisdeia"} component={Home} />
-      <Route path={"/tutoriaisdeia/news"} component={News} />
-      <Route path={"/tutoriaisdeia/guias"} component={GuidesPage} />
-      <Route path={"/tutoriaisdeia/workflows"} component={WorkflowLibrary} />
-      <Route path={"/tutoriaisdeia/trilhas"} component={LearningPathsPage} />
-      <Route path={"/tutoriaisdeia/trilhas/:slug"} component={LearningPathDetailPage} />
-      <Route path={"/tutoriaisdeia/topicos"} component={TopicsPage} />
-      <Route path={"/tutoriaisdeia/topicos/:category"} component={TopicDetailPage} />
-      <Route path={"/tutoriaisdeia/pro"} component={ProPage} />
-      <Route path={"/tutoriaisdeia/equipes"} component={TeamsPage} />
-      <Route path={"/tutoriaisdeia/biblioteca"} component={ReaderLibrary} />
-      <Route path={"/tutoriaisdeia/conteudo/:slug"} component={ContentDetail} />
-      <Route path={"/news"}><Redirect to="/tutoriaisdeia/news" /></Route>
-      <Route path={"/guias"}><Redirect to="/tutoriaisdeia/guias" /></Route>
-      <Route path={"/workflows"}><Redirect to="/tutoriaisdeia/workflows" /></Route>
-      <Route path={"/trilhas"}><Redirect to="/tutoriaisdeia/trilhas" /></Route>
-      <Route path={"/trilhas/:slug"}>{({ slug }) => <Redirect to={`/tutoriaisdeia/trilhas/${slug}`} />}</Route>
-      <Route path={"/topicos"}><Redirect to="/tutoriaisdeia/topicos" /></Route>
-      <Route path={"/topicos/:category"}>{({ category }) => <Redirect to={`/tutoriaisdeia/topicos/${category}`} />}</Route>
-      <Route path={"/pro"}><Redirect to="/tutoriaisdeia/pro" /></Route>
-      <Route path={"/equipes"}><Redirect to="/tutoriaisdeia/equipes" /></Route>
-      <Route path={"/biblioteca"}><Redirect to="/tutoriaisdeia/biblioteca" /></Route>
-      <Route path={"/conteudo/:slug"}>{({ slug }) => <Redirect to={`/tutoriaisdeia/conteudo/${slug}`} />}</Route>
       <Route path={"/preview/:previewId"} component={ContentPreview} />
-      <Route path={"/admin"} component={PublicationAdminEntry} />
+      <Route path={"/admin"} component={PlatformOperations} />
       <Route path={"/admin/editorial-legado"}><Redirect to="/admin" /></Route>
       <Route path={"/admin/trilhas"}><Redirect to="/admin" /></Route>
-      <Route path={"/p/:publicationSlug/admin"} component={PublicationWorkspace} />
-      <Route path={"/p/:publicationSlug/admin/conteudo"} component={PublicationContentManager} />
-      <Route path={"/p/:publicationSlug/admin/agenda"} component={PublicationSchedule} />
-      <Route path={"/p/:publicationSlug/admin/editor"} component={PublicationEditor} />
-      <Route path={"/p/:publicationSlug/admin/navegacao"} component={PublicationNavigation} />
-      <Route path={"/p/:publicationSlug/admin/configuracoes"} component={PublicationSettings} />
-      <Route path={"/p/:publicationSlug/admin/trilhas"} component={PublicationPathsAdmin} />
-      <Route path={"/p/:publicationSlug/admin/templates"} component={PublicationTemplates} />
-      <Route path={"/p/:publicationSlug/admin/audiencia"} component={PublicationAudience} />
-      <Route path={"/p/:publicationSlug/admin/analytics"} component={PublicationAnalytics} />
-      <Route path={"/p/:publicationSlug/admin/acesso"} component={PublicationAccess} />
-      <Route path={"/p/:publicationSlug/admin/historico"} component={PublicationAudit} />
-      <Route path={"/p/:publicationSlug/admin/saude"} component={PublicationHealth} />
-      <Route path={"/p/:publicationSlug/admin/exportar"} component={PublicationExport} />
-      <Route path={"/p/:publicationSlug/admin/audiencia/relatorio"} component={PublicationAudienceReport} />
-      <Route path={"/p/:publicationSlug/admin/equipe"} component={PublicationTeam} />
-      <Route path={"/p/:publicationSlug/admin/autoras"} component={PublicationAuthorProfiles} />
-      <Route path={"/p/:publicationSlug/preferencias"} component={ReaderNewsletterPreferences} />
-      <Route path={"/p/:publicationSlug/biblioteca"} component={ReaderLibrary} />
-      <Route path={"/p/:publicationSlug/conta"} component={ReaderAccount} />
-      <Route path={"/p/:publicationSlug/pro"} component={PublicationOffers} />
-      <Route path={"/p/:publicationSlug/arquivo"} component={PublicationArchive} />
-      <Route path={"/p/:publicationSlug/autora/:authorUserId"} component={PublicationAuthorArchive} />
-      <Route path={"/p/:publicationSlug/tags/:tagSlug"} component={PublicationTagArchive} />
-      <Route path={"/p/:publicationSlug/admin/integracoes"} component={PublicationIntegrations} />
-      <Route path={"/p/:publicationSlug/admin/tags"} component={PublicationTags} />
-      <Route path={"/p/:publicationSlug/conteudo/:slug"} component={PublicationContentDetail} />
-      <Route path={"/p/:publicationSlug/busca"} component={PublicationSearch} />
-      <Route path={"/p/:publicationSlug/trilhas"} component={PublicationLearningPaths} />
-      <Route path={"/p/:publicationSlug"} component={PublicationPublic} />
-      <Route path={"/admin/publicacoes"}><Redirect to="/admin" /></Route>
-      <Route path={"/admin/publicacoes/:publicationSlug/editor"}>{({ publicationSlug }) => <Redirect to={`/p/${publicationSlug}/admin/editor`} />}</Route>
-      <Route path={"/admin/publicacoes/:publicationSlug/navegacao"}>{({ publicationSlug }) => <Redirect to={`/p/${publicationSlug}/admin/navegacao`} />}</Route>
-      <Route path={"/admin/publicacoes/:publicationSlug/configuracoes"}>{({ publicationSlug }) => <Redirect to={`/p/${publicationSlug}/admin/configuracoes`} />}</Route>
-      <Route path={"/admin/publicacoes/:publicationSlug/trilhas"}>{({ publicationSlug }) => <Redirect to={`/p/${publicationSlug}/admin/trilhas`} />}</Route>
-      <Route path={"/admin/publicacoes/:publicationSlug"}>{({ publicationSlug }) => <Redirect to={`/p/${publicationSlug}/admin`} />}</Route>
+      <Route path={"/:accountSlug/:publicationSlug/admin"} component={PublicationWorkspace} />
+      <Route path={"/:accountSlug/:publicationSlug/admin/conteudo"}>{({ accountSlug, publicationSlug }) => <CanonicalPublicationRouteBridge accountSlug={accountSlug} publicationSlug={publicationSlug}><PublicationContentManager /></CanonicalPublicationRouteBridge>}</Route>
+      <Route path={"/:accountSlug/:publicationSlug/admin/agenda"}>{({ accountSlug, publicationSlug }) => <CanonicalPublicationRouteBridge accountSlug={accountSlug} publicationSlug={publicationSlug}><PublicationSchedule /></CanonicalPublicationRouteBridge>}</Route>
+      <Route path={"/:accountSlug/:publicationSlug/admin/editor"}>{({ accountSlug, publicationSlug }) => <CanonicalPublicationRouteBridge accountSlug={accountSlug} publicationSlug={publicationSlug}><PublicationEditor /></CanonicalPublicationRouteBridge>}</Route>
+      <Route path={"/:accountSlug/:publicationSlug/admin/navegacao"}>{({ accountSlug, publicationSlug }) => <CanonicalPublicationRouteBridge accountSlug={accountSlug} publicationSlug={publicationSlug}><PublicationNavigation /></CanonicalPublicationRouteBridge>}</Route>
+      <Route path={"/:accountSlug/:publicationSlug/admin/configuracoes"}>{({ accountSlug, publicationSlug }) => <CanonicalPublicationRouteBridge accountSlug={accountSlug} publicationSlug={publicationSlug}><PublicationSettings /></CanonicalPublicationRouteBridge>}</Route>
+      <Route path={"/:accountSlug/:publicationSlug/admin/trilhas"}>{({ accountSlug, publicationSlug }) => <CanonicalPublicationRouteBridge accountSlug={accountSlug} publicationSlug={publicationSlug}><PublicationPathsAdmin /></CanonicalPublicationRouteBridge>}</Route>
+      <Route path={"/:accountSlug/:publicationSlug/admin/templates"}>{({ accountSlug, publicationSlug }) => <CanonicalPublicationRouteBridge accountSlug={accountSlug} publicationSlug={publicationSlug}><PublicationTemplates /></CanonicalPublicationRouteBridge>}</Route>
+      <Route path={"/:accountSlug/:publicationSlug/admin/audiencia/relatorio"}>{({ accountSlug, publicationSlug }) => <CanonicalPublicationRouteBridge accountSlug={accountSlug} publicationSlug={publicationSlug}><PublicationAudienceReport /></CanonicalPublicationRouteBridge>}</Route>
+      <Route path={"/:accountSlug/:publicationSlug/admin/audiencia"}>{({ accountSlug, publicationSlug }) => <CanonicalPublicationRouteBridge accountSlug={accountSlug} publicationSlug={publicationSlug}><PublicationAudience /></CanonicalPublicationRouteBridge>}</Route>
+      <Route path={"/:accountSlug/:publicationSlug/admin/analytics"}>{({ accountSlug, publicationSlug }) => <CanonicalPublicationRouteBridge accountSlug={accountSlug} publicationSlug={publicationSlug}><PublicationAnalytics /></CanonicalPublicationRouteBridge>}</Route>
+      <Route path={"/:accountSlug/:publicationSlug/admin/acesso"}>{({ accountSlug, publicationSlug }) => <CanonicalPublicationRouteBridge accountSlug={accountSlug} publicationSlug={publicationSlug}><PublicationAccess /></CanonicalPublicationRouteBridge>}</Route>
+      <Route path={"/:accountSlug/:publicationSlug/admin/historico"}>{({ accountSlug, publicationSlug }) => <CanonicalPublicationRouteBridge accountSlug={accountSlug} publicationSlug={publicationSlug}><PublicationAudit /></CanonicalPublicationRouteBridge>}</Route>
+      <Route path={"/:accountSlug/:publicationSlug/admin/saude"}>{({ accountSlug, publicationSlug }) => <CanonicalPublicationRouteBridge accountSlug={accountSlug} publicationSlug={publicationSlug}><PublicationHealth /></CanonicalPublicationRouteBridge>}</Route>
+      <Route path={"/:accountSlug/:publicationSlug/admin/exportar"}>{({ accountSlug, publicationSlug }) => <CanonicalPublicationRouteBridge accountSlug={accountSlug} publicationSlug={publicationSlug}><PublicationExport /></CanonicalPublicationRouteBridge>}</Route>
+      <Route path={"/:accountSlug/:publicationSlug/admin/equipe"}>{({ accountSlug, publicationSlug }) => <CanonicalPublicationRouteBridge accountSlug={accountSlug} publicationSlug={publicationSlug}><PublicationTeam /></CanonicalPublicationRouteBridge>}</Route>
+      <Route path={"/:accountSlug/:publicationSlug/admin/autoras"}>{({ accountSlug, publicationSlug }) => <CanonicalPublicationRouteBridge accountSlug={accountSlug} publicationSlug={publicationSlug}><PublicationAuthorProfiles /></CanonicalPublicationRouteBridge>}</Route>
+      <Route path={"/:accountSlug/:publicationSlug/admin/integracoes"}>{({ accountSlug, publicationSlug }) => <CanonicalPublicationRouteBridge accountSlug={accountSlug} publicationSlug={publicationSlug}><PublicationIntegrations /></CanonicalPublicationRouteBridge>}</Route>
+      <Route path={"/:accountSlug/:publicationSlug/admin/tags"}>{({ accountSlug, publicationSlug }) => <CanonicalPublicationRouteBridge accountSlug={accountSlug} publicationSlug={publicationSlug}><PublicationTags /></CanonicalPublicationRouteBridge>}</Route>
+      <Route path={"/:publicationSlug/preferencias"}>{({ publicationSlug }) => <CanonicalPublicRouteBridge publicationSlug={publicationSlug}><ReaderNewsletterPreferences /></CanonicalPublicRouteBridge>}</Route>
+      <Route path={"/:publicationSlug/biblioteca"}>{({ publicationSlug }) => <CanonicalPublicRouteBridge publicationSlug={publicationSlug}><ReaderLibrary /></CanonicalPublicRouteBridge>}</Route>
+      <Route path={"/:publicationSlug/conta"}>{({ publicationSlug }) => <CanonicalPublicRouteBridge publicationSlug={publicationSlug}><ReaderAccount /></CanonicalPublicRouteBridge>}</Route>
+      <Route path={"/:publicationSlug/pro"}>{({ publicationSlug }) => <CanonicalPublicRouteBridge publicationSlug={publicationSlug}><PublicationOffers /></CanonicalPublicRouteBridge>}</Route>
+      <Route path={"/:publicationSlug/arquivo"}>{({ publicationSlug }) => <CanonicalPublicRouteBridge publicationSlug={publicationSlug}><PublicationArchive /></CanonicalPublicRouteBridge>}</Route>
+      <Route path={"/:publicationSlug/autora/:authorUserId"}>{({ publicationSlug }) => <CanonicalPublicRouteBridge publicationSlug={publicationSlug}><PublicationAuthorArchive /></CanonicalPublicRouteBridge>}</Route>
+      <Route path={"/:publicationSlug/tags/:tagSlug"}>{({ publicationSlug }) => <CanonicalPublicRouteBridge publicationSlug={publicationSlug}><PublicationTagArchive /></CanonicalPublicRouteBridge>}</Route>
+      <Route path={"/:publicationSlug/conteudo/:slug"}>{({ publicationSlug }) => <CanonicalPublicRouteBridge publicationSlug={publicationSlug}><PublicationContentDetail /></CanonicalPublicRouteBridge>}</Route>
+      <Route path={"/:publicationSlug/busca"}>{({ publicationSlug }) => <CanonicalPublicRouteBridge publicationSlug={publicationSlug}><PublicationSearch /></CanonicalPublicRouteBridge>}</Route>
+      <Route path={"/:publicationSlug/trilhas"}>{({ publicationSlug }) => <CanonicalPublicRouteBridge publicationSlug={publicationSlug}><PublicationLearningPaths /></CanonicalPublicRouteBridge>}</Route>
+      <Route path={"/:rootSlug"} component={RootRouteEntry} />
       <Route path={"/404"} component={NotFound} />
       {/* Final fallback route */}
       <Route component={NotFound} />

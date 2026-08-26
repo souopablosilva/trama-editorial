@@ -300,3 +300,9 @@
 - [x] Transformar a entrada administrativa em um seletor de publicações da conta, antes de abrir o workspace contextual.
 - [x] Tornar visível no portfólio administrativo que cada publicação mantém conteúdo, audiência, agenda, identidade e permissões isoladas.
 - [x] Cobrir com testes o redirecionamento do seletor de portfólio para o workspace da publicação escolhida.
+- [x] Pesquisar referências de operação SaaS para definir a central administrativa global do Trama.
+- [x] Modelar contas de clientes, licenças e vínculo explícito entre cada conta e suas publicações.
+- [x] Criar em `/admin` a operação global do Trama para visualizar contas, licenças e publicações de clientes.
+- [x] Criar em `/:conta` o portfólio administrativo contextual da conta, com sua lista isolada de blogs.
+- [x] Migrar a experiência pública para `/:blog` e definir uma política segura para colisões entre slugs de contas e publicações.
+- [x] Remover rotas legadas somente após criar os equivalentes e cobrir as novas navegações em testes automatizados.

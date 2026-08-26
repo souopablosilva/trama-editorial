@@ -3,6 +3,13 @@ import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 
 const dbMocks = vi.hoisted(() => ({
+  createAccount: vi.fn(),
+  getAccountBySlug: vi.fn(),
+  getAccountMembership: vi.fn(),
+  listAccountPublications: vi.fn(),
+  listAccountsForUser: vi.fn(),
+  listPlatformAccounts: vi.fn(),
+  resolveRootRoute: vi.fn(),
   getPublicationBySlug: vi.fn(),
   getPublicationMembership: vi.fn(),
   createPublicationContentItem: vi.fn(),

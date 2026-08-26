@@ -25,9 +25,55 @@ export const users = mysqlTable("users", {
 export type User = typeof users.$inferSelect;
 export type InsertUser = typeof users.$inferInsert;
 
+/** A customer account is the commercial and administrative umbrella for one or more independent publications. */
+export const accounts = mysqlTable("accounts", {
+  id: int("id").autoincrement().primaryKey(),
+  name: varchar("name", { length: 160 }).notNull(),
+  slug: varchar("slug", { length: 120 }).notNull().unique(),
+  status: mysqlEnum("status", ["active", "suspended", "archived"]).default("active").notNull(),
+  ownerUserId: int("ownerUserId"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+/** Account roles govern a customer's portfolio, license and team, separately from editorial publication roles. */
+export const accountMembers = mysqlTable("accountMembers", {
+  id: int("id").autoincrement().primaryKey(),
+  accountId: int("accountId").notNull(),
+  userId: int("userId").notNull(),
+  role: mysqlEnum("role", ["owner", "admin", "member"]).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, (table) => [uniqueIndex("account_members_account_user_unique").on(table.accountId, table.userId), index("account_members_user_idx").on(table.userId)]);
+
+/** One administrative license per account. Payment providers can update it later without changing editorial ownership. */
+export const accountLicenses = mysqlTable("accountLicenses", {
+  id: int("id").autoincrement().primaryKey(),
+  accountId: int("accountId").notNull(),
+  plan: mysqlEnum("plan", ["starter", "studio", "enterprise"]).default("starter").notNull(),
+  status: mysqlEnum("status", ["trial", "active", "past_due", "suspended", "canceled"]).default("trial").notNull(),
+  publicationLimit: int("publicationLimit").default(1).notNull(),
+  seatLimit: int("seatLimit").default(3).notNull(),
+  currentPeriodEndsAt: timestamp("currentPeriodEndsAt"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, (table) => [uniqueIndex("account_licenses_account_unique").on(table.accountId), index("account_licenses_status_idx").on(table.status)]);
+
+/** Global route reservation makes account and publication slugs unambiguous at the site root. */
+export const routeSlugs = mysqlTable("routeSlugs", {
+  id: int("id").autoincrement().primaryKey(),
+  slug: varchar("slug", { length: 120 }).notNull().unique(),
+  kind: mysqlEnum("kind", ["account", "publication"]).notNull(),
+  accountId: int("accountId"),
+  publicationId: int("publicationId"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, (table) => [index("route_slugs_kind_account_idx").on(table.kind, table.accountId), index("route_slugs_kind_publication_idx").on(table.kind, table.publicationId)]);
+
 /** Independent publication/portal hosted by the shared editorial platform. */
 export const publications = mysqlTable("publications", {
   id: int("id").autoincrement().primaryKey(),
+  /** Every independent publication belongs to exactly one customer account. */
+  accountId: int("accountId").notNull(),
   name: varchar("name", { length: 160 }).notNull(),
   slug: varchar("slug", { length: 120 }).notNull().unique(),
   description: text("description").notNull(),
@@ -398,3 +444,6 @@ export type ContentTag = typeof contentTags.$inferSelect;
 export type SiteNavigationItem = typeof siteNavigationItems.$inferSelect;
 export type Publication = typeof publications.$inferSelect;
 export type PublicationMember = typeof publicationMembers.$inferSelect;
+export type Account = typeof accounts.$inferSelect;
+export type AccountMember = typeof accountMembers.$inferSelect;
+export type AccountLicense = typeof accountLicenses.$inferSelect;

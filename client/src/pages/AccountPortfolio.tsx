@@ -25,6 +25,7 @@ export default function AccountPortfolio() {
   const utils = trpc.useUtils();
   const canManagePortfolio = Boolean(isAuthenticated && user?.role === "admin");
   const publications = trpc.publications.mine.useQuery(undefined, { enabled: canManagePortfolio });
+  const accounts = trpc.accounts.mine.useQuery(undefined, { enabled: canManagePortfolio });
   const [draft, setDraft] = useState<PublicationDraft>(emptyDraft);
   const create = trpc.publications.create.useMutation({
     onSuccess: publication => {
@@ -38,7 +39,12 @@ export default function AccountPortfolio() {
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    create.mutate({ ...draft, logoUrl: draft.logoUrl || null, coverImageUrl: draft.coverImageUrl || null, theme: draft.theme || null });
+    const accountSlug = accounts.data?.[0]?.account.slug;
+    if (!accountSlug) {
+      toast.error("Selecione uma conta antes de criar uma publicação.");
+      return;
+    }
+    create.mutate({ accountSlug, publication: { ...draft, logoUrl: draft.logoUrl || null, coverImageUrl: draft.coverImageUrl || null, theme: draft.theme || null } });
   };
 
   if (loading) return <div className="min-h-screen bg-[#F3F5F7]" />;

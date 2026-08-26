@@ -1,6 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const dbMocks = vi.hoisted(() => ({
+  createAccount: vi.fn(),
+  createPublication: vi.fn(),
+  getAccountBySlug: vi.fn(),
+  getAccountMembership: vi.fn(),
+  listAccountPublications: vi.fn(),
+  listAccountsForUser: vi.fn(),
+  listPlatformAccounts: vi.fn(),
+  resolveRootRoute: vi.fn(),
   getPublicationMembership: vi.fn(),
   getPublicationBySlug: vi.fn(),
   getPublicationByCustomDomain: vi.fn(),
@@ -411,5 +419,30 @@ describe("paridade administrativa contextual", () => {
 
     expect(dbMocks.getPublicationContentBySlug).toHaveBeenCalledWith(1, "novo-guia", 7, true);
     expect(dbMocks.getPublicationAuthor).toHaveBeenCalledWith(1, 7);
+  });
+
+  it("separa a operação global do Trama do portfólio autorizado de uma conta", async () => {
+    dbMocks.listPlatformAccounts.mockResolvedValue([{ account: { id: 14, slug: "pablo-silva", name: "Pablo Silva", status: "active" }, license: { plan: "studio", status: "trial", publicationLimit: 10 }, publicationCount: 2, memberCount: 1 }]);
+    dbMocks.getAccountBySlug.mockResolvedValue({ id: 14, slug: "pablo-silva", name: "Pablo Silva", status: "active" });
+    dbMocks.getAccountMembership.mockResolvedValue({ role: "owner" });
+    dbMocks.listAccountPublications.mockResolvedValue([{ id: 1, accountId: 14, slug: "tutoriais-de-ia" }]);
+
+    const platform = appRouter.createCaller(context());
+    const account = appRouter.createCaller({ ...context(), user: { id: 42, role: "user" } } as any);
+
+    await expect(platform.platform.accounts()).resolves.toHaveLength(1);
+    await expect(account.accounts.getBySlug({ accountSlug: "pablo-silva" })).resolves.toMatchObject({ account: { id: 14 }, role: "owner", publications: [{ accountId: 14 }] });
+    expect(dbMocks.listPlatformAccounts).toHaveBeenCalledOnce();
+    expect(dbMocks.listAccountPublications).toHaveBeenCalledWith(14);
+  });
+
+  it("cria uma publicação somente na conta cuja administradora foi autorizada", async () => {
+    dbMocks.getAccountBySlug.mockResolvedValue({ id: 14, slug: "pablo-silva", name: "Pablo Silva", status: "active" });
+    dbMocks.getAccountMembership.mockResolvedValue({ role: "admin" });
+    dbMocks.createPublication.mockResolvedValue({ id: 44, accountId: 14, slug: "nova-publicacao" });
+    const caller = appRouter.createCaller({ ...context(), user: { id: 42, role: "user" } } as any);
+
+    await expect(caller.publications.create({ accountSlug: "pablo-silva", publication: { name: "Nova publicação", slug: "nova-publicacao", description: "Uma publicação independente dentro da conta." } })).resolves.toMatchObject({ accountId: 14, slug: "nova-publicacao" });
+    expect(dbMocks.createPublication).toHaveBeenCalledWith(expect.objectContaining({ slug: "nova-publicacao" }), 14, 42);
   });
 });

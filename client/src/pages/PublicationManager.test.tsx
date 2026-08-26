@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   create: vi.fn(),
   invalidate: vi.fn(),
   publications: { data: [{ publication: { id: 30001, slug: "o-cafe-que-te-dei", name: "O café que te dei", description: "Caderno de campo." }, role: "owner" }], isLoading: false },
+  accounts: { data: [{ account: { id: 1, slug: "pablo-silva", name: "Pablo Silva" }, role: "owner" }], isLoading: false },
 }));
 
 vi.mock("@/_core/hooks/useAuth", () => ({ useAuth: () => ({ user: { role: "admin" }, loading: false, isAuthenticated: true }) }));
@@ -18,6 +19,7 @@ vi.mock("@/lib/trpc", () => ({
       mine: { useQuery: () => mocks.publications },
       create: { useMutation: () => ({ mutate: mocks.create, isPending: false }) },
     },
+    accounts: { mine: { useQuery: () => mocks.accounts } },
   },
 }));
 

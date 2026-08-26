@@ -13,6 +13,7 @@ import {
   createContentRevision,
   createEditorialNote,
   createContentTag,
+  createAccount,
   createPublicationContentTag,
   createPublication,
   createPublicationAudienceSegment,
@@ -31,6 +32,9 @@ import {
   getPublicationAuthor,
   getPublicationByCustomDomain,
   getPublicationBySlug,
+  getAccountBySlug,
+  getAccountMembership,
+  resolveRootRoute,
   getPublicationMembership,
   getPublicationContentBySlug,
   getPublicationContentAccessPreview,
@@ -109,6 +113,9 @@ import {
   importPublicationEditorialPackage,
   getPublicationAuthorArchive,
   listPublicationAuthorProfiles,
+  listAccountPublications,
+  listAccountsForUser,
+  listPlatformAccounts,
   upsertPublicationAuthorProfile,
   listPublicationApiKeys,
   createPublicationApiKey,
@@ -122,6 +129,7 @@ import { storagePut } from "./storage";
 
 const emailSchema = z.string().trim().toLowerCase().email("Informe um e-mail válido.");
 const publicationSlugSchema = z.string().trim().min(1).max(120);
+const accountSlugSchema = z.string().trim().toLowerCase().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Use apenas letras, números e hífens no endereço da conta.").max(120);
 const newsletterPreferenceSchema = z.object({
   topic: z.string().trim().min(2).max(100),
   frequency: z.enum(["weekly", "important", "all"]),
@@ -306,6 +314,12 @@ async function requirePublicationRole(userId: number, publicationSlug: string, a
   return membership;
 }
 
+async function requireAccountRole(userId: number, accountSlug: string, allowed: Array<"owner" | "admin" | "member">) {
+  const membership = await getAccountMembership(accountSlug, userId);
+  if (!membership || !allowed.includes(membership.role)) throw new Error("Você não tem permissão para operar esta conta.");
+  return membership;
+}
+
 async function createPublicationSchedule(contentId: number, scheduledFor: Date, cookieHeader: string | undefined) {
   const sessionToken = parseCookie(cookieHeader ?? "")[COOKIE_NAME] ?? "";
   const job = await createHeartbeatJob({
@@ -342,6 +356,23 @@ export const appRouter = router({
         success: true,
       } as const;
     }),
+  }),
+  platform: router({
+    accounts: adminProcedure.query(() => listPlatformAccounts()),
+  }),
+  accounts: router({
+    mine: protectedProcedure.query(({ ctx }) => listAccountsForUser(ctx.user.id)),
+    getBySlug: protectedProcedure.input(z.object({ accountSlug: accountSlugSchema })).query(async ({ ctx, input }) => {
+      const account = await getAccountBySlug(input.accountSlug);
+      if (!account) return undefined;
+      const membership = await getAccountMembership(input.accountSlug, ctx.user.id);
+      if (ctx.user.role !== "admin" && !membership) throw new Error("Você não tem acesso a esta conta.");
+      return { account, role: membership?.role ?? null, publications: await listAccountPublications(account.id) };
+    }),
+    create: adminProcedure.input(z.object({ name: z.string().trim().min(2).max(160), slug: accountSlugSchema, plan: z.enum(["starter", "studio", "enterprise"]).optional(), publicationLimit: z.number().int().min(1).max(1000).optional(), seatLimit: z.number().int().min(1).max(10000).optional() })).mutation(({ ctx, input }) => createAccount(input, ctx.user.id)),
+  }),
+  routes: router({
+    resolveRoot: publicProcedure.input(z.object({ slug: z.string().trim().toLowerCase().min(1).max(120) })).query(({ input }) => resolveRootRoute(input.slug)),
   }),
   newsletter: router({
     subscribe: publicProcedure
@@ -569,7 +600,12 @@ export const appRouter = router({
       await createPublicationAdminAuditEvent({ publicationId: publication.id, actorUserId: ctx.user.id, action: "author_profile.update", entityType: "author_profile", entityId: input.profile.userId, summary: `Perfil editorial atualizado para ${profile?.name ?? "autora"}.` });
       return profile;
     }),
-    create: adminProcedure.input(publicationInputSchema).mutation(({ ctx, input }) => createPublication(input, ctx.user.id)),
+    create: protectedProcedure.input(z.object({ accountSlug: accountSlugSchema, publication: publicationInputSchema })).mutation(async ({ ctx, input }) => {
+      const account = await getAccountBySlug(input.accountSlug);
+      if (!account) throw new Error("Conta não encontrada.");
+      if (ctx.user.role !== "admin") await requireAccountRole(ctx.user.id, input.accountSlug, ["owner", "admin"]);
+      return createPublication(input.publication, account.id, ctx.user.id);
+    }),
     update: adminProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(120), publication: publicationInputSchema.omit({ slug: true }) })).mutation(async ({ ctx, input }) => {
       await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner"]);
       const publication = await getPublicationBySlug(input.publicationSlug);

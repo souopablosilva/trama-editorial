@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const dbMocks = vi.hoisted(() => ({ getPublicationBySlug: vi.fn() }));
+const dbMocks = vi.hoisted(() => ({ getPublicationBySlug: vi.fn(), createAccount: vi.fn(), getAccountBySlug: vi.fn(), getAccountMembership: vi.fn(), listAccountPublications: vi.fn(), listAccountsForUser: vi.fn(), listPlatformAccounts: vi.fn(), resolveRootRoute: vi.fn() }));
 vi.mock("./db", () => dbMocks);
 
 import { appRouter } from "./routers";
