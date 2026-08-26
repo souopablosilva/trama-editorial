@@ -28,10 +28,11 @@ describe("PublicationExport", () => {
   });
 
   it("explica que templates inéditos entram sem sobrescrever os existentes e bloqueia conflitos", () => {
-    mocks.preview.data = { incomingCount: 1, newCount: 1, conflicts: [], incomingTemplates: 2, newTemplates: 1, templateConflicts: [{ title: "Guia de abertura" }] };
+    mocks.preview.data = { incomingCount: 1, newCount: 1, conflicts: [], incomingTemplates: 2, newTemplates: 1, templateConflicts: [{ title: "Guia de abertura" }], incomingTags: 2, newTags: 1, tagConflicts: [{ name: "IA aplicada" }] };
     render(<PublicationExport />);
     expect(screen.getByText("1 template(s)")).toBeInTheDocument();
     expect(screen.getByText(/Guia de abertura/)).toBeInTheDocument();
+    expect(screen.getByText(/IA aplicada/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Importar pacote" })).not.toBeInTheDocument();
   });
 });

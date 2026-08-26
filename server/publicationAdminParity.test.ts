@@ -100,8 +100,8 @@ describe("paridade administrativa contextual", () => {
     dbMocks.exportPublicationEditorialData.mockResolvedValue({ format: "trama-editorial-export/v1", publication: { slug: "tutoriais-de-ia" }, content: [], templates: [], tags: [], navigation: [], paths: [], relations: [] });
     dbMocks.listPublicationMembers.mockResolvedValue([{ member: { id: 3, publicationId: 1, userId: 9, role: "editor" }, user: { id: 9, name: "Editora", email: "editora@trama.example" } }]);
     dbMocks.assignPublicationMemberRole.mockResolvedValue({ user: { id: 9, name: "Editora", email: "editora@trama.example" }, role: "editor" });
-    dbMocks.previewPublicationEditorialImport.mockResolvedValue({ incomingCount: 1, newCount: 1, conflicts: [], incomingTemplates: 1, newTemplates: 1, templateConflicts: [] });
-    dbMocks.importPublicationEditorialPackage.mockResolvedValue({ importedCount: 1, importedTemplateCount: 1, status: "draft" });
+    dbMocks.previewPublicationEditorialImport.mockResolvedValue({ incomingCount: 1, newCount: 1, conflicts: [], incomingTemplates: 1, newTemplates: 1, templateConflicts: [], incomingTags: 1, newTags: 1, tagConflicts: [] });
+    dbMocks.importPublicationEditorialPackage.mockResolvedValue({ importedCount: 1, importedTemplateCount: 1, importedTagCount: 1, status: "draft" });
     dbMocks.getPublicationAuthorArchive.mockResolvedValue({ author: { id: 7, name: "Autora contextual", role: "author" }, content: [{ id: 9, publicationId: 1, title: "Texto contextual", slug: "texto-contextual", status: "published" }] });
     dbMocks.listPublicationAuthorProfiles.mockResolvedValue([{ userId: 7, name: "Autora contextual", role: "author", headline: "Perfil no blog", bio: null, avatarUrl: null, websiteUrl: null, socialUrl: null }]);
     dbMocks.upsertPublicationAuthorProfile.mockResolvedValue({ id: 7, name: "Autora contextual", role: "author", headline: "Perfil no blog" });
@@ -368,12 +368,12 @@ describe("paridade administrativa contextual", () => {
 
   it("pré-visualiza e importa conteúdo e templates somente no blog selecionado", async () => {
     const caller = appRouter.createCaller(context());
-    const packageJson = JSON.stringify({ format: "trama-editorial-export/v1", content: [{ type: "guide", title: "Guia importado de IA", slug: "guia-importado-de-ia", summary: "Resumo editorial detalhado para validar a importação.", body: "Corpo editorial suficientemente detalhado para validar a importação segura.", category: "IA", tools: "ChatGPT", level: "Inicial", duration: "10 min", artifact: "Checklist", featured: false }], templates: [{ title: "Modelo de guia", description: "Estrutura inicial de guia.", contentType: "guide", snapshot: "{\"title\":\"Estrutura\"}" }] });
+    const packageJson = JSON.stringify({ format: "trama-editorial-export/v1", content: [{ type: "guide", title: "Guia importado de IA", slug: "guia-importado-de-ia", summary: "Resumo editorial detalhado para validar a importação.", body: "Corpo editorial suficientemente detalhado para validar a importação segura.", category: "IA", tools: "ChatGPT", level: "Inicial", duration: "10 min", artifact: "Checklist", featured: false }], templates: [{ title: "Modelo de guia", description: "Estrutura inicial de guia.", contentType: "guide", snapshot: "{\"title\":\"Estrutura\"}" }], tags: [{ name: "IA aplicada", group: "Tema" }] });
 
-    await expect(caller.publications.previewEditorialImport({ publicationSlug: "tutoriais-de-ia", packageJson })).resolves.toMatchObject({ newCount: 1, newTemplates: 1 });
-    await expect(caller.publications.applyEditorialImport({ publicationSlug: "tutoriais-de-ia", packageJson })).resolves.toMatchObject({ status: "draft", importedTemplateCount: 1 });
-    expect(dbMocks.previewPublicationEditorialImport).toHaveBeenCalledWith(1, expect.objectContaining({ content: [expect.objectContaining({ slug: "guia-importado-de-ia", status: "draft" })], templates: [expect.objectContaining({ title: "Modelo de guia" })] }));
-    expect(dbMocks.importPublicationEditorialPackage).toHaveBeenCalledWith(1, expect.any(Number), expect.objectContaining({ content: [expect.objectContaining({ slug: "guia-importado-de-ia", status: "draft" })], templates: [expect.objectContaining({ title: "Modelo de guia" })] }));
+    await expect(caller.publications.previewEditorialImport({ publicationSlug: "tutoriais-de-ia", packageJson })).resolves.toMatchObject({ newCount: 1, newTemplates: 1, newTags: 1 });
+    await expect(caller.publications.applyEditorialImport({ publicationSlug: "tutoriais-de-ia", packageJson })).resolves.toMatchObject({ status: "draft", importedTemplateCount: 1, importedTagCount: 1 });
+    expect(dbMocks.previewPublicationEditorialImport).toHaveBeenCalledWith(1, expect.objectContaining({ content: [expect.objectContaining({ slug: "guia-importado-de-ia", status: "draft" })], templates: [expect.objectContaining({ title: "Modelo de guia" })], tags: [expect.objectContaining({ name: "IA aplicada", group: "Tema" })] }));
+    expect(dbMocks.importPublicationEditorialPackage).toHaveBeenCalledWith(1, expect.any(Number), expect.objectContaining({ content: [expect.objectContaining({ slug: "guia-importado-de-ia", status: "draft" })], templates: [expect.objectContaining({ title: "Modelo de guia" })], tags: [expect.objectContaining({ name: "IA aplicada", group: "Tema" })] }));
   });
 
   it("retorna o arquivo de autora somente quando ela pertence à publicação selecionada", async () => {

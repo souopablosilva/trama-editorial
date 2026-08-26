@@ -689,7 +689,7 @@ export async function exportPublicationEditorialData(publication: { id: number; 
     publication: { name: publication.name, slug: publication.slug, description: publication.description, logoUrl: publication.logoUrl ?? null, coverImageUrl: publication.coverImageUrl ?? null, theme: publication.theme ?? null },
     content: content.map(({ id: _id, publicationId: _publicationId, authorUserId: _authorUserId, publishedAt: _publishedAt, createdAt: _createdAt, updatedAt: _updatedAt, scheduleCronTaskUid: _scheduleCronTaskUid, ...item }) => item),
     templates: templates.map(({ id: _id, publicationId: _publicationId, createdByUserId: _createdByUserId, createdAt: _createdAt, updatedAt: _updatedAt, ...template }) => template),
-    tags: tags.map(({ id: _id, publicationId: _publicationId, ...tag }) => tag),
+    tags: tags.map(({ id: _id, publicationId: _publicationId, createdAt: _createdAt, updatedAt: _updatedAt, ...tag }) => tag),
     navigation: navigation.map(({ id: _id, publicationId: _publicationId, ...item }) => item),
     paths: paths.map(({ id: _id, publicationId: _publicationId, ...path }) => path),
     relations,
@@ -995,9 +995,15 @@ export type EditorialTemplateImport = {
   snapshot: string;
 };
 
+export type EditorialTagImport = {
+  name: string;
+  group: string;
+};
+
 export type EditorialImportPackage = {
   content: ContentInput[];
   templates: EditorialTemplateImport[];
+  tags: EditorialTagImport[];
 };
 
 const normalizeImportedTemplateTitle = (title: string) => title.normalize("NFKC").trim().replace(/\s+/g, " ").toLocaleLowerCase("pt-BR");
@@ -1007,18 +1013,31 @@ function assertDistinctImportedTemplateTitles(templates: EditorialTemplateImport
   if (new Set(normalizedTitles).size !== normalizedTitles.length) throw new Error("O pacote contém títulos de template duplicados.");
 }
 
+const normalizeImportedTagName = (name: string) => name.normalize("NFKC").trim().replace(/\s+/g, " ").toLocaleLowerCase("pt-BR");
+
+function assertDistinctImportedTags(tags: EditorialTagImport[]) {
+  const normalizedNames = tags.map((tag) => normalizeImportedTagName(tag.name));
+  const slugs = tags.map((tag) => tagSlug(tag.name));
+  if (new Set(normalizedNames).size !== normalizedNames.length || new Set(slugs).size !== slugs.length) throw new Error("O pacote contém nomes ou slugs de tag duplicados.");
+}
+
 export async function previewPublicationEditorialImport(publicationId: number, packageData: EditorialImportPackage) {
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível no momento.");
   const slugs = Array.from(new Set(packageData.content.map((item) => item.slug)));
   if (slugs.length !== packageData.content.length) throw new Error("O pacote contém slugs de conteúdo duplicados.");
   assertDistinctImportedTemplateTitles(packageData.templates);
-  const [existingContent, existingTemplates] = await Promise.all([
+  assertDistinctImportedTags(packageData.tags);
+  const [existingContent, existingTemplates, existingTags] = await Promise.all([
     slugs.length ? db.select({ slug: contentItems.slug, title: contentItems.title }).from(contentItems).where(and(eq(contentItems.publicationId, publicationId), inArray(contentItems.slug, slugs))) : [],
     db.select({ title: contentTemplates.title }).from(contentTemplates).where(eq(contentTemplates.publicationId, publicationId)),
+    db.select({ name: contentTags.name, slug: contentTags.slug }).from(contentTags).where(eq(contentTags.publicationId, publicationId)),
   ]);
   const currentTemplateTitles = new Set(existingTemplates.map((template) => normalizeImportedTemplateTitle(template.title)));
   const templateConflicts = packageData.templates.filter((template) => currentTemplateTitles.has(normalizeImportedTemplateTitle(template.title))).map((template) => ({ title: template.title }));
+  const currentTagNames = new Set(existingTags.map((tag) => normalizeImportedTagName(tag.name)));
+  const currentTagSlugs = new Set(existingTags.map((tag) => tag.slug));
+  const tagConflicts = packageData.tags.filter((tag) => currentTagNames.has(normalizeImportedTagName(tag.name)) || currentTagSlugs.has(tagSlug(tag.name))).map((tag) => ({ name: tag.name, slug: tagSlug(tag.name) }));
   return {
     incomingCount: packageData.content.length,
     newCount: packageData.content.length - existingContent.length,
@@ -1026,6 +1045,9 @@ export async function previewPublicationEditorialImport(publicationId: number, p
     incomingTemplates: packageData.templates.length,
     newTemplates: packageData.templates.length - templateConflicts.length,
     templateConflicts,
+    incomingTags: packageData.tags.length,
+    newTags: packageData.tags.length - tagConflicts.length,
+    tagConflicts,
   };
 }
 
@@ -1049,18 +1071,25 @@ export async function importPublicationEditorialPackage(publicationId: number, a
     const slugs = packageData.content.map((item) => item.slug);
     if (new Set(slugs).size !== slugs.length) throw new Error("O pacote contém slugs de conteúdo duplicados.");
     assertDistinctImportedTemplateTitles(packageData.templates);
-    const [contentConflicts, currentTemplates] = await Promise.all([
+    assertDistinctImportedTags(packageData.tags);
+    const [contentConflicts, currentTemplates, currentTags] = await Promise.all([
       slugs.length ? tx.select({ slug: contentItems.slug }).from(contentItems).where(and(eq(contentItems.publicationId, publicationId), inArray(contentItems.slug, slugs))) : [],
       tx.select({ title: contentTemplates.title }).from(contentTemplates).where(eq(contentTemplates.publicationId, publicationId)),
+      tx.select({ name: contentTags.name, slug: contentTags.slug }).from(contentTags).where(eq(contentTags.publicationId, publicationId)),
     ]);
     if (contentConflicts.length) throw new Error(`Existem ${contentConflicts.length} slug(s) que já pertencem a esta publicação.`);
     const currentTemplateTitles = new Set(currentTemplates.map((template) => normalizeImportedTemplateTitle(template.title)));
     const templateConflicts = packageData.templates.filter((template) => currentTemplateTitles.has(normalizeImportedTemplateTitle(template.title)));
     if (templateConflicts.length) throw new Error(`Existem ${templateConflicts.length} template(s) que já pertencem a esta publicação.`);
+    const currentTagNames = new Set(currentTags.map((tag) => normalizeImportedTagName(tag.name)));
+    const currentTagSlugs = new Set(currentTags.map((tag) => tag.slug));
+    const tagConflicts = packageData.tags.filter((tag) => currentTagNames.has(normalizeImportedTagName(tag.name)) || currentTagSlugs.has(tagSlug(tag.name)));
+    if (tagConflicts.length) throw new Error(`Existem ${tagConflicts.length} tag(s) que já pertencem a esta publicação.`);
     if (packageData.content.length) await tx.insert(contentItems).values(packageData.content.map((item) => ({ ...item, publicationId, authorUserId, status: "draft" as const, scheduledFor: null, publishedAt: null })));
     if (packageData.templates.length) await tx.insert(contentTemplates).values(packageData.templates.map((template) => ({ ...template, publicationId, createdByUserId: authorUserId })));
+    if (packageData.tags.length) await tx.insert(contentTags).values(packageData.tags.map((tag) => ({ publicationId, name: tag.name.trim().replace(/\s+/g, " "), slug: tagSlug(tag.name), group: tag.group.trim().replace(/\s+/g, " ") })));
   });
-  return { importedCount: packageData.content.length, importedTemplateCount: packageData.templates.length, status: "draft" as const };
+  return { importedCount: packageData.content.length, importedTemplateCount: packageData.templates.length, importedTagCount: packageData.tags.length, status: "draft" as const };
 }
 
 export async function getPublicationAuthor(publicationId: number, userId: number) {

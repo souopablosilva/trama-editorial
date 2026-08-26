@@ -195,8 +195,12 @@ const editorialTemplateImportSchema = z.object({
   contentType: contentTypeSchema,
   snapshot: z.string().min(2).max(250000),
 });
-const editorialImportEnvelopeSchema = z.object({ format: z.literal("trama-editorial-export/v1"), content: z.array(z.unknown()).max(200), templates: z.array(z.unknown()).max(100).optional().default([]) }).superRefine((envelope, context) => {
-  if (!envelope.content.length && !envelope.templates.length) context.addIssue({ code: z.ZodIssueCode.custom, message: "O pacote editorial não possui conteúdo ou templates para importar." });
+const editorialTagImportSchema = z.object({
+  name: z.string().trim().min(2).max(100),
+  group: z.string().trim().min(2).max(80),
+});
+const editorialImportEnvelopeSchema = z.object({ format: z.literal("trama-editorial-export/v1"), content: z.array(z.unknown()).max(200), templates: z.array(z.unknown()).max(100).optional().default([]), tags: z.array(z.unknown()).max(300).optional().default([]) }).superRefine((envelope, context) => {
+  if (!envelope.content.length && !envelope.templates.length && !envelope.tags.length) context.addIssue({ code: z.ZodIssueCode.custom, message: "O pacote editorial não possui conteúdo, templates ou tags para importar." });
 });
 const parseEditorialImport = (packageJson: string) => {
   let raw: unknown;
@@ -213,7 +217,12 @@ const parseEditorialImport = (packageJson: string) => {
     if (!parsed.success) throw new Error(`Template ${index + 1} inválido: ${parsed.error.issues[0]?.message ?? "verifique os campos."}`);
     return parsed.data;
   });
-  return { content, templates };
+  const tags = envelope.data.tags.map((item, index) => {
+    const parsed = editorialTagImportSchema.safeParse(typeof item === "object" && item ? item : {});
+    if (!parsed.success) throw new Error(`Tag ${index + 1} inválida: ${parsed.error.issues[0]?.message ?? "verifique os campos."}`);
+    return parsed.data;
+  });
+  return { content, templates, tags };
 };
 const navigationItemKeySchema = z.enum(NAVIGATION_ITEM_KEYS);
 const navigationUpdateSchema = z.array(z.object({
@@ -632,7 +641,7 @@ export const appRouter = router({
       if (!publication) throw new Error("Publicação não encontrada.");
       const packageData = parseEditorialImport(input.packageJson);
       const result = await importPublicationEditorialPackage(publication.id, ctx.user.id, packageData);
-      await createPublicationAdminAuditEvent({ publicationId: publication.id, actorUserId: ctx.user.id, action: "editorial_import.apply", entityType: "editorial_package", entityId: null, summary: `${result.importedCount} conteúdo(s) importado(s) como rascunho e ${result.importedTemplateCount} template(s) criado(s).` });
+      await createPublicationAdminAuditEvent({ publicationId: publication.id, actorUserId: ctx.user.id, action: "editorial_import.apply", entityType: "editorial_package", entityId: null, summary: `${result.importedCount} conteúdo(s) importado(s) como rascunho, ${result.importedTemplateCount} template(s) e ${result.importedTagCount} tag(s) criada(s).` });
       return result;
     }),
     apiKeys: adminProcedure.input(z.object({ publicationSlug: publicationSlugSchema })).query(async ({ ctx, input }) => {

@@ -39,19 +39,19 @@ describe("importação editorial de templates por publicationId", () => {
   afterEach(() => setDbForTesting(null));
 
   it("apresenta somente o conflito de título encontrado no catálogo da publicação selecionada", async () => {
-    const db = { select: vi.fn().mockReturnValueOnce(selectResult([{ title: "Modelo de guia" }])) };
+    const db = { select: vi.fn().mockReturnValueOnce(selectResult([{ title: "Modelo de guia" }])).mockReturnValueOnce(selectResult([])) };
     setDbForTesting(db);
 
-    await expect(previewPublicationEditorialImport(1, { content: [], templates: [{ title: "Modelo de guia", description: "Estrutura de artigo.", contentType: "guide", snapshot: "{\"type\":\"guide\"}" }] })).resolves.toMatchObject({ incomingTemplates: 1, newTemplates: 0, templateConflicts: [{ title: "Modelo de guia" }] });
-    expect(db.select).toHaveBeenCalledTimes(1);
+    await expect(previewPublicationEditorialImport(1, { content: [], templates: [{ title: "Modelo de guia", description: "Estrutura de artigo.", contentType: "guide", snapshot: "{\"type\":\"guide\"}" }], tags: [] })).resolves.toMatchObject({ incomingTemplates: 1, newTemplates: 0, templateConflicts: [{ title: "Modelo de guia" }] });
+    expect(db.select).toHaveBeenCalledTimes(2);
   });
 
   it("recusa conflito de template antes de inserir conteúdo ou templates, preservando a atomicidade", async () => {
     const insert = vi.fn();
-    const tx = { select: vi.fn().mockReturnValueOnce(selectResult([])).mockReturnValueOnce(selectResult([{ title: "Modelo de guia" }])), insert };
+    const tx = { select: vi.fn().mockReturnValueOnce(selectResult([])).mockReturnValueOnce(selectResult([{ title: "Modelo de guia" }])).mockReturnValueOnce(selectResult([])), insert };
     setDbForTesting({ transaction: async (callback: (transaction: typeof tx) => unknown) => callback(tx) });
 
-    await expect(importPublicationEditorialPackage(1, 7, { content: [content], templates: [{ title: "Modelo de guia", description: "Estrutura de artigo.", contentType: "guide", snapshot: "{\"type\":\"guide\"}" }] })).rejects.toThrow(/template\(s\) que já pertencem a esta publicação/i);
+    await expect(importPublicationEditorialPackage(1, 7, { content: [content], templates: [{ title: "Modelo de guia", description: "Estrutura de artigo.", contentType: "guide", snapshot: "{\"type\":\"guide\"}" }], tags: [] })).rejects.toThrow(/template\(s\) que já pertencem a esta publicação/i);
     expect(insert).not.toHaveBeenCalled();
   });
 
@@ -63,8 +63,17 @@ describe("importação editorial de templates por publicationId", () => {
     await expect(importPublicationEditorialPackage(30001, 7, { content: [], templates: [
       { title: "Modelo de guia", description: "Estrutura de artigo.", contentType: "guide", snapshot: "{\"type\":\"guide\"}" },
       { title: " modelo  de guia ", description: "Outra estrutura.", contentType: "guide", snapshot: "{\"type\":\"guide\"}" },
-    ] })).rejects.toThrow(/títulos de template duplicados/i);
+    ], tags: [] })).rejects.toThrow(/títulos de template duplicados/i);
     expect(tx.select).not.toHaveBeenCalled();
     expect(tx.insert).not.toHaveBeenCalled();
+  });
+
+  it("recusa conflito de tag antes de inserir qualquer item do pacote", async () => {
+    const insert = vi.fn();
+    const tx = { select: vi.fn().mockReturnValueOnce(selectResult([])).mockReturnValueOnce(selectResult([{ name: "IA aplicada", slug: "ia-aplicada" }])), insert };
+    setDbForTesting({ transaction: async (callback: (transaction: typeof tx) => unknown) => callback(tx) });
+
+    await expect(importPublicationEditorialPackage(1, 7, { content: [], templates: [], tags: [{ name: "IA aplicada", group: "Tema" }] })).rejects.toThrow(/tag\(s\) que já pertencem a esta publicação/i);
+    expect(insert).not.toHaveBeenCalled();
   });
 });
