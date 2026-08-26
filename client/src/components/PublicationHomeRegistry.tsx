@@ -18,7 +18,7 @@ export function resolvePublicationHome(slug: string, theme: string | null | unde
 }
 
 export const PUBLICATION_HOME_OPTIONS = [
-  { value: "default", label: "Home padrão do Trama CMS" },
+  { value: "default", label: "Home padrão do Trama Editorial" },
   { value: "ocafe-notebook", label: "Caderno de campo brasileiro (O café que te dei)" },
 ] as const;
 

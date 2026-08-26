@@ -327,7 +327,7 @@ async function cancelPublicationSchedule(contentId: number, taskUid: string | nu
 }
 
 function legacyAdminRemoved(): never {
-  throw new Error("O painel global legado foi desativado. Selecione uma publicação no Trama CMS.");
+  throw new Error("O painel global legado foi desativado. Selecione uma publicação no Trama Editorial.");
 }
 
 export const appRouter = router({

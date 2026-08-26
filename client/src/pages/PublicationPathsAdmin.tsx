@@ -179,7 +179,7 @@ export default function PublicationPathsAdmin() {
 }
 
 function PathsGate({ title, description, onLogin }: { title: string; description: string; onLogin?: () => void }) {
-  return <div className="grid min-h-screen place-items-center bg-[#101827] p-5 text-white"><div className="max-w-md rounded-[28px] border border-white/10 bg-white/[0.04] p-8"><div className="font-mono-brand text-[10px] uppercase tracking-[.16em] text-[#9FE7D7]">Trama CMS</div><h1 className="font-display mt-3 text-4xl font-bold tracking-[-.06em]">{title}</h1><p className="mt-3 leading-7 text-[#B9C5CF]">{description}</p>{onLogin && <button onClick={onLogin} className="mt-6 rounded-xl bg-[#5EE0C2] px-5 py-3 font-semibold text-[#0D1724]">Entrar no Trama</button>}</div></div>;
+  return <div className="grid min-h-screen place-items-center bg-[#101827] p-5 text-white"><div className="max-w-md rounded-[28px] border border-white/10 bg-white/[0.04] p-8"><div className="font-mono-brand text-[10px] uppercase tracking-[.16em] text-[#9FE7D7]">Trama Editorial</div><h1 className="font-display mt-3 text-4xl font-bold tracking-[-.06em]">{title}</h1><p className="mt-3 leading-7 text-[#B9C5CF]">{description}</p>{onLogin && <button onClick={onLogin} className="mt-6 rounded-xl bg-[#5EE0C2] px-5 py-3 font-semibold text-[#0D1724]">Entrar no Trama</button>}</div></div>;
 }
 
 function PathsHeader({ publicationName, onBack }: { publicationName: string; onBack: () => void }) {
