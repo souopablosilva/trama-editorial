@@ -184,6 +184,12 @@
 - [x] Integrar a biblioteca de templates à estrutura do painel do Trama, preservando seu acervo e atalhos por publicationId.
 - [x] Integrar a navegação editorial à estrutura do painel do Trama, preservando ordem e visibilidade por publicationId.
 - [x] Integrar configurações de identidade à estrutura do painel do Trama, preservando domínio, home e tema por publicationId.
+- [x] Integrar a curadoria de trilhas à estrutura do painel do Trama, preservando módulos e relações por publicationId.
+- [x] Reorganizar o layout de Trilhas em uma estrutura de painel completa, sem reduzir controles de curadoria ou relações editoriais.
+- [x] Refatorar a implementação de Trilhas para separar a estrutura do painel dos controles de curadoria e relações editoriais.
+- [x] Uniformizar formulários, listas e controles administrativos de Trilhas com o look & feel do painel do Trama.
+- [ ] Manter a estrutura administrativa do Trama como fonte visual única e restringir temas por publicação às experiências públicas.
+- [ ] Comunicar novas atualizações somente após incrementos completos, validados e checkpointados.
 - [x] Validar a responsividade da estrutura do painel nas telas administrativas em dispositivos móveis.
 - [x] Integrar a agenda editorial ao shell lateral do Trama, preservando a visualização contextual de tarefas programadas.
 - [ ] Permitir importar relações editoriais inéditas, resolvendo origem e destino somente por slug no blog de destino.
