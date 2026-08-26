@@ -123,8 +123,9 @@
 - [x] Vincular cada conteúdo à autoria contextual e exibir sua atribuição no detalhe público da publicação.
 - [x] Exibir um bloco de perfil de autora no detalhe público, com nome, papel contextual e metadados editoriais apropriados.
 - [x] Adicionar cobertura e validação visual do bloco público de autora no detalhe de conteúdo.
-- [ ] Adicionar templates de conteúdo e duplicação de posts, páginas e trilhas.
+- [x] Adicionar templates de conteúdo e duplicação de posts, páginas e trilhas.
 - [x] Permitir duplicar um conteúdo existente como rascunho no mesmo blog, preservando autoria e isolamento contextual.
+- [x] Validar a duplicação de uma página como rascunho com slug novo no mesmo blog.
 - [x] Permitir duplicar uma trilha existente como rascunho no mesmo blog, preservando seus itens contextualizados.
 - [x] Validar em teste de banco e interface que a cópia de trilha nasce em rascunho e mantém somente itens da mesma publicação.
 - [x] Cobrir a duplicação integrada de trilha com criação real de rascunho, slug novo e refetch no blog correto.

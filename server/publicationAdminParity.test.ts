@@ -183,6 +183,18 @@ describe("paridade administrativa contextual", () => {
     expect(dbMocks.createContentRevision).toHaveBeenCalledWith(expect.objectContaining({ publicationId: 1, contentItemId: 32, authorUserId: 7, changeNote: "Duplicação editorial" }));
   });
 
+  it("duplica uma página como rascunho com novo slug no blog selecionado", async () => {
+    const source = { id: 41, publicationId: 1, type: "page", status: "published", title: "Sobre o Trama", slug: "sobre-o-trama", summary: "Página institucional", body: "Conteúdo institucional da publicação.", richContent: "", category: "Institucional", tools: "", level: "Todos", duration: "3 min", artifact: "Leitura", promptContent: "", skillContent: "", toolOptions: "", tags: "", qaChecklist: "", featured: true };
+    dbMocks.getPublicationContentForAdmin.mockResolvedValueOnce(source).mockResolvedValueOnce({ ...source, id: 42, title: "Sobre o Trama (cópia)", status: "draft" });
+    dbMocks.createPublicationContentItem.mockResolvedValue({ id: 42, publicationId: 1 });
+    const caller = appRouter.createCaller(context());
+
+    await expect(caller.publications.duplicateContent({ publicationSlug: "tutoriais-de-ia", contentId: 41 })).resolves.toMatchObject({ id: 42, publicationId: 1 });
+
+    expect(dbMocks.createPublicationContentItem).toHaveBeenCalledWith(1, 7, expect.objectContaining({ type: "page", status: "draft", title: "Sobre o Trama (cópia)", slug: expect.stringMatching(/^sobre-o-trama-copia-/), featured: false }));
+    expect(dbMocks.createContentRevision).toHaveBeenCalledWith(expect.objectContaining({ publicationId: 1, contentItemId: 42, authorUserId: 7, changeNote: "Duplicação editorial" }));
+  });
+
   it("restaura uma revisão somente dentro da publicação e do conteúdo selecionados", async () => {
     const caller = appRouter.createCaller(context());
     await expect(caller.publications.restoreRevision({ publicationSlug: "tutoriais-de-ia", contentId: 21, revisionId: 9 })).resolves.toEqual({ success: true });
