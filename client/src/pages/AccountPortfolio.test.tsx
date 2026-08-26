@@ -1,0 +1,63 @@
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import React from "react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const state = vi.hoisted(() => ({
+  auth: { loading: false, isAuthenticated: true, user: { role: "admin" } as { role: string } | null },
+  invalidate: vi.fn(),
+  create: vi.fn(),
+  publications: {
+    data: [
+      { publication: { id: 1, slug: "tutoriais-de-ia", name: "Tutoriais de IA", description: "IA que vira trabalho feito." }, role: "owner" as const },
+      { publication: { id: 30001, slug: "o-cafe-que-te-dei", name: "O café que te dei", description: "Caderno de campo." }, role: "owner" as const },
+    ],
+    isLoading: false,
+  },
+}));
+
+vi.mock("@/_core/hooks/useAuth", () => ({ useAuth: () => state.auth }));
+vi.mock("@/const", () => ({ startLogin: vi.fn() }));
+vi.mock("@/lib/trpc", () => ({
+  trpc: {
+    useUtils: () => ({ publications: { mine: { invalidate: state.invalidate } } }),
+    publications: {
+      mine: { useQuery: () => state.publications },
+      create: { useMutation: () => ({ mutate: state.create, isPending: false }) },
+    },
+  },
+}));
+
+import AccountPortfolio from "./AccountPortfolio";
+
+describe("AccountPortfolio", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    state.auth.loading = false;
+    state.auth.isAuthenticated = true;
+    state.auth.user = { role: "admin" };
+    window.history.pushState({}, "", "/admin");
+  });
+
+  it("apresenta as publicações da conta e abre o workspace da escolhida", async () => {
+    const user = userEvent.setup();
+    render(<AccountPortfolio />);
+
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/Uma conta\.\s*Muitas publicações\./);
+    expect(screen.getByText("Tutoriais de IA")).toBeInTheDocument();
+    const cafeCard = screen.getByRole("heading", { name: "O café que te dei" }).closest("article");
+    expect(cafeCard).not.toBeNull();
+
+    await user.click(within(cafeCard as HTMLElement).getByRole("button", { name: /administrar publicação/i }));
+    expect(window.location.pathname).toBe("/p/o-cafe-que-te-dei/admin");
+  });
+
+  it("não consulta nem expõe o portfólio sem sessão", () => {
+    state.auth.isAuthenticated = false;
+    state.auth.user = null;
+    render(<AccountPortfolio />);
+
+    expect(screen.getByRole("heading", { name: "Entre para escolher uma publicação." })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /administrar publicação/i })).not.toBeInTheDocument();
+  });
+});

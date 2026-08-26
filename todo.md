@@ -296,3 +296,7 @@
 - [x] Pesquisar referências de sistemas editoriais e plataformas SaaS para reposicionar a apresentação comercial do Trama Editorial.
 - [x] Definir uma direção digital própria para o Trama Editorial, distinta das páginas públicas das publicações.
 - [x] Redesenhar a página institucional do Trama Editorial como uma página de venda profissional, sem repetir a composição visual das publicações.
+- [x] Definir o modelo de produto do Trama em que uma conta ou licença administra um portfólio de publicações independentes.
+- [x] Transformar a entrada administrativa em um seletor de publicações da conta, antes de abrir o workspace contextual.
+- [x] Tornar visível no portfólio administrativo que cada publicação mantém conteúdo, audiência, agenda, identidade e permissões isoladas.
+- [x] Cobrir com testes o redirecionamento do seletor de portfólio para o workspace da publicação escolhida.
