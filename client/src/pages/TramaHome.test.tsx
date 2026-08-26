@@ -11,8 +11,8 @@ describe("TramaHome", () => {
     const user = userEvent.setup();
     render(<TramaHome />);
 
-    expect(screen.getByRole("heading", { name: /seu conteúdo em circulação/i })).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: /conhecer uma publicação/i }));
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/Publicar\s*é só\s*o começo\./);
+    await user.click(screen.getByRole("button", { name: /ver uma publicação em funcionamento/i }));
     expect(window.location.pathname).toBe("/tutoriaisdeia");
   });
 });

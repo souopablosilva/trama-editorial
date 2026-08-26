@@ -293,3 +293,6 @@
 - [x] Reposicionar a identidade institucional do CMS como Trama Editorial, preservando Trama como nome curto do produto.
 - [x] Aplicar o título institucional “Trama Editorial — sistema para criar, organizar e operar publicações independentes.”
 - [x] Renomear o repositório GitHub para trama-editorial e confirmar a sincronização da branch principal.
+- [x] Pesquisar referências de sistemas editoriais e plataformas SaaS para reposicionar a apresentação comercial do Trama Editorial.
+- [x] Definir uma direção digital própria para o Trama Editorial, distinta das páginas públicas das publicações.
+- [x] Redesenhar a página institucional do Trama Editorial como uma página de venda profissional, sem repetir a composição visual das publicações.
