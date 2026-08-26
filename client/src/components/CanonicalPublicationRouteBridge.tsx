@@ -1,14 +1,16 @@
 import { type ReactNode, useMemo } from "react";
 import { Router, useLocation } from "wouter";
+import { publicationRouteKey } from "./CanonicalPublicRouteBridge";
 
 function legacyPathFor(pathname: string, accountSlug: string, publicationSlug: string) {
   const canonicalBase = `/${accountSlug}/${publicationSlug}`;
   if (!pathname.startsWith(canonicalBase)) return pathname;
-  return `/p/${publicationSlug}${pathname.slice(canonicalBase.length)}` || `/p/${publicationSlug}`;
+  const routeKey = publicationRouteKey(accountSlug, publicationSlug);
+  return `/p/${routeKey}${pathname.slice(canonicalBase.length)}` || `/p/${routeKey}`;
 }
 
 function canonicalPathFor(pathname: string, accountSlug: string, publicationSlug: string) {
-  const legacyBase = `/p/${publicationSlug}`;
+  const legacyBase = `/p/${publicationRouteKey(accountSlug, publicationSlug)}`;
   if (!pathname.startsWith(legacyBase)) return pathname;
   return `/${accountSlug}/${publicationSlug}${pathname.slice(legacyBase.length)}` || `/${accountSlug}/${publicationSlug}`;
 }

@@ -1,5 +1,6 @@
 /** Design: Roteador de homes públicas — mantém o padrão do CMS como fallback e libera experiências autorais por publicação. */
 import { resolvePublicationHome } from "@/components/PublicationHomeRegistry";
+import { publicationRouteKey } from "@/components/CanonicalPublicRouteBridge";
 import { trpc } from "@/lib/trpc";
 import { ArrowRight, BookOpenCheck, Sparkles } from "lucide-react";
 import { useLocation, useRoute } from "wouter";
@@ -8,11 +9,12 @@ export default function PublicationPublic({ publicationSlug, accountSlug, rootRo
   const [, params] = useRoute("/p/:publicationSlug");
   const [, setLocation] = useLocation();
   const slug = publicationSlug ?? params?.publicationSlug ?? "";
-  const publicBase = rootRoute ? `/${slug}` : `/p/${slug}`;
-  const adminBase = rootRoute && accountSlug ? `/${accountSlug}/${slug}` : `/p/${slug}/admin`;
-  const publication = trpc.publications.getBySlug.useQuery({ slug }, { enabled: Boolean(slug) });
-  const content = trpc.publications.content.useQuery({ publicationSlug: slug }, { enabled: Boolean(slug && publication.data) });
-  const navigation = trpc.publications.navigation.useQuery({ publicationSlug: slug }, { enabled: Boolean(slug && publication.data) });
+  const scopedSlug = accountSlug ? publicationRouteKey(accountSlug, slug) : slug;
+  const publicBase = accountSlug ? `/${accountSlug}/${slug}` : rootRoute ? `/${slug}` : `/p/${slug}`;
+  const adminBase = accountSlug ? `/${accountSlug}/${slug}/admin` : `/p/${slug}/admin`;
+  const publication = trpc.publications.getBySlug.useQuery({ slug: scopedSlug }, { enabled: Boolean(scopedSlug) });
+  const content = trpc.publications.content.useQuery({ publicationSlug: scopedSlug }, { enabled: Boolean(scopedSlug && publication.data) });
+  const navigation = trpc.publications.navigation.useQuery({ publicationSlug: scopedSlug }, { enabled: Boolean(scopedSlug && publication.data) });
   if (publication.isLoading) return <div className="min-h-screen bg-[#FFF9ED]" />;
   if (!publication.data) return <div className="grid min-h-screen place-items-center bg-[#FFF9ED] p-6"><div className="rounded-[28px] bg-white p-8 text-center"><h1 className="font-display text-3xl font-bold">Blog não encontrado</h1></div></div>;
   const blog = publication.data;

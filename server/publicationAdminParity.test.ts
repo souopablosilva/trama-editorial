@@ -16,6 +16,7 @@ const dbMocks = vi.hoisted(() => ({
   listAccountsForUser: vi.fn(),
   listPlatformAccounts: vi.fn(),
   resolveRootRoute: vi.fn(),
+  getPublicationByAccountAndSlug: vi.fn(),
   getPublicationMembership: vi.fn(),
   getPublicationBySlug: vi.fn(),
   getPublicationByCustomDomain: vi.fn(),
@@ -87,6 +88,7 @@ describe("paridade administrativa contextual", () => {
     vi.clearAllMocks();
     dbMocks.getPublicationMembership.mockResolvedValue({ role: "owner" });
     dbMocks.getPublicationBySlug.mockResolvedValue({ id: 1, slug: "tutoriais-de-ia" });
+    dbMocks.getPublicationByAccountAndSlug.mockResolvedValue({ account: { id: 10, slug: "pablo-silva" }, publication: { id: 1, accountId: 10, slug: "tutoriais-de-ia" } });
     dbMocks.getPublicationByCustomDomain.mockResolvedValue({ id: 30001, slug: "o-cafe-que-te-dei", customDomain: "cafe.exemplo.com.br" });
     dbMocks.getPublicationContentBySlug.mockResolvedValue({ id: 21, publicationId: 1, slug: "novo-guia", authorUserId: 7 });
     dbMocks.getPublicationContentAccessPreview.mockResolvedValue({ title: "Guia Pro", slug: "guia-pro", summary: "Acesso contextual.", accessLevel: "pro" });
@@ -244,6 +246,20 @@ describe("paridade administrativa contextual", () => {
     await expect(caller.publications.getByDomain({ domain: "cafe.exemplo.com.br" })).resolves.toMatchObject({ id: 30001, slug: "o-cafe-que-te-dei" });
 
     expect(dbMocks.getPublicationByCustomDomain).toHaveBeenCalledWith("cafe.exemplo.com.br");
+  });
+
+  it("resolve blogs com o mesmo slug pelo par conta-publicação, sem cruzar seus acervos", async () => {
+    dbMocks.getPublicationByAccountAndSlug.mockImplementation(async (accountSlug: string, publicationSlug: string) => ({
+      account: { id: accountSlug === "estudio-um" ? 11 : 12, slug: accountSlug },
+      publication: { id: accountSlug === "estudio-um" ? 101 : 202, accountId: accountSlug === "estudio-um" ? 11 : 12, slug: publicationSlug },
+    }));
+    const caller = appRouter.createCaller(context());
+
+    await expect(caller.routes.resolvePublication({ accountSlug: "estudio-um", publicationSlug: "revista" })).resolves.toMatchObject({ account: { id: 11, slug: "estudio-um" }, publication: { id: 101, slug: "revista" } });
+    await expect(caller.routes.resolvePublication({ accountSlug: "estudio-dois", publicationSlug: "revista" })).resolves.toMatchObject({ account: { id: 12, slug: "estudio-dois" }, publication: { id: 202, slug: "revista" } });
+
+    expect(dbMocks.getPublicationByAccountAndSlug).toHaveBeenNthCalledWith(1, "estudio-um", "revista");
+    expect(dbMocks.getPublicationByAccountAndSlug).toHaveBeenNthCalledWith(2, "estudio-dois", "revista");
   });
 
   it("vincula newsletter e interesse de equipe à publicação informada", async () => {

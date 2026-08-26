@@ -348,3 +348,10 @@
 - [x] Cobrir em testes a renderização estruturada dos blocos Markdown de workflows além das tabelas.
 - [x] Converter ênfase, links e código inline de workflows Markdown em marcas ricas no editor e na renderização pública.
 - [x] Cobrir em testes a formatação inline de workflows sem expor sintaxe Markdown literal ao leitor.
+- [ ] Criar pela sessão autenticada uma publicação de teste agendada e confirmar o taskUid persistido.
+- [ ] Confirmar a agenda contextual e cancelar ou arquivar o cenário agendado, comprovando a limpeza segura da tarefa.
+- [x] Resolver a publicação pública pelo par `conta/publicação` para permitir slugs de blog repetidos entre contas distintas.
+- [x] Migrar links públicos e rotas canônicas para `/:conta/:publicação`, preservando domínios próprios e o workspace administrativo.
+- [x] Cobrir em testes duas contas com blogs de mesmo slug sem mistura de rotas, dados ou navegação.
+- [x] Remover da central SaaS o bloco institucional redundante e priorizar informações operacionais de contas e licenças.
+- [x] Remover da navegação lateral da central SaaS o texto explicativo redundante sobre isolamento por publicação.

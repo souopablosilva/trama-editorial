@@ -87,7 +87,7 @@ export const publications = mysqlTable("publications", {
   /** Every independent publication belongs to exactly one customer account. */
   accountId: int("accountId").notNull(),
   name: varchar("name", { length: 160 }).notNull(),
-  slug: varchar("slug", { length: 120 }).notNull().unique(),
+  slug: varchar("slug", { length: 120 }).notNull(),
   description: text("description").notNull(),
   logoUrl: varchar("logoUrl", { length: 1200 }),
   coverImageUrl: varchar("coverImageUrl", { length: 1200 }),
@@ -96,7 +96,7 @@ export const publications = mysqlTable("publications", {
   ownerUserId: int("ownerUserId"),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
-});
+}, (table) => [uniqueIndex("publications_account_slug_unique").on(table.accountId, table.slug), index("publications_account_name_idx").on(table.accountId, table.name)]);
 
 /** Contextual permissions: a person may play different roles in each publication. */
 export const publicationMembers = mysqlTable("publicationMembers", {

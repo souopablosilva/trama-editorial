@@ -33,6 +33,7 @@ import {
   getPublicationAuthor,
   getPublicationByCustomDomain,
   getPublicationBySlug,
+  getPublicationByAccountAndSlug,
   getAccountBySlug,
   getAccountLicense,
   listAccountAuditEvents,
@@ -420,6 +421,10 @@ export const appRouter = router({
   }),
   routes: router({
     resolveRoot: publicProcedure.input(z.object({ slug: z.string().trim().toLowerCase().min(1).max(120) })).query(({ input }) => resolveRootRoute(input.slug)),
+    resolvePublication: publicProcedure.input(z.object({ accountSlug: accountSlugSchema, publicationSlug: publicationSlugSchema })).query(async ({ input }) => {
+      const resolved = await getPublicationByAccountAndSlug(input.accountSlug, input.publicationSlug);
+      return resolved ? { account: resolved.account, publication: resolved.publication } : undefined;
+    }),
   }),
   newsletter: router({
     subscribe: publicProcedure
