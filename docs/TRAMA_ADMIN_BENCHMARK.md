@@ -8,13 +8,13 @@ O **Strapi** separa a área de conteúdo em tipos de coleção e tipos únicos, 
 
 O **WordPress** agrupa os itens de conteúdo mais frequentes no topo da barra lateral e deixa funções de aparência e configuração na parte inferior; também usa uma barra utilitária para ida ao site público, criação rápida e perfil.[3] O novo Trama deverá usar essa separação funcional, mas com foco editorial e multiblog.
 
-O repositório público do Ghost confirma uma estrutura administrativa modular para analytics, automations, comentários e layout, em vez de um único painel monolítico.[4] O redesign do Trama seguirá a mesma noção de shell estável e workspaces especializados, preservando os contratos atuais por publicação.
+O repositório público do Ghost confirma uma estrutura administrativa modular para analytics, automations, comentários e layout, em vez de um único painel monolítico.[4] O redesign do Trama seguirá a mesma noção de estrutura do painel estável e workspaces especializados, preservando os contratos atuais por publicação.
 
 ## Direção proposta
 
 O Trama terá uma identidade de **console editorial contemporâneo**: superfície grafite-azulada, navegação lateral densa e clara, acentos em verde mineral para ações e violeta elétrico para estados analíticos. A Oficina Solar continuará sendo uma identidade de publicação — em especial do Tutoriais de IA — e não a aparência do CMS.
 
-| Área | Papel no shell | Exemplos de destinos |
+| Área | Papel na estrutura do painel | Exemplos de destinos |
 | --- | --- | --- |
 | Publicar | Ações e acervo do dia a dia | Conteúdo, novo conteúdo, agenda, trilhas, templates, tags |
 | Entender | Sinais de desempenho e audiência | Visão geral, analytics, audiência, campanhas, saúde |

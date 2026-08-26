@@ -173,6 +173,8 @@
 - [x] Reorganizar os principais workspaces editoriais, de analytics e de audiência sem cruzar publicationId.
 - [ ] Aplicar o shell administrativo do Trama às principais rotas contextuais, preservando funções e isolation por publicationId.
 - [ ] Concluir a recuperação visual e funcional das telas administrativas prioritárias sob o shell contextual do Trama.
+- [x] Substituir a terminologia “shell” por “estrutura do painel” nas referências internas do Trama.
+- [x] Substituir a terminologia “shell” por “estrutura do painel” nas referências internas do Trama.
 - [ ] Integrar o shell do Trama às telas contextuais de analytics, audiência e conteúdo, mantendo suas consultas e permissões atuais.
 - [x] Integrar a tela de audiência ao shell lateral do Trama, preservando campanhas, segmentos e preferências por publicationId.
 - [x] Integrar a agenda editorial ao shell lateral do Trama, preservando a visualização contextual de tarefas programadas.
