@@ -691,7 +691,10 @@ export async function exportPublicationEditorialData(publication: { id: number; 
     templates: templates.map(({ id: _id, publicationId: _publicationId, createdByUserId: _createdByUserId, createdAt: _createdAt, updatedAt: _updatedAt, ...template }) => template),
     tags: tags.map(({ id: _id, publicationId: _publicationId, createdAt: _createdAt, updatedAt: _updatedAt, ...tag }) => tag),
     navigation: navigation.map(({ id: _id, publicationId: _publicationId, ...item }) => item),
-    paths: paths.map(({ id: _id, publicationId: _publicationId, ...path }) => path),
+    paths: paths.map(({ id: _id, publicationId: _publicationId, createdAt: _createdAt, updatedAt: _updatedAt, items, ...path }) => ({
+      ...path,
+      items: items.map(({ id: _itemId, learningPathId: _learningPathId, contentItemId: _contentItemId, sortOrder: _sortOrder, createdAt: _itemCreatedAt, content: pathContent, note }) => ({ contentSlug: pathContent.slug, note: note ?? null })),
+    })),
     relations,
   };
 }

@@ -166,6 +166,8 @@
 - [x] Criar prévia e importação validada do pacote editorial no escopo de uma publicação.
 - [x] Permitir importar templates inéditos do pacote editorial sem sobrescrever templates da publicação atual.
 - [x] Permitir importar tags inéditas do pacote editorial sem sobrescrever a taxonomia da publicação atual.
+- [ ] Permitir importar itens de navegação inéditos do pacote editorial sem sobrescrever o menu da publicação atual.
+- [ ] Permitir importar trilhas inéditas do pacote editorial como rascunho, associando somente conteúdos da publicação atual.
 - [x] Criar exportação JSON do acervo editorial e configurações não sensíveis no escopo de uma publicação.
 - [ ] Adicionar analytics de ação, funil editorial e relatório por conteúdo, trilha e campanha.
 - [x] Agregar leituras e ações de conteúdos pertencentes a cada trilha no escopo da publicação.
