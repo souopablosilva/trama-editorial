@@ -135,6 +135,13 @@ export async function getUserByOpenId(openId: string) {
   return result.length > 0 ? result[0] : undefined;
 }
 
+export async function getUserByEmail(email: string) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const result = await db.select().from(users).where(eq(users.email, email.trim().toLowerCase())).limit(1);
+  return result[0];
+}
+
 export type PublicationRole = "owner" | "editor" | "author";
 export type AccountRole = "owner" | "admin" | "member";
 const RESERVED_ROOT_SLUGS = new Set(["admin", "api", "login", "logout", "404", "preview", "p", "assets", "favicon.ico"]);

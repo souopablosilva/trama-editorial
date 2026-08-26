@@ -35,6 +35,7 @@ import {
   getPublicationBySlug,
   getAccountBySlug,
   getAccountLicense,
+  getUserByEmail,
   getAccountMembership,
   resolveRootRoute,
   getPublicationMembership,
@@ -375,7 +376,12 @@ export const appRouter = router({
       const [license, publications, members] = await Promise.all([getAccountLicense(account.id), listAccountPublications(account.id), canManageMembers ? listAccountMembers(account.id) : Promise.resolve([])]);
       return { account, role: membership?.role ?? null, license, publications, members };
     }),
-    create: adminProcedure.input(z.object({ name: z.string().trim().min(2).max(160), slug: accountSlugSchema, plan: z.enum(["starter", "studio", "enterprise"]).optional(), publicationLimit: z.number().int().min(1).max(1000).optional(), seatLimit: z.number().int().min(1).max(10000).optional() })).mutation(({ ctx, input }) => createAccount(input, ctx.user.id)),
+    create: adminProcedure.input(z.object({ name: z.string().trim().min(2).max(160), slug: accountSlugSchema, ownerEmail: emailSchema.optional(), plan: z.enum(["starter", "studio", "enterprise"]).optional(), publicationLimit: z.number().int().min(1).max(1000).optional(), seatLimit: z.number().int().min(1).max(10000).optional() })).mutation(async ({ ctx, input }) => {
+      const { ownerEmail, ...accountInput } = input;
+      const owner = ownerEmail ? await getUserByEmail(ownerEmail) : ctx.user;
+      if (!owner) throw new Error("A proprietária informada precisa ter uma conta de acesso no Trama.");
+      return createAccount(accountInput, owner.id);
+    }),
     updateLicense: adminProcedure.input(z.object({ accountSlug: accountSlugSchema, license: z.object({ plan: z.enum(["starter", "studio", "enterprise"]), status: z.enum(["trial", "active", "past_due", "suspended", "canceled"]), publicationLimit: z.number().int().min(1).max(1000), seatLimit: z.number().int().min(1).max(10000), currentPeriodEndsAt: z.string().datetime().nullable().optional() }) })).mutation(async ({ input }) => {
       const account = await getAccountBySlug(input.accountSlug);
       if (!account) throw new Error("Conta não encontrada.");

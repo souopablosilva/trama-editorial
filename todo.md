@@ -309,3 +309,5 @@
 - [x] Expor na operação do Trama controles seguros para editar o estado, o plano e os limites da licença de uma conta.
 - [x] Permitir que proprietárias de conta visualizem e gerenciem os membros da própria conta, sem acesso a outras clientes.
 - [x] Cobrir alterações de licença e membros com autorização administrativa de plataforma e isolamento por accountId.
+- [x] Permitir que a operação global do Trama crie uma conta de cliente com plano e limites iniciais controlados.
+- [x] Cobrir em testes a criação administrativa de uma conta e sua abertura no portfólio recém-criado.

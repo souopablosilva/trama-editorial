@@ -6,6 +6,7 @@ const dbMocks = vi.hoisted(() => ({
   getAccountBySlug: vi.fn(),
   getAccountLicense: vi.fn(),
   getAccountMembership: vi.fn(),
+  getUserByEmail: vi.fn(),
   assignAccountMemberRole: vi.fn(),
   updateAccountLicense: vi.fn(),
   listAccountMembers: vi.fn(),
@@ -464,5 +465,15 @@ describe("paridade administrativa contextual", () => {
     await expect(account.accounts.assignMemberRole({ accountSlug: "pablo-silva", email: "editor@example.com", role: "admin" })).resolves.toMatchObject({ role: "admin" });
     expect(dbMocks.updateAccountLicense).toHaveBeenCalledWith(14, expect.objectContaining({ plan: "enterprise", publicationLimit: 20 }));
     expect(dbMocks.assignAccountMemberRole).toHaveBeenCalledWith(14, "editor@example.com", "admin");
+  });
+
+  it("provisiona a nova conta para a proprietária existente indicada pela operação", async () => {
+    dbMocks.getUserByEmail.mockResolvedValue({ id: 88, email: "cliente@example.com" });
+    dbMocks.createAccount.mockResolvedValue({ id: 15, slug: "cliente-novo", ownerUserId: 88 });
+    const platform = appRouter.createCaller(context());
+
+    await expect(platform.accounts.create({ name: "Cliente novo", slug: "cliente-novo", ownerEmail: "cliente@example.com", plan: "starter", publicationLimit: 2, seatLimit: 4 })).resolves.toMatchObject({ ownerUserId: 88, slug: "cliente-novo" });
+    expect(dbMocks.getUserByEmail).toHaveBeenCalledWith("cliente@example.com");
+    expect(dbMocks.createAccount).toHaveBeenCalledWith(expect.objectContaining({ name: "Cliente novo", plan: "starter", publicationLimit: 2, seatLimit: 4 }), 88);
   });
 });
