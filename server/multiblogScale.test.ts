@@ -26,6 +26,8 @@ const dbMocks = vi.hoisted(() => ({
   importPublicationContentAsDraft: vi.fn(),
   getPublicationAuthorArchive: vi.fn(),
   getPublicationTagArchive: vi.fn(),
+  searchPublicationContent: vi.fn(),
+  listPublicationRelatedContent: vi.fn(),
   updateReaderLibraryItemStatus: vi.fn(),
   listPublicationApiKeys: vi.fn(),
   createPublicationApiKey: vi.fn(),
@@ -100,6 +102,8 @@ describe("invariantes de escala multiblog", () => {
     dbMocks.importPublicationContentAsDraft.mockImplementation(async (publicationId: number, _userId: number, items: Array<{ slug: string }>) => ({ importedCount: items.length, status: "draft", publicationId }));
     dbMocks.getPublicationAuthorArchive.mockImplementation(async (publicationId: number, userId: number) => ({ author: { id: userId, name: `Autora ${publicationId}`, role: "author" }, content: [{ id: publicationId, publicationId, authorUserId: userId, title: `Texto ${publicationId}`, slug: `texto-${publicationId}` }] }));
     dbMocks.getPublicationTagArchive.mockImplementation(async (publicationId: number, tagSlug: string) => ({ tag: { id: publicationId, publicationId, name: `Tag ${publicationId}`, slug: tagSlug, group: "Tema" }, content: [{ id: publicationId, publicationId, title: `Conteúdo ${publicationId}`, slug: `conteudo-${publicationId}` }] }));
+    dbMocks.searchPublicationContent.mockImplementation(async (publicationId: number) => [{ id: publicationId * 100, publicationId, title: `Busca ${publicationId}`, slug: `busca-${publicationId}` }]);
+    dbMocks.listPublicationRelatedContent.mockImplementation(async (publicationId: number, contentId: number) => [{ id: contentId + 1, publicationId, title: `Relacionado ${publicationId}`, slug: `relacionado-${publicationId}` }]);
     dbMocks.updateReaderLibraryItemStatus.mockImplementation(async (publicationId: number, _userId: number, contentId: number, status: string) => ({ success: true, publicationId, contentId, status }));
     dbMocks.listPublicationApiKeys.mockImplementation(async (publicationId: number) => [{ id: publicationId, publicationId, label: `Integração ${publicationId}`, keyPrefix: `trama_pk_${publicationId}`, status: "active" }]);
     dbMocks.getContentSchedule.mockResolvedValue({ scheduleCronTaskUid: null });
@@ -124,6 +128,8 @@ describe("invariantes de escala multiblog", () => {
       importPreview: await caller.publications.previewEditorialImport({ publicationSlug: publication.slug, packageJson: JSON.stringify({ format: "trama-editorial-export/v1", content: [{ type: "guide", title: `Conteúdo importado ${publication.id}`, slug: `conteudo-importado-${publication.id}`, summary: "Resumo editorial importado para validar o isolamento em escala.", body: "Corpo editorial importado suficientemente detalhado para validar o isolamento em escala.", category: "IA", tools: "ChatGPT", level: "Inicial", duration: "10 min", artifact: "Checklist", featured: false }] }) }),
       authorArchive: await caller.publications.authorArchive({ publicationSlug: publication.slug, authorUserId: publication.id }),
       tagArchive: await caller.publications.tagArchive({ publicationSlug: publication.slug, tagSlug: `tag-${publication.id}` }),
+      search: await caller.publications.search({ publicationSlug: publication.slug, query: `busca ${publication.id}` }),
+      related: await caller.publications.relatedContent({ publicationSlug: publication.slug, contentId: publication.id * 100 }),
       libraryStatus: await caller.publications.updateLibraryStatus({ publicationSlug: publication.slug, contentId: publication.id * 100, status: "reading" }),
       apiKeys: await caller.publications.apiKeys({ publicationSlug: publication.slug }),
       schedule: await caller.publications.scheduleTasks({ publicationSlug: publication.slug }),
@@ -149,6 +155,8 @@ describe("invariantes de escala multiblog", () => {
       expect(response.importPreview).toMatchObject({ publicationId: response.id, newCount: 1 });
       expect(response.authorArchive).toMatchObject({ author: { name: `Autora ${response.id}` }, content: [expect.objectContaining({ publicationId: response.id })] });
       expect(response.tagArchive).toMatchObject({ tag: { publicationId: response.id, slug: `tag-${response.id}` }, content: [expect.objectContaining({ publicationId: response.id })] });
+      expect(response.search[0]).toMatchObject({ publicationId: response.id, slug: `busca-${response.id}` });
+      expect(response.related[0]).toMatchObject({ publicationId: response.id, slug: `relacionado-${response.id}` });
       expect(response.libraryStatus).toMatchObject({ publicationId: response.id, contentId: response.id * 100, status: "reading" });
       expect(response.apiKeys[0]).toMatchObject({ publicationId: response.id, keyPrefix: `trama_pk_${response.id}` });
       expect(response.schedule[0]).toMatchObject({ contentId: response.id * 100, taskState: "missing" });

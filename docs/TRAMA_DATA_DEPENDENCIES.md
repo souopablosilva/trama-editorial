@@ -29,4 +29,6 @@ Este mapa registra o estado do modelo multiblog e orienta as próximas extensõe
 
 > Antes de qualquer migração, o schema deve ser atualizado, a SQL gerada revisada e aplicada em ordem de dependência. As consultas públicas devem receber o slug da publicação; as administrativas precisam validar simultaneamente sessão, papel global quando aplicável e vínculo contextual.
 
+As invariantes de escala incluem 500 leituras públicas concorrentes e 120 workspaces simulados. A matriz cobre conteúdo, taxonomia, navegação, trilhas, audiência, permissões, saúde, busca pública, relações editoriais e arquivos de tag; cada cenário afirma o `publicationId` do resultado.
+
 O inventário foi conferido contra `drizzle/schema.ts` e os contratos contextuais atuais em `server/routers.ts`.
