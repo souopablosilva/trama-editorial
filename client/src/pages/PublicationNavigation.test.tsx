@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   query: vi.fn(),
   save: vi.fn(),
   invalidate: vi.fn(),
+  publication: { data: { id: 30001, name: "O café que te dei", slug: "o-cafe-que-te-dei" }, isLoading: false },
   navigation: { data: [{ key: "guides", label: "Guias", status: "published", sortOrder: 10 }], isLoading: false },
 }));
 
@@ -13,6 +14,7 @@ vi.mock("@/lib/trpc", () => ({
   trpc: {
     useUtils: () => ({ publications: { adminNavigation: { invalidate: mocks.invalidate }, navigation: { invalidate: mocks.invalidate } } }),
     publications: {
+      getBySlug: { useQuery: () => mocks.publication },
       adminNavigation: { useQuery: (input: unknown) => { mocks.query(input); return mocks.navigation; } },
       updateNavigation: { useMutation: () => ({ mutate: mocks.save, isPending: false }) },
     },
@@ -28,7 +30,7 @@ describe("PublicationNavigation", () => {
     render(<PublicationNavigation />);
 
     expect(mocks.query).toHaveBeenCalledWith({ publicationSlug: "o-cafe-que-te-dei" });
-    fireEvent.click(screen.getByRole("button", { name: "Workspace" }));
+    fireEvent.click(screen.getAllByRole("button", { name: "Visão geral" }).at(-1)!);
     expect(window.location.pathname).toBe("/p/o-cafe-que-te-dei/admin");
   });
 });
