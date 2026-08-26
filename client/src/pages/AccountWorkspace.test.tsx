@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
   auth: { loading: false, isAuthenticated: true, user: { role: "user" } as { role: string } | null },
-  portfolio: { data: { account: { id: 1, slug: "pablo-silva", name: "Pablo Silva" }, role: "owner", license: { plan: "studio", status: "trial", publicationLimit: 10, seatLimit: 3 }, members: [{ member: { id: 1, role: "owner" }, user: { id: 7, name: "Pablo Silva", email: "pablo@example.com" } }], publications: [{ id: 1, slug: "tutoriais-de-ia", name: "Tutoriais de IA", description: "IA que vira trabalho feito." }] }, isLoading: false },
+  portfolio: { data: { account: { id: 1, slug: "pablo-silva", name: "Pablo Silva", status: "active" }, role: "owner", isOperational: true, license: { plan: "studio", status: "trial", publicationLimit: 10, seatLimit: 3 }, members: [{ member: { id: 1, role: "owner" }, user: { id: 7, name: "Pablo Silva", email: "pablo@example.com" } }], publications: [{ id: 1, slug: "tutoriais-de-ia", name: "Tutoriais de IA", description: "IA que vira trabalho feito." }] }, isLoading: false },
   create: vi.fn(),
   updateLicense: vi.fn(),
   assignMember: vi.fn(),
@@ -19,7 +19,7 @@ vi.mock("@/lib/trpc", () => ({ trpc: { useUtils: () => ({ accounts: { getBySlug:
 import AccountWorkspace from "./AccountWorkspace";
 
 describe("AccountWorkspace", () => {
-  beforeEach(() => { vi.clearAllMocks(); state.auth.isAuthenticated = true; state.auth.user = { role: "user" }; window.history.pushState({}, "", "/pablo-silva"); });
+  beforeEach(() => { vi.clearAllMocks(); state.auth.isAuthenticated = true; state.auth.user = { role: "user" }; state.portfolio.data.account.status = "active"; state.portfolio.data.isOperational = true; window.history.pushState({}, "", "/pablo-silva"); });
 
   it("abre o workspace canônico da publicação escolhida", async () => {
     const user = userEvent.setup();
@@ -54,5 +54,13 @@ describe("AccountWorkspace", () => {
     await user.type(screen.getByPlaceholderText("pessoa@empresa.com"), "nova@example.com");
     await user.click(screen.getByRole("button", { name: "Adicionar" }));
     expect(state.assignMember).toHaveBeenCalledWith({ accountSlug: "pablo-silva", email: "nova@example.com", role: "member" });
+  });
+
+  it("mostra o bloqueio operacional sem expor publicações quando a conta está suspensa", () => {
+    state.portfolio.data.account.status = "suspended";
+    state.portfolio.data.isOperational = false;
+    render(<AccountWorkspace accountSlug="pablo-silva" />);
+    expect(screen.getByRole("heading", { name: /este portfólio não está disponível/i })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /criar publicação/i })).not.toBeInTheDocument();
   });
 });

@@ -313,3 +313,5 @@
 - [x] Cobrir em testes a criação administrativa de uma conta e sua abertura no portfólio recém-criado.
 - [x] Permitir que a operação global altere com segurança o status ativo, suspenso ou arquivado de uma conta de cliente.
 - [x] Cobrir o controle de status de conta com autorização de plataforma e atualização visual da central SaaS.
+- [x] Bloquear operações de conta suspensa ou arquivada para suas integrantes, mantendo a inspeção pela plataforma.
+- [x] Impedir a criação de novas publicações quando a conta não estiver ativa e cobrir o gate em testes.

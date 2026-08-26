@@ -373,9 +373,11 @@ export const appRouter = router({
       if (!account) return undefined;
       const membership = await getAccountMembership(input.accountSlug, ctx.user.id);
       if (ctx.user.role !== "admin" && !membership) throw new Error("Você não tem acesso a esta conta.");
+      const isPlatformOperator = ctx.user.role === "admin";
+      const isOperational = account.status === "active" || isPlatformOperator;
       const canManageMembers = ctx.user.role === "admin" || membership?.role === "owner" || membership?.role === "admin";
-      const [license, publications, members] = await Promise.all([getAccountLicense(account.id), listAccountPublications(account.id), canManageMembers ? listAccountMembers(account.id) : Promise.resolve([])]);
-      return { account, role: membership?.role ?? null, license, publications, members };
+      const [license, publications, members] = await Promise.all([getAccountLicense(account.id), isOperational ? listAccountPublications(account.id) : Promise.resolve([]), isOperational && canManageMembers ? listAccountMembers(account.id) : Promise.resolve([])]);
+      return { account, role: membership?.role ?? null, license, publications, members, isOperational };
     }),
     create: adminProcedure.input(z.object({ name: z.string().trim().min(2).max(160), slug: accountSlugSchema, ownerEmail: emailSchema.optional(), plan: z.enum(["starter", "studio", "enterprise"]).optional(), publicationLimit: z.number().int().min(1).max(1000).optional(), seatLimit: z.number().int().min(1).max(10000).optional() })).mutation(async ({ ctx, input }) => {
       const { ownerEmail, ...accountInput } = input;
@@ -400,6 +402,7 @@ export const appRouter = router({
       }
       const account = await getAccountBySlug(input.accountSlug);
       if (!account) throw new Error("Conta não encontrada.");
+      if (ctx.user.role !== "admin" && account.status !== "active") throw new Error("Esta conta está suspensa ou arquivada e não pode alterar sua equipe.");
       return assignAccountMemberRole(account.id, input.email, input.role);
     }),
   }),
@@ -635,6 +638,7 @@ export const appRouter = router({
     create: protectedProcedure.input(z.object({ accountSlug: accountSlugSchema, publication: publicationInputSchema })).mutation(async ({ ctx, input }) => {
       const account = await getAccountBySlug(input.accountSlug);
       if (!account) throw new Error("Conta não encontrada.");
+      if (account.status !== "active") throw new Error("Esta conta está suspensa ou arquivada e não pode criar novas publicações.");
       if (ctx.user.role !== "admin") await requireAccountRole(ctx.user.id, input.accountSlug, ["owner", "admin"]);
       return createPublication(input.publication, account.id, ctx.user.id);
     }),
