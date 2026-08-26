@@ -1,4 +1,5 @@
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -17,5 +18,20 @@ describe("PublicationAudit", () => {
     expect(screen.getByText("Conteúdo atualizado")).toBeInTheDocument();
     expect(screen.getByText(/A pausa/)).toBeInTheDocument();
     expect(screen.getByText(/Editora do café/)).toBeInTheDocument();
+  });
+
+  it("exporta somente o histórico carregado para a publicação contextual", async () => {
+    const user = userEvent.setup();
+    const createObjectURL = vi.fn(() => "blob:auditoria");
+    const revokeObjectURL = vi.fn();
+    const anchorClick = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
+    vi.stubGlobal("URL", { createObjectURL, revokeObjectURL });
+    render(<PublicationAudit />);
+
+    await user.click(screen.getByRole("button", { name: /Exportar CSV/i }));
+
+    expect(createObjectURL).toHaveBeenCalledTimes(1);
+    expect(anchorClick).toHaveBeenCalledTimes(1);
+    expect(revokeObjectURL).toHaveBeenCalledWith("blob:auditoria");
   });
 });

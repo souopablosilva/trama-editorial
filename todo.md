@@ -175,6 +175,7 @@
 - [ ] Adicionar auditoria de ações administrativas, histórico de configuração e retenção de dados.
 - [x] Registrar alterações de configuração, navegação e papéis da equipe na auditoria da publicação.
 - [x] Criar eventos de auditoria administrativa vinculados à publicação, ao ator e à ação executada.
+- [x] Permitir exportar o histórico administrativo filtrado pela publicação selecionada.
 - [ ] Adicionar central de status, saúde da publicação e alertas operacionais.
 - [x] Criar um resumo contextual de saúde para conteúdo, agenda, audiência e auditoria da publicação.
 - [ ] Cobrir as vinte capacidades com testes e sincronizar cada incremento concluído ao GitHub.
