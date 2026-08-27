@@ -17,7 +17,8 @@ describe("título institucional configurado", () => {
     expect(screen.getAllByText("Trama Editorial").length).toBeGreaterThan(0);
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/Publicar\s*é só\s*o começo\./);
     expect(screen.getByText("Mesa editorial")).toBeInTheDocument();
-    expect(screen.getByText("Muitas publicações. Nenhuma mistura.")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /Transforme conteúdo em uma publicação que as pessoas acompanham/i })).toBeInTheDocument();
+    expect(screen.queryByText("Muitas publicações. Nenhuma mistura.")).not.toBeInTheDocument();
     await waitFor(() => expect(document.title).toBe(institutionalTitle));
   });
 });

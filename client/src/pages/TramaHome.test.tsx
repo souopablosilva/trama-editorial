@@ -18,4 +18,16 @@ describe("TramaHome", () => {
     await user.click(screen.getByRole("button", { name: /ver o sistema em uma publicação/i }));
     expect(window.location.pathname).toBe("/tutoriaisdeia");
   });
+
+  it("permite explorar uma demonstração curta e oferece uma área para vídeo", async () => {
+    const user = userEvent.setup();
+    render(<TramaHome />);
+
+    expect(screen.getByRole("heading", { name: /Veja o Trama em movimento/i })).toBeInTheDocument();
+    expect(screen.getByRole("tabpanel")).toHaveTextContent(/Uma pauta já chega com contexto/i);
+    await user.click(screen.getByRole("tab", { name: /Distribuir/i }));
+    expect(screen.getByRole("tab", { name: /Distribuir/i })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tabpanel")).toHaveTextContent(/Uma edição no ritmo certo/i);
+    expect(screen.getByLabelText(/Espaço reservado para vídeo de demonstração/i)).toBeInTheDocument();
+  });
 });
