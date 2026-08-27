@@ -52,8 +52,9 @@ export function PublicationWorkspace() {
   const [, accountParams] = useRoute("/:accountSlug/:publicationSlug/admin");
   const [, setLocation] = useLocation();
   const { user, loading, isAuthenticated } = useAuth();
+  const isLegacyWorkspaceRoute = Boolean(params?.publicationSlug);
   const publicationSlug = params?.publicationSlug ?? accountParams?.publicationSlug ?? "";
-  const accountSlug = accountParams?.accountSlug;
+  const accountSlug = isLegacyWorkspaceRoute ? undefined : accountParams?.accountSlug;
   const scopedPublicationSlug = accountSlug ? publicationRouteKey(accountSlug, publicationSlug) : publicationSlug;
   const workspaceRoot = accountSlug ? `/${accountSlug}/${publicationSlug}/admin` : `/p/${publicationSlug}/admin`;
   const canManage = Boolean(isAuthenticated && user?.role === "admin");

@@ -64,6 +64,25 @@ function Router() {
       <Route path={"/admin"} component={PlatformOperations} />
       <Route path={"/admin/editorial-legado"}><Redirect to="/admin" /></Route>
       <Route path={"/admin/trilhas"}><Redirect to="/admin" /></Route>
+      <Route path={"/p/:publicationSlug/admin"} component={PublicationWorkspace} />
+      <Route path={"/p/:publicationSlug/admin/conteudo"} component={PublicationContentManager} />
+      <Route path={"/p/:publicationSlug/admin/agenda"} component={PublicationSchedule} />
+      <Route path={"/p/:publicationSlug/admin/editor"} component={PublicationEditor} />
+      <Route path={"/p/:publicationSlug/admin/navegacao"} component={PublicationNavigation} />
+      <Route path={"/p/:publicationSlug/admin/configuracoes"} component={PublicationSettings} />
+      <Route path={"/p/:publicationSlug/admin/trilhas"} component={PublicationPathsAdmin} />
+      <Route path={"/p/:publicationSlug/admin/templates"} component={PublicationTemplates} />
+      <Route path={"/p/:publicationSlug/admin/audiencia/relatorio"} component={PublicationAudienceReport} />
+      <Route path={"/p/:publicationSlug/admin/audiencia"} component={PublicationAudience} />
+      <Route path={"/p/:publicationSlug/admin/analytics"} component={PublicationAnalytics} />
+      <Route path={"/p/:publicationSlug/admin/acesso"} component={PublicationAccess} />
+      <Route path={"/p/:publicationSlug/admin/historico"} component={PublicationAudit} />
+      <Route path={"/p/:publicationSlug/admin/saude"} component={PublicationHealth} />
+      <Route path={"/p/:publicationSlug/admin/exportar"} component={PublicationExport} />
+      <Route path={"/p/:publicationSlug/admin/equipe"} component={PublicationTeam} />
+      <Route path={"/p/:publicationSlug/admin/autoras"} component={PublicationAuthorProfiles} />
+      <Route path={"/p/:publicationSlug/admin/integracoes"} component={PublicationIntegrations} />
+      <Route path={"/p/:publicationSlug/admin/tags"} component={PublicationTags} />
       <Route path={"/:accountSlug/:publicationSlug/admin"} component={PublicationWorkspace} />
       <Route path={"/:accountSlug/:publicationSlug/admin/conteudo"}>{({ accountSlug, publicationSlug }) => <CanonicalPublicationRouteBridge accountSlug={accountSlug} publicationSlug={publicationSlug}><PublicationContentManager /></CanonicalPublicationRouteBridge>}</Route>
       <Route path={"/:accountSlug/:publicationSlug/admin/agenda"}>{({ accountSlug, publicationSlug }) => <CanonicalPublicationRouteBridge accountSlug={accountSlug} publicationSlug={publicationSlug}><PublicationSchedule /></CanonicalPublicationRouteBridge>}</Route>

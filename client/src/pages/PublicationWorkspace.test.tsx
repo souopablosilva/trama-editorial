@@ -1,4 +1,5 @@
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -19,7 +20,7 @@ vi.mock("@/lib/trpc", () => ({
 vi.mock("@/_core/hooks/useAuth", () => ({ useAuth: () => auth }));
 vi.mock("@/const", () => ({ startLogin: vi.fn() }));
 
-import { PublicationWorkspace } from "./PublicationManager";
+import { PublicationWorkspace, WorkspaceSidebar } from "./PublicationManager";
 
 describe("PublicationWorkspace", () => {
   beforeEach(() => {
@@ -47,5 +48,30 @@ describe("PublicationWorkspace", () => {
 
     expect(screen.getByRole("heading", { name: "Entre para administrar suas publicações." })).toBeInTheDocument();
     expect(screen.queryByText("Itens editoriais")).not.toBeInTheDocument();
+  });
+
+  it("direciona cada item da barra lateral para a rota administrativa da publicação", async () => {
+    const user = userEvent.setup();
+    render(<WorkspaceSidebar publication={publication} />);
+    const expectedRoutes = [
+      ["Novo conteúdo", "/p/tutoriais-de-ia/admin/editor"],
+      ["Visão geral", "/p/tutoriais-de-ia/admin"],
+      ["Conteúdo", "/p/tutoriais-de-ia/admin/conteudo"],
+      ["Agenda", "/p/tutoriais-de-ia/admin/agenda"],
+      ["Trilhas", "/p/tutoriais-de-ia/admin/trilhas"],
+      ["Templates", "/p/tutoriais-de-ia/admin/templates"],
+      ["Analytics", "/p/tutoriais-de-ia/admin/analytics"],
+      ["Audiência", "/p/tutoriais-de-ia/admin/audiencia"],
+      ["Saúde", "/p/tutoriais-de-ia/admin/saude"],
+      ["Equipe", "/p/tutoriais-de-ia/admin/equipe"],
+      ["Acesso Pro", "/p/tutoriais-de-ia/admin/acesso"],
+      ["Integrações", "/p/tutoriais-de-ia/admin/integracoes"],
+      ["Configurações", "/p/tutoriais-de-ia/admin/configuracoes"],
+    ];
+
+    for (const [label, destination] of expectedRoutes) {
+      await user.click(screen.getByRole("button", { name: label }));
+      expect(window.location.pathname).toBe(destination);
+    }
   });
 });
