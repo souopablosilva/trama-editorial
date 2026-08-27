@@ -29,6 +29,14 @@ describe("AccountWorkspace", () => {
     expect(window.location.pathname).toBe("/pablo-silva/tutoriais-de-ia/admin");
   });
 
+  it("abre o site da publicação pela rota canônica da conta", async () => {
+    const user = userEvent.setup();
+    render(<AccountWorkspace accountSlug="pablo-silva" />);
+
+    await user.click(screen.getByRole("button", { name: "Abrir Tutoriais de IA" }));
+    expect(window.location.pathname).toBe("/pablo-silva/tutoriais-de-ia");
+  });
+
   it("cria publicação usando o slug da conta, sem vazar para outro portfólio", async () => {
     const user = userEvent.setup();
     render(<AccountWorkspace accountSlug="pablo-silva" />);

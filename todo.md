@@ -357,3 +357,4 @@
 - [x] Remover da navegação lateral da central SaaS o texto explicativo redundante sobre isolamento por publicação.
 - [x] Preparar configuração Docker local reproduzível para o Trama Editorial, incluindo banco, variáveis de ambiente e documentação de uso.
 - [x] Corrigir a migração local para MySQL vazio sem valores nulos legados em `publications.accountId`.
+- [x] Corrigir os atalhos do portfólio para abrir site e administração pela URL canônica de conta-publicação.

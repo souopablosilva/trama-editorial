@@ -213,7 +213,7 @@ export default function AccountWorkspace({ accountSlug }: { accountSlug: string 
                   <button onClick={() => setLocation(`/${account.slug}/${publication.slug}/admin`)} className="inline-flex items-center gap-2 rounded-xl bg-[#152133] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#277E76]">
                     Administrar <ArrowRight size={15} />
                   </button>
-                  <button onClick={() => setLocation(`/${publication.slug}`)} aria-label={`Abrir ${publication.name}`} className="rounded-xl border border-[#152133]/12 px-3 py-2.5 transition hover:bg-[#F3F5F7]">
+                  <button onClick={() => setLocation(`/${account.slug}/${publication.slug}`)} aria-label={`Abrir ${publication.name}`} className="rounded-xl border border-[#152133]/12 px-3 py-2.5 transition hover:bg-[#F3F5F7]">
                     <ExternalLink size={16} />
                   </button>
                 </div>
