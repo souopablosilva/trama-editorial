@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { Resend } from "resend";
 
 describe("credencial Resend configurada", () => {
-  it("envia uma mensagem de teste ao endereço autorizado", async () => {
+  it.runIf(process.env.RUN_EXTERNAL_CREDENTIAL_TESTS === "true")("envia uma mensagem de teste ao endereço autorizado", async () => {
     const apiKey = process.env.RESEND_API_KEY;
     const recipient = process.env.RESEND_TEST_RECIPIENT_EMAIL;
     expect(apiKey).toBeTruthy();

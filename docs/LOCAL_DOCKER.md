@@ -54,6 +54,8 @@ O ambiente mínimo permite operar o portal e o backoffice com um MySQL local. Al
 
 Em modo de testes, a Resend usa `onboarding@resend.dev` e só permite entrega ao e-mail associado à conta Resend. Quando seu domínio estiver homologado, altere `RESEND_TEST_MODE=false` e informe `RESEND_FROM_EMAIL` no formato `Trama Editorial <convites@seu-dominio.com>`.
 
+Para validar explicitamente as credenciais configuradas sem executar toda a suíte, use `RUN_EXTERNAL_CREDENTIAL_TESTS=true pnpm vitest run server/resendCredential.test.ts server/superAdminBootstrap.test.ts`. Esse comando envia uma única mensagem idempotente ao e-mail de teste da Resend.
+
 Mantenha as variáveis sensíveis exclusivamente no `.env`, que é ignorado pelo Git. O arquivo `local.env.example` contém apenas valores de desenvolvimento e serve como inventário de configuração.
 
 ## Execução online em Docker
