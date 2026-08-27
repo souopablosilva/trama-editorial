@@ -57,3 +57,12 @@ Mantenha as variáveis sensíveis exclusivamente no `.env`, que é ignorado pelo
 ## Solução de problemas
 
 Se o banco não ficar saudável, verifique `docker compose logs db` e confirme que a porta `3306` não está em uso. Se a aplicação não iniciar, confirme que o arquivo `.env` existe e que `MYSQL_PASSWORD`, `MYSQL_ROOT_PASSWORD` e `JWT_SECRET` têm valores. Para reaplicar todas as migrações sobre um banco vazio, use `docker compose down -v` e suba o ambiente novamente.
+
+Se a primeira tentativa apresentou `Invalid use of NULL value` ao executar `ALTER TABLE publications MODIFY COLUMN accountId`, atualize o repositório para esta correção e recrie **somente o banco local de desenvolvimento**:
+
+```bash
+docker compose down -v
+docker compose up --build
+```
+
+Esse erro decorre de uma migração anterior já parcialmente aplicada no volume local. A sequência atualizada preenche as publicações legadas antes de tornar o vínculo de conta obrigatório. O comando remove apenas os volumes do Compose local; não o execute contra um banco que contenha dados que você queira preservar.

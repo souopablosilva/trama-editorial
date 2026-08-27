@@ -47,6 +47,11 @@ CREATE TABLE `routeSlugs` (
 );
 --> statement-breakpoint
 ALTER TABLE `publications` ADD `accountId` int;--> statement-breakpoint
+INSERT INTO `accounts` (`name`, `slug`, `status`)
+SELECT 'Conta inicial do Trama', 'trama-inicial', 'active'
+WHERE NOT EXISTS (SELECT 1 FROM `accounts` WHERE `slug` = 'trama-inicial');--> statement-breakpoint
+SET @trama_initial_account_id = (SELECT `id` FROM `accounts` WHERE `slug` = 'trama-inicial' LIMIT 1);--> statement-breakpoint
+UPDATE `publications` SET `accountId` = @trama_initial_account_id WHERE `accountId` IS NULL;--> statement-breakpoint
 CREATE INDEX `account_licenses_status_idx` ON `accountLicenses` (`status`);--> statement-breakpoint
 CREATE INDEX `account_members_user_idx` ON `accountMembers` (`userId`);--> statement-breakpoint
 CREATE INDEX `route_slugs_kind_account_idx` ON `routeSlugs` (`kind`,`accountId`);--> statement-breakpoint
