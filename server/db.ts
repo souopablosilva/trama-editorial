@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, gt, inArray, isNotNull, isNull, like, lte, or } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, gte, inArray, isNotNull, isNull, like, lte, or, sql } from "drizzle-orm";
 import { createHash, randomBytes } from "node:crypto";
 import { drizzle } from "drizzle-orm/mysql2";
 import {
@@ -417,6 +417,117 @@ async function getAccountOverviewRows(where?: ReturnType<typeof eq>) {
 
 export async function listPlatformAccounts() {
   return getAccountOverviewRows();
+}
+
+type PlatformTrendPoint = {
+  date: string;
+  accounts: number;
+  publications: number;
+  members: number;
+};
+
+function dateKey(value: Date) {
+  return value.toISOString().slice(0, 10);
+}
+
+function platformTrendRange(days: number, now: Date) {
+  const start = new Date(now);
+  start.setUTCHours(0, 0, 0, 0);
+  start.setUTCDate(start.getUTCDate() - (days - 1));
+  const points = new Map<string, PlatformTrendPoint>();
+  for (let offset = 0; offset < days; offset += 1) {
+    const point = new Date(start);
+    point.setUTCDate(start.getUTCDate() + offset);
+    const date = dateKey(point);
+    points.set(date, { date, accounts: 0, publications: 0, members: 0 });
+  }
+  return { start, points };
+}
+
+export async function getPlatformOperationsSnapshot(days = 30, now = new Date()) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const boundedDays = Math.min(Math.max(days, 7), 90);
+  const { start, points } = platformTrendRange(boundedDays, now);
+  const [accountsOverview, accountRows, publicationRows, memberRows, invitationRows, scheduleRows, auditRows] = await Promise.all([
+    listPlatformAccounts(),
+    db.select({ createdAt: accounts.createdAt }).from(accounts).where(gte(accounts.createdAt, start)),
+    db.select({ createdAt: publications.createdAt }).from(publications).where(gte(publications.createdAt, start)),
+    db.select({ createdAt: accountMembers.createdAt }).from(accountMembers).where(gte(accountMembers.createdAt, start)),
+    db.select({ accountId: accountInvitations.accountId, acceptedAt: accountInvitations.acceptedAt, revokedAt: accountInvitations.revokedAt, expiresAt: accountInvitations.expiresAt }).from(accountInvitations),
+    db.select({
+      content: {
+        id: contentItems.id,
+        title: contentItems.title,
+        slug: contentItems.slug,
+        type: contentItems.type,
+        scheduledFor: contentItems.scheduledFor,
+        taskUid: contentItems.scheduleCronTaskUid,
+        lastAttemptAt: contentItems.scheduleLastAttemptAt,
+        failureCount: contentItems.scheduleFailureCount,
+        lastError: contentItems.scheduleLastError,
+      },
+      publication: { id: publications.id, name: publications.name, slug: publications.slug },
+      account: { id: accounts.id, name: accounts.name, slug: accounts.slug },
+    }).from(contentItems).innerJoin(publications, eq(contentItems.publicationId, publications.id)).innerJoin(accounts, eq(publications.accountId, accounts.id)).where(eq(contentItems.status, "scheduled")).orderBy(asc(contentItems.scheduledFor), asc(contentItems.id)).limit(200),
+    db.select({ event: accountAuditEvents, account: { id: accounts.id, name: accounts.name, slug: accounts.slug } }).from(accountAuditEvents).innerJoin(accounts, eq(accountAuditEvents.accountId, accounts.id)).where(gte(accountAuditEvents.createdAt, start)).orderBy(desc(accountAuditEvents.createdAt)).limit(400),
+  ]);
+
+  const addTrend = (rows: Array<{ createdAt: Date }>, key: keyof Omit<PlatformTrendPoint, "date">) => {
+    rows.forEach(({ createdAt }) => {
+      const point = points.get(dateKey(createdAt));
+      if (point) point[key] += 1;
+    });
+  };
+  addTrend(accountRows, "accounts");
+  addTrend(publicationRows, "publications");
+  addTrend(memberRows, "members");
+
+  const pendingInvitations = new Map<number, number>();
+  invitationRows.forEach((invitation) => {
+    if (!invitation.acceptedAt && !invitation.revokedAt && invitation.expiresAt.getTime() > now.getTime()) {
+      pendingInvitations.set(invitation.accountId, (pendingInvitations.get(invitation.accountId) ?? 0) + 1);
+    }
+  });
+  const schedulesByAccount = new Map<number, { upcoming: number; overdue: number; failed: number }>();
+  const schedule = scheduleRows.map((row) => {
+    const state = row.content.lastError ? "failed" as const : row.content.scheduledFor && row.content.scheduledFor.getTime() <= now.getTime() ? "overdue" as const : "upcoming" as const;
+    const accountSchedule = schedulesByAccount.get(row.account.id) ?? { upcoming: 0, overdue: 0, failed: 0 };
+    accountSchedule[state] += 1;
+    schedulesByAccount.set(row.account.id, accountSchedule);
+    return { ...row, state };
+  });
+  const latestActivity = new Map<number, Date>();
+  auditRows.forEach(({ account, event }) => {
+    if (!latestActivity.has(account.id)) latestActivity.set(account.id, event.createdAt);
+  });
+  const health = accountsOverview.map((item) => {
+    const scheduleHealth = schedulesByAccount.get(item.account.id) ?? { upcoming: 0, overdue: 0, failed: 0 };
+    const signals: Array<{ level: "attention" | "critical"; label: string }> = [];
+    if (item.account.status !== "active") signals.push({ level: "critical", label: `Conta ${item.account.status}` });
+    if (item.license && ["past_due", "suspended", "canceled"].includes(item.license.status)) signals.push({ level: item.license.status === "past_due" ? "attention" : "critical", label: `Licença ${item.license.status}` });
+    if (item.license && item.publicationCount >= item.license.publicationLimit) signals.push({ level: "attention", label: "Limite de publicações atingido" });
+    if (item.license && item.memberCount >= item.license.seatLimit) signals.push({ level: "attention", label: "Limite de assentos atingido" });
+    if (scheduleHealth.failed) signals.push({ level: "critical", label: `${scheduleHealth.failed} falha(s) de agenda` });
+    else if (scheduleHealth.overdue) signals.push({ level: "attention", label: `${scheduleHealth.overdue} publicação(ões) atrasada(s)` });
+    if (pendingInvitations.get(item.account.id)) signals.push({ level: "attention", label: `${pendingInvitations.get(item.account.id)} convite(s) pendente(s)` });
+    return {
+      ...item,
+      latestActivityAt: latestActivity.get(item.account.id) ?? null,
+      pendingInvitations: pendingInvitations.get(item.account.id) ?? 0,
+      schedule: scheduleHealth,
+      health: signals.some((signal) => signal.level === "critical") ? "critical" as const : signals.length ? "attention" as const : "healthy" as const,
+      signals,
+    };
+  });
+  return {
+    generatedAt: now,
+    rangeDays: boundedDays,
+    trends: Array.from(points.values()),
+    health,
+    schedule,
+    scheduleSummary: schedule.reduce((summary, item) => ({ ...summary, [item.state]: summary[item.state] + 1 }), { upcoming: 0, overdue: 0, failed: 0 }),
+  };
 }
 
 export async function listAccountsForUser(userId: number) {
@@ -1646,7 +1757,20 @@ export async function archivePublicationContentItem(publicationId: number, conte
 export async function setContentScheduleTask(id: number, taskUid: string | null) {
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível no momento.");
-  await db.update(contentItems).set({ scheduleCronTaskUid: taskUid }).where(eq(contentItems.id, id));
+  await db.update(contentItems).set({ scheduleCronTaskUid: taskUid, scheduleLastAttemptAt: null, scheduleFailureCount: 0, scheduleLastError: null }).where(eq(contentItems.id, id));
+}
+
+export async function recordScheduledContentAttempt(taskUid: string, now = new Date()) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  await db.update(contentItems).set({ scheduleLastAttemptAt: now }).where(and(eq(contentItems.scheduleCronTaskUid, taskUid), eq(contentItems.status, "scheduled")));
+}
+
+export async function recordScheduledContentFailure(taskUid: string, error: unknown, now = new Date()) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const message = error instanceof Error ? error.message : "Falha desconhecida ao executar a agenda.";
+  await db.update(contentItems).set({ scheduleLastAttemptAt: now, scheduleFailureCount: sql`${contentItems.scheduleFailureCount} + 1`, scheduleLastError: message.slice(0, 500) }).where(and(eq(contentItems.scheduleCronTaskUid, taskUid), eq(contentItems.status, "scheduled")));
 }
 
 export async function listDueScheduledContent(now = new Date(), limit = 100) {
@@ -1675,7 +1799,7 @@ export async function publishScheduledContentByTaskUid(taskUid: string, now = ne
   if (!content) return { published: false as const, skipped: "orphan" as const };
   if (!content.scheduledFor || content.scheduledFor.getTime() > now.getTime()) return { published: false as const, skipped: "too_early" as const };
 
-  const result = await db.update(contentItems).set({ status: "published", publishedAt: now, scheduledFor: null, scheduleCronTaskUid: null }).where(and(eq(contentItems.id, content.id), eq(contentItems.scheduleCronTaskUid, taskUid), eq(contentItems.status, "scheduled"), lte(contentItems.scheduledFor, now)));
+  const result = await db.update(contentItems).set({ status: "published", publishedAt: now, scheduledFor: null, scheduleCronTaskUid: null, scheduleLastError: null }).where(and(eq(contentItems.id, content.id), eq(contentItems.scheduleCronTaskUid, taskUid), eq(contentItems.status, "scheduled"), lte(contentItems.scheduledFor, now)));
   if (!result[0]?.affectedRows) return { published: false as const, skipped: "already_processed" as const };
   return { published: true as const, contentId: content.id };
 }

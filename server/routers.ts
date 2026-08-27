@@ -70,6 +70,7 @@ import {
   getPublicationAudienceReport,
   exportPublicationEditorialData,
   getPublicationHealthSummary,
+  getPlatformOperationsSnapshot,
   getReaderNewsletterPreferences,
   listPublicationTemplates,
   restoreContentRevision,
@@ -411,6 +412,9 @@ export const appRouter = router({
   platform: router({
     accounts: adminProcedure.query(() => listPlatformAccounts()),
     auditEvents: adminProcedure.query(() => listPlatformAccountAuditEvents(40)),
+    operationsSnapshot: adminProcedure
+      .input(z.object({ days: z.union([z.literal(7), z.literal(30), z.literal(90)]).default(30) }).optional())
+      .query(({ input }) => getPlatformOperationsSnapshot(input?.days ?? 30)),
   }),
   accounts: router({
     mine: protectedProcedure.query(({ ctx }) => listAccountsForUser(ctx.user.id)),

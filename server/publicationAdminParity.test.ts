@@ -17,6 +17,7 @@ const dbMocks = vi.hoisted(() => ({
   listAccountPublications: vi.fn(),
   listAccountsForUser: vi.fn(),
   listPlatformAccounts: vi.fn(),
+  getPlatformOperationsSnapshot: vi.fn(),
   resolveRootRoute: vi.fn(),
   getPublicationByAccountAndSlug: vi.fn(),
   getPublicationMembership: vi.fn(),
@@ -91,6 +92,7 @@ describe("paridade administrativa contextual", () => {
     dbMocks.getOrCreateLocalUser.mockResolvedValue({ id: 901, email: "convidada@cliente.test", passwordHash: null });
     dbMocks.getPublicationByAccountAndSlug.mockResolvedValue({ account: { id: 10, slug: "pablo-silva" }, publication: { id: 1, accountId: 10, slug: "tutoriais-de-ia" } });
     dbMocks.getPublicationByCustomDomain.mockResolvedValue({ id: 30001, slug: "o-cafe-que-te-dei", customDomain: "cafe.exemplo.com.br" });
+    dbMocks.getPlatformOperationsSnapshot.mockResolvedValue({ health: [{ account: { id: 10, slug: "pablo-silva" }, signals: [] }], trends: [], schedule: [], scheduleSummary: { upcoming: 0, overdue: 0, failed: 0 } });
     dbMocks.getPublicationContentBySlug.mockResolvedValue({ id: 21, publicationId: 1, slug: "novo-guia", authorUserId: 7 });
     dbMocks.getPublicationContentAccessPreview.mockResolvedValue({ title: "Guia Pro", slug: "guia-pro", summary: "Acesso contextual.", accessLevel: "pro" });
     dbMocks.getPublicationAuthor.mockResolvedValue({ id: 7, name: "Editora do Trama", role: "owner" });
@@ -459,6 +461,22 @@ describe("paridade administrativa contextual", () => {
     await expect(account.accounts.getBySlug({ accountSlug: "pablo-silva" })).resolves.toMatchObject({ account: { id: 14 }, role: "owner", license: { plan: "studio" }, members: [{ member: { accountId: 14 } }], publications: [{ accountId: 14 }] });
     expect(dbMocks.listPlatformAccounts).toHaveBeenCalledOnce();
     expect(dbMocks.listAccountPublications).toHaveBeenCalledWith(14);
+  });
+
+  it("expõe tendências, saúde e agenda somente à operação global", async () => {
+    const snapshot = {
+      trends: [{ date: "2030-01-01", accounts: 1, publications: 1, members: 1 }],
+      health: [{ account: { id: 14, slug: "pablo-silva" }, signals: [] }],
+      schedule: [{ content: { id: 21 }, account: { id: 14, slug: "pablo-silva" }, publication: { id: 1, slug: "tutoriais-de-ia" }, state: "upcoming" }],
+      scheduleSummary: { upcoming: 1, overdue: 0, failed: 0 },
+    };
+    dbMocks.getPlatformOperationsSnapshot.mockResolvedValue(snapshot);
+    const platform = appRouter.createCaller(context());
+    const account = appRouter.createCaller({ ...context(), user: { id: 42, role: "user" } } as any);
+
+    await expect(platform.platform.operationsSnapshot({ days: 30 })).resolves.toEqual(snapshot);
+    await expect(account.platform.operationsSnapshot({ days: 30 })).rejects.toThrow();
+    expect(dbMocks.getPlatformOperationsSnapshot).toHaveBeenCalledWith(30);
   });
 
   it("cria uma publicação somente na conta cuja administradora foi autorizada", async () => {

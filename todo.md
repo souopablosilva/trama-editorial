@@ -383,3 +383,8 @@
 - [x] Documentar a criação inicial do projeto Railway, as variáveis seguras e o fluxo de atualização automática pelo GitHub.
 - [x] Estimar o custo incremental de cron e worker contínuo na Railway antes de definir a execução de produção.
 - [x] Adaptar o armazenamento de mídia para um bucket S3 compatível da Railway, eliminando a dependência de armazenamento exclusivo do ambiente atual.
+- [x] Inventariar o painel administrativo do Trama, avaliar os analytics atuais e propor prioridades de evolução SaaS editorial.
+- [x] Adicionar indicadores temporais de crescimento de contas, publicações e integrantes à central de Analytics do Trama.
+- [x] Criar uma visão de saúde operacional por conta, incluindo capacidade, licenças, convites e atividade recente.
+- [x] Criar uma agenda global da plataforma com publicações futuras, atrasadas e falhas do cron, sempre identificadas por conta e publicação.
+- [x] Cobrir em testes o isolamento dos indicadores e ações globais por conta e publicação.
