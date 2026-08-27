@@ -157,8 +157,8 @@ export default function AccountWorkspace({ accountSlug }: { accountSlug: string 
     <div className="min-h-screen bg-[#F3F5F7] text-[#152133]">
       <header className="border-b border-[#152133]/10 bg-white">
         <div className="mx-auto flex h-[78px] max-w-7xl items-center justify-between px-5 sm:px-8">
-          <button onClick={() => setLocation("/admin")} className="inline-flex items-center gap-2 text-sm font-semibold text-[#425057]">
-            <ArrowLeft size={16} /> Operação do Trama
+          <button onClick={() => setLocation("/")} className="inline-flex items-center gap-2 text-sm font-semibold text-[#425057]">
+            <ArrowLeft size={16} /> Trama Editorial
           </button>
           <span className="rounded-full bg-[#E6F6F1] px-3 py-1.5 font-mono-brand text-[9px] font-bold uppercase tracking-[.12em] text-[#277E76]">
             Conta · {role || "plataforma"}

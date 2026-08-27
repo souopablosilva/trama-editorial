@@ -358,3 +358,6 @@
 - [x] Preparar configuração Docker local reproduzível para o Trama Editorial, incluindo banco, variáveis de ambiente e documentação de uso.
 - [x] Corrigir a migração local para MySQL vazio sem valores nulos legados em `publications.accountId`.
 - [x] Corrigir os atalhos do portfólio para abrir site e administração pela URL canônica de conta-publicação.
+- [x] Remover a referência à operação interna do Trama da experiência de portfólio vista pela proprietária da conta.
+- [x] Criar um detalhe operacional de conta dentro de `/admin`, com proprietária, licença, publicações, capacidade e histórico.
+- [x] Remover o atalho ambíguo de abertura de conta, mantendo o atendimento na visão administrativa sem impersonação automática.

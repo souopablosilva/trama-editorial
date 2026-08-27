@@ -1,7 +1,17 @@
 import { useAuth } from "@/_core/hooks/useAuth";
 import { startLogin } from "@/const";
 import { trpc } from "@/lib/trpc";
-import { ArrowRight, BadgeDollarSign, Building2, CircleAlert, CirclePlus, Layers3, ScrollText, Search, ShieldCheck, SlidersHorizontal, UsersRound, X } from "lucide-react";
+import {
+  ArrowRight,
+  Building2,
+  CirclePlus,
+  ScrollText,
+  Search,
+  ShieldCheck,
+  SlidersHorizontal,
+  UsersRound,
+  X,
+} from "lucide-react";
 import { type FormEvent, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { useLocation } from "wouter";
@@ -9,44 +19,101 @@ import { useLocation } from "wouter";
 type AccountStatus = "active" | "suspended" | "archived";
 type LicensePlan = "starter" | "studio" | "enterprise";
 
-const licenseStatus = { trial: "Em avaliação", active: "Ativa", past_due: "Pagamento pendente", suspended: "Suspensa", canceled: "Cancelada" } as const;
-const accountStatus = { active: "Ativa", suspended: "Suspensa", archived: "Arquivada" } as const;
-const slugify = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
+const accountStatus = {
+  active: "Ativa",
+  suspended: "Suspensa",
+  archived: "Arquivada",
+} as const;
+
+const licenseStatus = {
+  trial: "Em avaliação",
+  active: "Ativa",
+  past_due: "Pagamento pendente",
+  suspended: "Suspensa",
+  canceled: "Cancelada",
+} as const;
+
+const slugify = (value: string) =>
+  value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/(^-|-$)/g, "");
 
 function PlatformGate() {
-  return <div className="grid min-h-screen place-items-center bg-[#101827] p-5 text-white"><div className="max-w-md rounded-[28px] border border-white/10 bg-white/[.04] p-8"><div className="font-mono-brand text-[10px] uppercase tracking-[.16em] text-[#9FE7D7]">Trama Editorial · operação SaaS</div><h1 className="mt-3 font-display text-4xl font-bold tracking-[-.06em]">Entre para operar a plataforma.</h1><p className="mt-4 leading-7 text-[#B9C5CF]">Esta área acompanha contas de clientes e não substitui o backoffice de uma publicação.</p><button onClick={() => startLogin("/admin")} className="mt-6 rounded-xl bg-[#5EE0C2] px-5 py-3 font-semibold text-[#0D1724]">Entrar no Trama</button></div></div>;
+  return (
+    <div className="grid min-h-screen place-items-center bg-[#101827] p-5 text-white">
+      <div className="max-w-md rounded-[28px] border border-white/10 bg-white/[.04] p-8">
+        <div className="font-mono-brand text-[10px] uppercase tracking-[.16em] text-[#9FE7D7]">
+          Trama Editorial · operação SaaS
+        </div>
+        <h1 className="mt-3 font-display text-4xl font-bold tracking-[-.06em]">
+          Entre para operar a plataforma.
+        </h1>
+        <button
+          onClick={() => startLogin("/admin")}
+          className="mt-6 rounded-xl bg-[#5EE0C2] px-5 py-3 font-semibold text-[#0D1724]"
+        >
+          Entrar no Trama
+        </button>
+      </div>
+    </div>
+  );
 }
 
 function Metric({ label, value }: { label: string; value: number }) {
-  return <article className="rounded-2xl border border-[#152133]/10 bg-white p-5"><div className="font-mono-brand text-[9px] uppercase tracking-[.14em] text-[#617084]">{label}</div><div className="mt-3 font-display text-4xl font-bold tracking-[-.06em]">{value}</div></article>;
-}
-
-function StatusControl({ accountSlug, status }: { accountSlug: string; status: AccountStatus }) {
-  const utils = trpc.useUtils();
-  const [value, setValue] = useState<AccountStatus>(status);
-  const update = trpc.accounts.updateStatus.useMutation({ onSuccess: () => { toast.success("Status da conta atualizado."); void utils.platform.accounts.invalidate(); }, onError: error => toast.error(error.message) });
-  return <div className="mt-3 flex max-w-[260px] gap-2"><select aria-label={`Status de ${accountSlug}`} value={value} onChange={event => setValue(event.target.value as AccountStatus)} className="min-w-0 flex-1 rounded-xl border border-[#152133]/12 bg-[#F3F5F7] px-2.5 py-2 text-xs outline-none focus:border-[#277E76]"><option value="active">Ativa</option><option value="suspended">Suspensa</option><option value="archived">Arquivada</option></select><button onClick={() => update.mutate({ accountSlug, status: value })} disabled={update.isPending || value === status} className="rounded-xl border border-[#152133]/12 px-3 text-xs font-semibold text-[#425057] hover:bg-[#F3F5F7] disabled:opacity-40">Salvar</button></div>;
+  return (
+    <article className="rounded-2xl border border-[#152133]/10 bg-white p-5">
+      <div className="font-mono-brand text-[9px] uppercase tracking-[.14em] text-[#617084]">{label}</div>
+      <div className="mt-3 font-display text-4xl font-bold tracking-[-.06em]">{value}</div>
+    </article>
+  );
 }
 
 export default function PlatformOperations() {
   const { user, loading, isAuthenticated } = useAuth();
   const [, setLocation] = useLocation();
   const utils = trpc.useUtils();
-  const accounts = trpc.platform.accounts.useQuery(undefined, { enabled: Boolean(isAuthenticated && user?.role === "admin") });
-  const audit = trpc.platform.auditEvents.useQuery(undefined, { enabled: Boolean(isAuthenticated && user?.role === "admin") });
-  const [draft, setDraft] = useState({ name: "", slug: "", ownerEmail: "", plan: "starter" as LicensePlan, publicationLimit: 1, seatLimit: 3 });
+  const accounts = trpc.platform.accounts.useQuery(undefined, {
+    enabled: Boolean(isAuthenticated && user?.role === "admin"),
+  });
+  const audit = trpc.platform.auditEvents.useQuery(undefined, {
+    enabled: Boolean(isAuthenticated && user?.role === "admin"),
+  });
+  const [draft, setDraft] = useState({
+    name: "",
+    slug: "",
+    ownerEmail: "",
+    plan: "starter" as LicensePlan,
+    publicationLimit: 1,
+    seatLimit: 3,
+  });
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | AccountStatus>("all");
   const [planFilter, setPlanFilter] = useState<"all" | LicensePlan>("all");
-  const createAccount = trpc.accounts.create.useMutation({ onSuccess: account => { toast.success("Conta criada e pronta para receber publicações."); void utils.platform.accounts.invalidate(); setLocation(`/${account.slug}`); }, onError: error => toast.error(error.message) });
+  const createAccount = trpc.accounts.create.useMutation({
+    onSuccess: account => {
+      toast.success("Conta criada e pronta para receber publicações.");
+      void utils.platform.accounts.invalidate();
+      setLocation(`/admin/contas/${account.slug}`);
+    },
+    onError: error => toast.error(error.message),
+  });
 
   const allAccounts = accounts.data ?? [];
-  const operations = audit.data ?? [];
   const portfolio = useMemo(() => {
     const normalized = query.trim().toLocaleLowerCase("pt-BR");
     return allAccounts.filter(item => {
-      const searchable = [item.account.name, item.account.slug, item.owner?.name, item.owner?.email].filter(Boolean).join(" ").toLocaleLowerCase("pt-BR");
-      return (!normalized || searchable.includes(normalized)) && (statusFilter === "all" || item.account.status === statusFilter) && (planFilter === "all" || item.license?.plan === planFilter);
+      const searchable = [item.account.name, item.account.slug, item.owner?.name, item.owner?.email]
+        .filter(Boolean)
+        .join(" ")
+        .toLocaleLowerCase("pt-BR");
+      return (
+        (!normalized || searchable.includes(normalized)) &&
+        (statusFilter === "all" || item.account.status === statusFilter) &&
+        (planFilter === "all" || item.license?.plan === planFilter)
+      );
     });
   }, [allAccounts, planFilter, query, statusFilter]);
 
@@ -54,30 +121,100 @@ export default function PlatformOperations() {
   const publications = allAccounts.reduce((total, item) => total + item.publicationCount, 0);
   const seats = allAccounts.reduce((total, item) => total + item.memberCount, 0);
   const hasFilters = Boolean(query || statusFilter !== "all" || planFilter !== "all");
-  const visibleOperations = operations.filter(operation => portfolio.some(item => item.account.slug === operation.account.slug));
-  const submit = (event: FormEvent) => { event.preventDefault(); createAccount.mutate(draft); };
-  const clearFilters = () => { setQuery(""); setStatusFilter("all"); setPlanFilter("all"); };
+  const visibleOperations = (audit.data ?? []).filter(operation =>
+    portfolio.some(item => item.account.slug === operation.account.slug),
+  );
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    createAccount.mutate(draft);
+  };
+  const clearFilters = () => {
+    setQuery("");
+    setStatusFilter("all");
+    setPlanFilter("all");
+  };
 
   if (loading) return <div className="min-h-screen bg-[#F3F5F7]" />;
   if (!isAuthenticated || user?.role !== "admin") return <PlatformGate />;
 
-  return <div className="min-h-screen bg-[#F3F5F7] text-[#152133]">
-    <aside className="fixed inset-y-0 hidden w-[258px] flex-col border-r border-white/10 bg-[#101827] p-4 text-[#E8EEF2] lg:flex">
-      <button onClick={() => setLocation("/")} className="flex items-center gap-3 rounded-xl px-3 py-3 text-left"><span className="grid size-9 grid-cols-3 grid-rows-3 gap-px rounded-lg bg-[#E6F6F1] p-1.5"><i className="col-span-2 bg-[#F2A93B]" /><i className="row-span-2 bg-[#277E76]" /><i className="bg-[#152133]" /><i className="col-span-2 bg-white" /><i className="bg-[#F2A93B]" /></span><span><span className="block font-display text-base font-bold">Trama Editorial</span><span className="block font-mono-brand text-[8px] uppercase tracking-[.16em] text-[#8CA0B0]">Operação da plataforma</span></span></button>
-      <div className="mt-8 px-3 font-mono-brand text-[9px] uppercase tracking-[.15em] text-[#718494]">Plataforma</div>
-      <nav className="mt-2 space-y-1"><button className="flex w-full items-center gap-3 rounded-xl bg-white/10 px-3 py-2.5 text-sm font-semibold text-white"><Building2 size={17} /> Contas</button><button className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-[#AAB9C4]"><BadgeDollarSign size={17} /> Licenças</button><button className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-[#AAB9C4]"><Layers3 size={17} /> Publicações</button><button className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-[#AAB9C4]"><CircleAlert size={17} /> Sinais</button></nav>
-    </aside>
-    <main className="min-h-screen lg:ml-[258px]">
-      <header className="flex h-[78px] items-center justify-between border-b border-[#152133]/10 bg-white px-5 sm:px-8"><div><div className="font-mono-brand text-[9px] uppercase tracking-[.16em] text-[#617084]">Trama Editorial</div><h1 className="font-display text-xl font-bold tracking-[-.04em]">Operação da plataforma</h1></div><span className="rounded-full bg-[#E6F6F1] px-3 py-1.5 text-xs font-semibold text-[#277E76]">Acesso administrativo</span></header>
-      <div className="mx-auto max-w-7xl p-5 sm:p-8">
-        <section className="grid gap-3 sm:grid-cols-3"><Metric label="Contas ativas" value={activeAccounts} /><Metric label="Publicações" value={publications} /><Metric label="Pessoas em contas" value={seats} /></section>
-        <section className="mt-9 rounded-[30px] border border-[#152133]/10 bg-white p-6 sm:p-8"><div className="grid gap-7 lg:grid-cols-[.72fr_1.28fr]"><div><div className="flex items-center gap-2 font-mono-brand text-[10px] font-bold uppercase tracking-[.14em] text-[#277E76]"><CirclePlus size={15} /> Nova conta</div><h2 className="mt-4 font-display text-4xl font-bold leading-[.92] tracking-[-.07em]">Provisione um novo portfólio.</h2><p className="mt-4 leading-7 text-[#617084]">A proprietária precisa já ter uma conta de acesso no Trama. Cada nova conta nasce com plano, limites e uma área de portfólio próprios.</p></div><form onSubmit={submit} className="grid gap-3 sm:grid-cols-2"><label className="text-sm font-semibold">Nome da conta<input value={draft.name} onChange={event => setDraft(current => ({ ...current, name: event.target.value, slug: slugify(event.target.value) }))} required className="mt-2 w-full rounded-xl border border-[#152133]/12 bg-[#F3F5F7] px-3 py-3 font-normal outline-none focus:border-[#277E76]" /></label><label className="text-sm font-semibold">Endereço<input value={draft.slug} onChange={event => setDraft(current => ({ ...current, slug: slugify(event.target.value) }))} required className="mt-2 w-full rounded-xl border border-[#152133]/12 bg-[#F3F5F7] px-3 py-3 font-normal outline-none focus:border-[#277E76]" /></label><label className="text-sm font-semibold sm:col-span-2">E-mail da proprietária<input type="email" value={draft.ownerEmail} onChange={event => setDraft(current => ({ ...current, ownerEmail: event.target.value }))} required placeholder="proprietaria@cliente.com" className="mt-2 w-full rounded-xl border border-[#152133]/12 bg-[#F3F5F7] px-3 py-3 font-normal outline-none focus:border-[#277E76]" /></label><label className="text-sm font-semibold">Plano<select value={draft.plan} onChange={event => setDraft(current => ({ ...current, plan: event.target.value as LicensePlan }))} className="mt-2 w-full rounded-xl border border-[#152133]/12 bg-[#F3F5F7] px-3 py-3 font-normal outline-none focus:border-[#277E76]"><option value="starter">Starter</option><option value="studio">Studio</option><option value="enterprise">Enterprise</option></select></label><label className="text-sm font-semibold">Limite de publicações<input type="number" min="1" value={draft.publicationLimit} onChange={event => setDraft(current => ({ ...current, publicationLimit: Number(event.target.value) }))} className="mt-2 w-full rounded-xl border border-[#152133]/12 bg-[#F3F5F7] px-3 py-3 font-normal outline-none focus:border-[#277E76]" /></label><label className="text-sm font-semibold">Limite de assentos<input type="number" min="1" value={draft.seatLimit} onChange={event => setDraft(current => ({ ...current, seatLimit: Number(event.target.value) }))} className="mt-2 w-full rounded-xl border border-[#152133]/12 bg-[#F3F5F7] px-3 py-3 font-normal outline-none focus:border-[#277E76]" /></label><div className="flex items-end sm:justify-end"><button disabled={createAccount.isPending} className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#277E76] px-4 py-3 text-sm font-semibold text-white disabled:opacity-50"><ShieldCheck size={16} /> Criar conta</button></div></form></div></section>
-        <section className="mt-9"><div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"><div><div className="font-mono-brand text-[10px] uppercase tracking-[.14em] text-[#617084]">Clientes</div><h2 className="mt-1 font-display text-3xl font-bold tracking-[-.06em]">Contas da plataforma</h2></div><span className="text-sm text-[#617084]">{portfolio.length} de {allAccounts.length} {allAccounts.length === 1 ? "conta" : "contas"}</span></div>
-          <div className="mt-5 rounded-[24px] border border-[#152133]/10 bg-white p-4 sm:p-5"><div className="flex flex-col gap-3 lg:flex-row"><label className="relative min-w-0 flex-1"><Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#617084]" size={17} /><input aria-label="Buscar contas" value={query} onChange={event => setQuery(event.target.value)} placeholder="Buscar nome, endereço ou proprietária" className="w-full rounded-xl border border-[#152133]/12 bg-[#F3F5F7] py-3 pl-10 pr-3 text-sm outline-none focus:border-[#277E76] focus:bg-white" /></label><label className="flex items-center gap-2 rounded-xl border border-[#152133]/12 bg-[#F3F5F7] px-3"><SlidersHorizontal size={15} className="text-[#617084]" /><span className="sr-only">Status</span><select aria-label="Filtrar por status" value={statusFilter} onChange={event => setStatusFilter(event.target.value as "all" | AccountStatus)} className="min-w-0 bg-transparent py-3 text-sm outline-none"><option value="all">Todos os status</option><option value="active">Ativas</option><option value="suspended">Suspensas</option><option value="archived">Arquivadas</option></select></label><label className="rounded-xl border border-[#152133]/12 bg-[#F3F5F7] px-3"><span className="sr-only">Plano</span><select aria-label="Filtrar por plano" value={planFilter} onChange={event => setPlanFilter(event.target.value as "all" | LicensePlan)} className="min-w-0 bg-transparent py-3 text-sm outline-none"><option value="all">Todos os planos</option><option value="starter">Starter</option><option value="studio">Studio</option><option value="enterprise">Enterprise</option></select></label>{hasFilters ? <button onClick={clearFilters} className="inline-flex items-center justify-center gap-2 rounded-xl px-3 py-3 text-sm font-semibold text-[#617084] hover:bg-[#F3F5F7]"><X size={16} /> Limpar</button> : null}</div></div>
-          <div className="mt-5 overflow-hidden rounded-[24px] border border-[#152133]/10 bg-white">{accounts.isLoading ? <div className="h-56 animate-pulse bg-white" /> : portfolio.length ? <div className="divide-y divide-[#152133]/8">{portfolio.map(({ account, license, owner, publicationCount, memberCount }) => <article key={account.id} className="grid gap-4 p-5 transition hover:bg-[#F8FAFA] md:grid-cols-[1.3fr_.7fr_.7fr_.7fr_auto] md:items-center"><div><div className="flex items-center gap-2"><h3 className="font-display text-2xl font-bold tracking-[-.05em]">{account.name}</h3><span className={`rounded-full px-2.5 py-1 font-mono-brand text-[9px] font-bold uppercase tracking-[.1em] ${account.status === "active" ? "bg-[#E6F6F1] text-[#277E76]" : "bg-[#FFF1D7] text-[#9A6318]"}`}>{accountStatus[account.status as AccountStatus]}</span></div><p className="mt-1 text-sm text-[#617084]">/{account.slug} · {owner?.name || owner?.email || "Sem proprietária"}</p><StatusControl accountSlug={account.slug} status={account.status as AccountStatus} /></div><div><div className="font-mono-brand text-[9px] uppercase tracking-[.13em] text-[#8A9AA4]">Licença</div><div className="mt-1 text-sm font-semibold">{license ? `${license.plan} · ${licenseStatus[license.status]}` : "Não configurada"}</div></div><div><div className="font-mono-brand text-[9px] uppercase tracking-[.13em] text-[#8A9AA4]">Publicações</div><div className="mt-1 text-sm font-semibold">{publicationCount}{license ? ` / ${license.publicationLimit}` : ""}</div></div><div><div className="font-mono-brand text-[9px] uppercase tracking-[.13em] text-[#8A9AA4]">Pessoas</div><div className="mt-1 flex items-center gap-1 text-sm font-semibold"><UsersRound size={14} /> {memberCount}</div></div><button onClick={() => setLocation(`/${account.slug}`)} className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#152133] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#277E76]">Abrir conta <ArrowRight size={15} /></button></article>)}</div> : <div className="p-8 text-sm text-[#617084]">{hasFilters ? "Nenhuma conta corresponde aos filtros atuais." : "Nenhuma conta foi provisionada."}</div>}</div>
+  return (
+    <div className="min-h-screen bg-[#F3F5F7] text-[#152133]">
+      <header className="border-b border-[#152133]/10 bg-white">
+        <div className="mx-auto flex h-[78px] max-w-7xl items-center justify-between px-5 sm:px-8">
+          <button onClick={() => setLocation("/")} className="flex items-center gap-3 text-left">
+            <span className="grid size-9 grid-cols-3 grid-rows-3 gap-px rounded-lg bg-[#E6F6F1] p-1.5">
+              <i className="col-span-2 bg-[#F2A93B]" />
+              <i className="row-span-2 bg-[#277E76]" />
+              <i className="bg-[#152133]" />
+              <i className="col-span-2 bg-white" />
+              <i className="bg-[#F2A93B]" />
+            </span>
+            <span>
+              <span className="block font-display text-base font-bold">Trama Editorial</span>
+              <span className="block font-mono-brand text-[8px] uppercase tracking-[.16em] text-[#617084]">
+                Operação da plataforma
+              </span>
+            </span>
+          </button>
+          <span className="rounded-full bg-[#E6F6F1] px-3 py-1.5 text-xs font-semibold text-[#277E76]">
+            Acesso administrativo
+          </span>
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-7xl p-5 sm:p-8">
+        <section className="flex flex-col gap-5 border-b border-[#152133]/10 pb-8 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <div className="font-mono-brand text-[10px] font-bold uppercase tracking-[.14em] text-[#277E76]">
+              Clientes
+            </div>
+            <h1 className="mt-2 font-display text-4xl font-bold tracking-[-.065em]">Contas da plataforma</h1>
+            <p className="mt-3 max-w-2xl text-sm leading-6 text-[#617084]">
+              Consulte o contrato, a proprietária, a capacidade e as publicações de cada conta antes de qualquer atendimento.
+            </p>
+          </div>
+          <div className="grid grid-cols-3 gap-2 sm:w-[390px]"><Metric label="Ativas" value={activeAccounts} /><Metric label="Publicações" value={publications} /><Metric label="Pessoas" value={seats} /></div>
         </section>
-        <section className="mt-9 rounded-[30px] border border-[#152133]/10 bg-white p-6 sm:p-8"><div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between"><div><div className="flex items-center gap-2 font-mono-brand text-[10px] font-bold uppercase tracking-[.14em] text-[#277E76]"><ScrollText size={15} /> Linha do tempo</div><h2 className="mt-3 font-display text-3xl font-bold tracking-[-.06em]">Operações recentes da plataforma</h2><p className="mt-2 text-sm leading-6 text-[#617084]">Mudanças de conta, licença e equipe com seu contexto comercial preservado.</p></div><span className="font-mono-brand text-[10px] uppercase tracking-[.12em] text-[#617084]">{visibleOperations.length} evento(s)</span></div><div className="mt-6 divide-y divide-[#152133]/8">{audit.isLoading ? <div className="h-28 animate-pulse rounded-xl bg-[#F3F5F7]" /> : visibleOperations.length ? visibleOperations.map(({ event, account, actor }) => <article key={event.id} className="grid gap-3 py-4 sm:grid-cols-[1fr_auto] sm:items-center"><div><div className="text-sm font-semibold">{event.summary}</div><div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#617084]"><button onClick={() => setLocation(`/${account.slug}`)} className="font-semibold text-[#277E76] hover:underline">{account.name}</button><span>·</span><span>{actor.name || actor.email || "Operação do Trama"}</span><span>·</span><span>{event.action}</span></div></div><time className="text-xs text-[#617084]">{new Date(event.createdAt).toLocaleString("pt-BR")}</time></article>) : <p className="py-5 text-sm text-[#617084]">{hasFilters ? "Nenhum evento corresponde às contas filtradas." : "Ainda não há eventos registrados para as contas da plataforma."}</p>}</div></section>
-      </div>
-    </main>
-  </div>;
+
+        <section className="mt-8 rounded-[28px] border border-[#152133]/10 bg-white p-5 sm:p-6">
+          <div className="flex items-center gap-2 font-mono-brand text-[10px] font-bold uppercase tracking-[.14em] text-[#277E76]"><CirclePlus size={15} /> Nova conta</div>
+          <form onSubmit={submit} className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+            <label className="text-sm font-semibold">Nome da conta<input value={draft.name} onChange={event => setDraft(current => ({ ...current, name: event.target.value, slug: slugify(event.target.value) }))} required className="mt-2 w-full rounded-xl border border-[#152133]/12 bg-[#F3F5F7] px-3 py-3 font-normal outline-none focus:border-[#277E76]" /></label>
+            <label className="text-sm font-semibold">Endereço<input value={draft.slug} onChange={event => setDraft(current => ({ ...current, slug: slugify(event.target.value) }))} required className="mt-2 w-full rounded-xl border border-[#152133]/12 bg-[#F3F5F7] px-3 py-3 font-normal outline-none focus:border-[#277E76]" /></label>
+            <label className="text-sm font-semibold">E-mail da proprietária<input type="email" value={draft.ownerEmail} onChange={event => setDraft(current => ({ ...current, ownerEmail: event.target.value }))} required placeholder="proprietaria@cliente.com" className="mt-2 w-full rounded-xl border border-[#152133]/12 bg-[#F3F5F7] px-3 py-3 font-normal outline-none focus:border-[#277E76]" /></label>
+            <label className="text-sm font-semibold">Plano<select value={draft.plan} onChange={event => setDraft(current => ({ ...current, plan: event.target.value as LicensePlan }))} className="mt-2 w-full rounded-xl border border-[#152133]/12 bg-[#F3F5F7] px-3 py-3 font-normal outline-none focus:border-[#277E76]"><option value="starter">Starter</option><option value="studio">Studio</option><option value="enterprise">Enterprise</option></select></label>
+            <div className="flex items-end"><button disabled={createAccount.isPending} className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#277E76] px-4 py-3 text-sm font-semibold text-white disabled:opacity-50"><ShieldCheck size={16} /> Criar conta</button></div>
+            <label className="text-sm font-semibold">Limite de publicações<input type="number" min="1" value={draft.publicationLimit} onChange={event => setDraft(current => ({ ...current, publicationLimit: Number(event.target.value) }))} className="mt-2 w-full rounded-xl border border-[#152133]/12 bg-[#F3F5F7] px-3 py-3 font-normal outline-none focus:border-[#277E76]" /></label>
+            <label className="text-sm font-semibold">Limite de assentos<input type="number" min="1" value={draft.seatLimit} onChange={event => setDraft(current => ({ ...current, seatLimit: Number(event.target.value) }))} className="mt-2 w-full rounded-xl border border-[#152133]/12 bg-[#F3F5F7] px-3 py-3 font-normal outline-none focus:border-[#277E76]" /></label>
+          </form>
+        </section>
+
+        <section className="mt-9">
+          <div className="flex items-end justify-between"><div><div className="font-mono-brand text-[10px] uppercase tracking-[.14em] text-[#617084]">Base de contas</div><h2 className="mt-1 font-display text-3xl font-bold tracking-[-.06em]">Acompanhe cada contrato</h2></div><span className="text-sm text-[#617084]">{portfolio.length} de {allAccounts.length}</span></div>
+          <div className="mt-5 rounded-[24px] border border-[#152133]/10 bg-white p-4 sm:p-5"><div className="flex flex-col gap-3 lg:flex-row"><label className="relative min-w-0 flex-1"><Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#617084]" size={17} /><input aria-label="Buscar contas" value={query} onChange={event => setQuery(event.target.value)} placeholder="Buscar nome, endereço ou proprietária" className="w-full rounded-xl border border-[#152133]/12 bg-[#F3F5F7] py-3 pl-10 pr-3 text-sm outline-none focus:border-[#277E76] focus:bg-white" /></label><label className="flex items-center gap-2 rounded-xl border border-[#152133]/12 bg-[#F3F5F7] px-3"><SlidersHorizontal size={15} className="text-[#617084]" /><select aria-label="Filtrar por status" value={statusFilter} onChange={event => setStatusFilter(event.target.value as "all" | AccountStatus)} className="min-w-0 bg-transparent py-3 text-sm outline-none"><option value="all">Todos os status</option><option value="active">Ativas</option><option value="suspended">Suspensas</option><option value="archived">Arquivadas</option></select></label><label className="rounded-xl border border-[#152133]/12 bg-[#F3F5F7] px-3"><select aria-label="Filtrar por plano" value={planFilter} onChange={event => setPlanFilter(event.target.value as "all" | LicensePlan)} className="min-w-0 bg-transparent py-3 text-sm outline-none"><option value="all">Todos os planos</option><option value="starter">Starter</option><option value="studio">Studio</option><option value="enterprise">Enterprise</option></select></label>{hasFilters ? <button onClick={clearFilters} className="inline-flex items-center justify-center gap-2 rounded-xl px-3 py-3 text-sm font-semibold text-[#617084] hover:bg-[#F3F5F7]"><X size={16} /> Limpar</button> : null}</div></div>
+          <div className="mt-5 overflow-hidden rounded-[24px] border border-[#152133]/10 bg-white">
+            {accounts.isLoading ? (
+              <div className="h-56 animate-pulse bg-white" />
+            ) : portfolio.length ? (
+              <div className="divide-y divide-[#152133]/8">
+                {portfolio.map(({ account, license, owner, publicationCount, memberCount }) => (
+                  <article key={account.id} className="grid gap-4 p-5 transition hover:bg-[#F8FAFA] md:grid-cols-[1.35fr_.8fr_.65fr_.65fr_auto] md:items-center">
+                    <div><div className="flex items-center gap-2"><h3 className="font-display text-2xl font-bold tracking-[-.05em]">{account.name}</h3><span className={`rounded-full px-2.5 py-1 font-mono-brand text-[9px] font-bold uppercase tracking-[.1em] ${account.status === "active" ? "bg-[#E6F6F1] text-[#277E76]" : "bg-[#FFF1D7] text-[#9A6318]"}`}>{accountStatus[account.status as AccountStatus]}</span></div><p className="mt-1 text-sm text-[#617084]">/{account.slug} · {owner?.name || owner?.email || "Sem proprietária"}</p></div>
+                    <div><div className="font-mono-brand text-[9px] uppercase tracking-[.13em] text-[#8A9AA4]">Licença</div><div className="mt-1 text-sm font-semibold">{license ? `${license.plan} · ${licenseStatus[license.status]}` : "Não configurada"}</div></div>
+                    <div><div className="font-mono-brand text-[9px] uppercase tracking-[.13em] text-[#8A9AA4]">Publicações</div><div className="mt-1 text-sm font-semibold">{publicationCount}{license ? ` / ${license.publicationLimit}` : ""}</div></div>
+                    <div><div className="font-mono-brand text-[9px] uppercase tracking-[.13em] text-[#8A9AA4]">Pessoas</div><div className="mt-1 flex items-center gap-1 text-sm font-semibold"><UsersRound size={14} /> {memberCount}</div></div>
+                    <button onClick={() => setLocation(`/admin/contas/${account.slug}`)} className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#152133] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#277E76]">Ver detalhes <ArrowRight size={15} /></button>
+                  </article>
+                ))}
+              </div>
+            ) : (
+              <div className="p-8 text-sm text-[#617084]">{hasFilters ? "Nenhuma conta corresponde aos filtros atuais." : "Nenhuma conta foi provisionada."}</div>
+            )}
+          </div>
+        </section>
+
+        <section className="mt-9 rounded-[30px] border border-[#152133]/10 bg-white p-6 sm:p-8"><div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between"><div><div className="flex items-center gap-2 font-mono-brand text-[10px] font-bold uppercase tracking-[.14em] text-[#277E76]"><ScrollText size={15} /> Linha do tempo</div><h2 className="mt-3 font-display text-3xl font-bold tracking-[-.06em]">Operações recentes</h2></div><span className="font-mono-brand text-[10px] uppercase tracking-[.12em] text-[#617084]">{visibleOperations.length} evento(s)</span></div><div className="mt-6 divide-y divide-[#152133]/8">{audit.isLoading ? <div className="h-28 animate-pulse rounded-xl bg-[#F3F5F7]" /> : visibleOperations.length ? visibleOperations.map(({ event, account, actor }) => <article key={event.id} className="grid gap-3 py-4 sm:grid-cols-[1fr_auto] sm:items-center"><div><div className="text-sm font-semibold">{event.summary}</div><div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#617084]"><button onClick={() => setLocation(`/admin/contas/${account.slug}`)} className="font-semibold text-[#277E76] hover:underline">{account.name}</button><span>·</span><span>{actor.name || actor.email || "Operação do Trama"}</span><span>·</span><span>{event.action}</span></div></div><time className="text-xs text-[#617084]">{new Date(event.createdAt).toLocaleString("pt-BR")}</time></article>) : <p className="py-5 text-sm text-[#617084]">{hasFilters ? "Nenhum evento corresponde às contas filtradas." : "Ainda não há eventos registrados para as contas da plataforma."}</p>}</div></section>
+      </main>
+    </div>
+  );
 }
