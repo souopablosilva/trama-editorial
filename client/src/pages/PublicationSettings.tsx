@@ -2,7 +2,7 @@
  * Design: Configuração por publicação — cada blog pode selecionar uma experiência
  * pública própria sem alterar o painel central do Trama CMS.
  */
-import { PUBLICATION_HOME_OPTIONS } from "@/components/PublicationHomeRegistry";
+import { parsePublicationTheme, PUBLICATION_THEME_OPTIONS, type PublicationThemePreset } from "@/components/PublicationHomeRegistry";
 import { trpc } from "@/lib/trpc";
 import { WorkspaceSidebar } from "@/pages/PublicationManager";
 import { ArrowLeft, Save, SlidersHorizontal } from "lucide-react";
@@ -18,21 +18,23 @@ export default function PublicationSettings() {
   const publicationSlug = params?.publicationSlug ?? "";
   const publication = trpc.publications.getBySlug.useQuery({ slug: publicationSlug }, { enabled: Boolean(publicationSlug) });
   const [form, setForm] = useState<IdentityForm>({ name: "", description: "", logoUrl: "", coverImageUrl: "", customDomain: "", theme: "" });
-  const [home, setHome] = useState("default");
+  const [preset, setPreset] = useState<PublicationThemePreset>("trama-default");
+  const [customColors, setCustomColors] = useState({ background: "#FFF9ED", foreground: "#172126", accent: "#006D77" });
   const utils = trpc.useUtils();
 
   useEffect(() => {
     if (!publication.data) return;
     const theme = publication.data.theme ?? "";
-    let configuredHome = publication.data.slug === "o-cafe-que-te-dei" ? "ocafe-notebook" : "default";
-    try { configuredHome = JSON.parse(theme).home ?? configuredHome; } catch { /* Preserve invalid advanced text until the owner replaces it. */ }
+    const parsedTheme = parsePublicationTheme(theme);
+    const configuredPreset = parsedTheme.preset ?? (parsedTheme.home === "ocafe-notebook" || publication.data.slug === "o-cafe-que-te-dei" ? "cafe-notebook" : publication.data.slug === "tutoriais-de-ia" ? "solflare" : "trama-default");
     setForm({ name: publication.data.name, description: publication.data.description, logoUrl: publication.data.logoUrl ?? "", coverImageUrl: publication.data.coverImageUrl ?? "", customDomain: publication.data.customDomain ?? "", theme });
-    setHome(configuredHome);
+    setPreset(configuredPreset);
+    setCustomColors({ background: parsedTheme.colors?.background ?? "#FFF9ED", foreground: parsedTheme.colors?.foreground ?? "#172126", accent: parsedTheme.colors?.accent ?? "#006D77" });
   }, [publication.data]);
 
   const update = trpc.publications.update.useMutation({
     onSuccess: () => {
-      toast.success("Identidade e home deste blog salvas.");
+      toast.success("Identidade e tema deste blog salvos.");
       utils.publications.getBySlug.invalidate({ slug: publicationSlug });
     },
     onError: error => toast.error(error.message),
@@ -41,9 +43,11 @@ export default function PublicationSettings() {
   const save = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     let advancedTheme: Record<string, unknown> = {};
-    try { advancedTheme = form.theme.trim() ? JSON.parse(form.theme) : {}; } catch { return toast.error("O tema avançado precisa ser um JSON válido."); }
-    if (home === "default") delete advancedTheme.home;
-    else advancedTheme.home = home;
+    try { advancedTheme = form.theme.trim() ? JSON.parse(form.theme) : {}; } catch { advancedTheme = {}; }
+    delete advancedTheme.home;
+    advancedTheme.preset = preset;
+    if (preset === "custom") advancedTheme.colors = customColors;
+    else delete advancedTheme.colors;
     update.mutate({
       publicationSlug,
       publication: {
@@ -73,10 +77,9 @@ export default function PublicationSettings() {
           <label className="text-sm font-bold">Descrição pública<textarea value={form.description} onChange={event => setForm(current => ({ ...current, description: event.target.value }))} required className="mt-2 min-h-28 w-full rounded-xl border border-[#172126]/12 p-3 font-normal outline-none focus:border-[#006D77]" /></label>
           <div className="grid gap-5 sm:grid-cols-2"><label className="text-sm font-bold">URL do logo<input value={form.logoUrl} onChange={event => setForm(current => ({ ...current, logoUrl: event.target.value }))} placeholder="https://…" className="mt-2 w-full rounded-xl border border-[#172126]/12 px-3 py-2.5 font-normal outline-none focus:border-[#006D77]" /></label><label className="text-sm font-bold">URL da capa<input value={form.coverImageUrl} onChange={event => setForm(current => ({ ...current, coverImageUrl: event.target.value }))} placeholder="https://…" className="mt-2 w-full rounded-xl border border-[#172126]/12 px-3 py-2.5 font-normal outline-none focus:border-[#006D77]" /></label></div>
           <label className="text-sm font-bold">Domínio personalizado<input value={form.customDomain} onChange={event => setForm(current => ({ ...current, customDomain: event.target.value }))} placeholder="blog.exemplo.com.br" className="mt-2 w-full rounded-xl border border-[#172126]/12 px-3 py-2.5 font-normal outline-none focus:border-[#006D77]" /><span className="mt-2 block text-xs font-normal leading-5 text-[#536168]">Sem protocolo. Quando o domínio estiver conectado no hosting, o caminho <code>/admin</code> abrirá este workspace; o fallback por slug permanece disponível.</span></label>
-          <label className="text-sm font-bold">Experiência da home<select value={home} onChange={event => setHome(event.target.value)} className="mt-2 w-full rounded-xl border border-[#172126]/12 bg-white px-3 py-2.5 font-normal outline-none focus:border-[#006D77]">{PUBLICATION_HOME_OPTIONS.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select><span className="mt-2 block text-xs font-normal leading-5 text-[#536168]">Cada opção conecta a publicação à sua própria página React; o Trama não impõe um visual único aos blogs.</span></label>
-          <label className="text-sm font-bold">Tema avançado (JSON opcional)<textarea value={form.theme} onChange={event => setForm(current => ({ ...current, theme: event.target.value }))} placeholder='{"accent":"#006D77"}' className="mt-2 min-h-24 w-full rounded-xl border border-[#172126]/12 p-3 font-mono-brand text-xs font-normal outline-none focus:border-[#006D77]" /></label>
+          <fieldset className="rounded-2xl border border-[#172126]/10 bg-[#F3F5F7] p-4"><legend className="px-1 text-sm font-bold">Tema público</legend><label className="block text-sm font-semibold">Selecione a direção visual<select aria-label="Tema público" value={preset} onChange={event => setPreset(event.target.value as PublicationThemePreset)} className="mt-2 w-full rounded-xl border border-[#172126]/12 bg-white px-3 py-2.5 font-normal outline-none focus:border-[#006D77]">{PUBLICATION_THEME_OPTIONS.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label><p className="mt-3 text-xs leading-5 text-[#536168]">{PUBLICATION_THEME_OPTIONS.find(option => option.value === preset)?.description} Esta escolha é exclusiva deste blog e não altera o painel do Trama nem outras publicações.</p>{preset === "custom" ? <div className="mt-4 grid gap-3 sm:grid-cols-3"><label className="text-sm font-semibold">Fundo<input aria-label="Cor de fundo" type="color" value={customColors.background} onChange={event => setCustomColors(current => ({ ...current, background: event.target.value }))} className="mt-2 h-11 w-full rounded-xl border border-[#172126]/12 bg-white p-1" /></label><label className="text-sm font-semibold">Texto<input aria-label="Cor do texto" type="color" value={customColors.foreground} onChange={event => setCustomColors(current => ({ ...current, foreground: event.target.value }))} className="mt-2 h-11 w-full rounded-xl border border-[#172126]/12 bg-white p-1" /></label><label className="text-sm font-semibold">Destaque<input aria-label="Cor de destaque" type="color" value={customColors.accent} onChange={event => setCustomColors(current => ({ ...current, accent: event.target.value }))} className="mt-2 h-11 w-full rounded-xl border border-[#172126]/12 bg-white p-1" /></label></div> : null}</fieldset>
         </div>
-        <button disabled={update.isPending} className="mt-8 inline-flex items-center gap-2 rounded-full bg-[#C64C31] px-5 py-3 text-sm font-bold text-white disabled:opacity-50"><Save size={16} />Salvar identidade e home</button>
+        <button disabled={update.isPending} className="mt-8 inline-flex items-center gap-2 rounded-full bg-[#C64C31] px-5 py-3 text-sm font-bold text-white disabled:opacity-50"><Save size={16} />Salvar identidade e tema</button>
       </form>
     </main>
   </div></div></div>;

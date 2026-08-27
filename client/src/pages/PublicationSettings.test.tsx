@@ -1,5 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import React from "react";
+import { fireEvent } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -28,5 +29,20 @@ describe("PublicationSettings", () => {
 
     expect(screen.getByDisplayValue("tutoriaisdeia.com.br")).toBeInTheDocument();
     expect(screen.getByText(/caminho/i)).toHaveTextContent("/admin");
+  });
+
+  it("persiste um tema customizado dentro da publicação selecionada", () => {
+    render(<PublicationSettings />);
+
+    fireEvent.change(screen.getByRole("combobox", { name: "Tema público" }), { target: { value: "custom" } });
+    fireEvent.change(screen.getByLabelText("Cor de fundo"), { target: { value: "#123456" } });
+    fireEvent.click(screen.getByRole("button", { name: /salvar identidade e tema/i }));
+
+    const payload = mocks.update.mock.calls[0][0];
+    expect(payload.publicationSlug).toBe("tutoriais-de-ia");
+    expect(JSON.parse(payload.publication.theme)).toMatchObject({
+      preset: "custom",
+      colors: { background: "#123456", foreground: "#172126", accent: "#006D77" },
+    });
   });
 });

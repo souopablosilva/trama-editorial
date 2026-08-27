@@ -363,3 +363,7 @@
 - [x] Remover o atalho ambíguo de abertura de conta, mantendo o atendimento na visão administrativa sem impersonação automática.
 - [x] Criar uma página inicial de Analytics do Trama em `/admin` com indicadores reais de contas, publicações, capacidade e atividade operacional.
 - [x] Mover a lista e a provisão de contas para uma rota operacional dedicada no painel da plataforma.
+- [x] Restaurar a home pública própria de Tutoriais de IA e impedir que mudanças institucionais do Trama a substituam.
+- [x] Restaurar a barra lateral do painel administrativo, com Analytics como entrada e Contas como seção operacional dedicada.
+- [x] Introduzir temas padrão e tema customizado isolados por publicação, com seleção no painel administrativo.
+- [x] Cobrir em testes que a identidade e a home de uma publicação não são alteradas por outra publicação nem pela página institucional do Trama.

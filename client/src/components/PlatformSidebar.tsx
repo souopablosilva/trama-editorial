@@ -1,0 +1,12 @@
+import { BarChart3, Building2 } from "lucide-react";
+import { useLocation } from "wouter";
+
+type PlatformSidebarProps = { active: "Analytics" | "Contas" };
+
+export function PlatformSidebar({ active }: PlatformSidebarProps) {
+  const [, setLocation] = useLocation();
+  const itemClass = (item: PlatformSidebarProps["active"]) =>
+    `flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition ${active === item ? "bg-white/10 font-semibold text-white" : "text-[#AAB9C4] hover:bg-white/[.06] hover:text-white"}`;
+
+  return <aside className="fixed inset-y-0 z-20 hidden w-[258px] flex-col border-r border-white/10 bg-[#101827] p-4 text-[#E8EEF2] lg:flex"><button onClick={() => setLocation("/")} className="flex items-center gap-3 rounded-xl px-3 py-3 text-left"><span className="grid size-9 grid-cols-3 grid-rows-3 gap-px rounded-lg bg-[#E6F6F1] p-1.5"><i className="col-span-2 bg-[#F2A93B]" /><i className="row-span-2 bg-[#277E76]" /><i className="bg-[#152133]" /><i className="col-span-2 bg-white" /><i className="bg-[#F2A93B]" /></span><span><span className="block font-display text-base font-bold">Trama Editorial</span><span className="block font-mono-brand text-[8px] uppercase tracking-[.16em] text-[#8CA0B0]">Operação da plataforma</span></span></button><div className="mt-8 px-3 font-mono-brand text-[9px] uppercase tracking-[.15em] text-[#718494]">Plataforma</div><nav className="mt-2 space-y-1" aria-label="Navegação da plataforma"><button onClick={() => setLocation("/admin")} className={itemClass("Analytics")}><BarChart3 size={17} /> Analytics</button><button onClick={() => setLocation("/admin/contas")} className={itemClass("Contas")}><Building2 size={17} /> Contas</button></nav></aside>;
+}

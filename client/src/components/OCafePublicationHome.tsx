@@ -18,6 +18,8 @@ export type OCafePublicationHomeProps = {
   isContentLoading: boolean;
   onOpenContent: (slug: string) => void;
   onOpenAdmin: () => void;
+  publicBase?: string;
+  publicationQuerySlug?: string;
 };
 
 const assets = {
@@ -50,7 +52,7 @@ function MarginNote({ children }: { children: React.ReactNode }) {
   return <div className="hidden xl:flex items-center gap-2 text-[10px] font-extrabold uppercase tracking-[0.2em] text-[#74695d] [writing-mode:vertical-rl]"><span className="h-6 w-px bg-[#cdbfae]" />{children}</div>;
 }
 
-export default function OCafePublicationHome({ publication, content, navigation, isContentLoading, onOpenContent, onOpenAdmin }: OCafePublicationHomeProps) {
+export default function OCafePublicationHome({ publication, content, navigation, isContentLoading, onOpenContent, onOpenAdmin, publicBase, publicationQuerySlug }: OCafePublicationHomeProps) {
   const [, setLocation] = useLocation();
   const [email, setEmail] = useState("");
   const [consent, setConsent] = useState(false);
@@ -70,7 +72,7 @@ export default function OCafePublicationHome({ publication, content, navigation,
     event.preventDefault();
     if (!email.includes("@")) return toast.error("Escreva um e-mail válido para receber o bilhete.");
     if (!consent) return toast.error("Confirme que deseja receber o bilhete antes de assinar.");
-    subscribeMutation.mutate({ publicationSlug: publication.slug, email, source: "ocafe-home", consent: true, interests, frequency: "important" });
+    subscribeMutation.mutate({ publicationSlug: publicationQuerySlug ?? publication.slug, email, source: "ocafe-home", consent: true, interests, frequency: "important" });
   };
   const toggleInterest = (interest: string) => setInterests((current) => current.includes(interest) ? current.filter((item) => item !== interest) : [...current, interest]);
 
@@ -84,7 +86,7 @@ export default function OCafePublicationHome({ publication, content, navigation,
         <nav aria-label="Navegação principal" className="hidden items-center gap-7 lg:flex">
           {navigation.map((item) => <button key={item.key} className="ocafe-nav-link" onClick={() => scrollToSection(sectionForNavigation(item.key))}>{item.label}</button>)}
         </nav>
-        <div className="flex items-center gap-3"><button onClick={() => setLocation(`/p/${publication.slug}/conta`)} className="hidden text-xs font-extrabold uppercase tracking-[0.14em] text-[#2e241d] transition-colors hover:text-[#b8472e] sm:inline-flex">Minha conta</button><button onClick={() => scrollToSection("bilhete")} className="inline-flex items-center gap-2 text-xs font-extrabold uppercase tracking-[0.14em] text-[#2e241d] transition-colors hover:text-[#b8472e]"><span className="hidden sm:inline">Receba o bilhete</span><Mail className="size-4" strokeWidth={1.8} /></button></div>
+        <div className="flex items-center gap-3"><button onClick={() => setLocation(`${publicBase ?? `/p/${publication.slug}`}/conta`)} className="hidden text-xs font-extrabold uppercase tracking-[0.14em] text-[#2e241d] transition-colors hover:text-[#b8472e] sm:inline-flex">Minha conta</button><button onClick={() => scrollToSection("bilhete")} className="inline-flex items-center gap-2 text-xs font-extrabold uppercase tracking-[0.14em] text-[#2e241d] transition-colors hover:text-[#b8472e]"><span className="hidden sm:inline">Receba o bilhete</span><Mail className="size-4" strokeWidth={1.8} /></button></div>
       </div>
     </header>
 
