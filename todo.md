@@ -373,3 +373,4 @@
 - [x] Integrar o envio de convites por e-mail com Resend usando segredo seguro e fallback explícito quando indisponível.
 - [x] Atualizar a configuração Docker e a documentação para autenticação local, superadmin e e-mail transacional.
 - [x] Habilitar o remetente temporário `onboarding@resend.dev` para validar convites apenas no e-mail da conta Resend até a homologação do domínio.
+- [x] Desativar a inicialização residual de OAuth Manus, preservando apenas a verificação técnica dos callbacks de agendamento.
