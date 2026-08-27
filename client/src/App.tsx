@@ -43,6 +43,7 @@ const PublicationTemplates = lazy(() => import("./pages/PublicationTemplates"));
 const PublicationAdminEntry = lazy(() => import("./pages/PublicationAdminEntry"));
 const PlatformOperations = lazy(() => import("./pages/PlatformOperations"));
 const PlatformAccountDetail = lazy(() => import("./pages/PlatformAccountDetail"));
+const PlatformDashboard = lazy(() => import("./pages/PlatformDashboard"));
 const RootRouteEntry = lazy(() => import("./pages/RootRouteEntry"));
 const PublicationSchedule = lazy(() => import("./pages/PublicationSchedule"));
 const News = lazy(() => import("./pages/News"));
@@ -63,7 +64,8 @@ function Router() {
       <Route path={"/"} component={TramaHome} />
       <Route path={"/preview/:previewId"} component={ContentPreview} />
       <Route path={"/admin/contas/:accountSlug"} component={PlatformAccountDetail} />
-      <Route path={"/admin"} component={PlatformOperations} />
+      <Route path={"/admin/contas"} component={PlatformOperations} />
+      <Route path={"/admin"} component={PlatformDashboard} />
       <Route path={"/admin/editorial-legado"}><Redirect to="/admin" /></Route>
       <Route path={"/admin/trilhas"}><Redirect to="/admin" /></Route>
       <Route path={"/p/:publicationSlug/admin"} component={PublicationWorkspace} />

@@ -361,3 +361,5 @@
 - [x] Remover a referência à operação interna do Trama da experiência de portfólio vista pela proprietária da conta.
 - [x] Criar um detalhe operacional de conta dentro de `/admin`, com proprietária, licença, publicações, capacidade e histórico.
 - [x] Remover o atalho ambíguo de abertura de conta, mantendo o atendimento na visão administrativa sem impersonação automática.
+- [x] Criar uma página inicial de Analytics do Trama em `/admin` com indicadores reais de contas, publicações, capacidade e atividade operacional.
+- [x] Mover a lista e a provisão de contas para uma rota operacional dedicada no painel da plataforma.
