@@ -355,3 +355,4 @@
 - [x] Cobrir em testes duas contas com blogs de mesmo slug sem mistura de rotas, dados ou navegação.
 - [x] Remover da central SaaS o bloco institucional redundante e priorizar informações operacionais de contas e licenças.
 - [x] Remover da navegação lateral da central SaaS o texto explicativo redundante sobre isolamento por publicação.
+- [x] Preparar configuração Docker local reproduzível para o Trama Editorial, incluindo banco, variáveis de ambiente e documentação de uso.

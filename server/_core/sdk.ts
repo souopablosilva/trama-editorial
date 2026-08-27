@@ -256,6 +256,21 @@ class SDKServer {
   }
 
   async authenticateRequest(req: Request): Promise<AuthenticatedUser> {
+    if (ENV.localAuthBypass) {
+      await db.upsertUser({
+        openId: ENV.localAuthOpenId,
+        name: ENV.localAuthName,
+        email: ENV.localAuthEmail,
+        loginMethod: "local",
+        role: "admin",
+        lastSignedIn: new Date(),
+      });
+      const localUser = await db.getUserByOpenId(ENV.localAuthOpenId);
+      if (!localUser)
+        throw ForbiddenError("Local development user unavailable");
+      return localUser;
+    }
+
     // 1. Prefer the session cookie (regular OAuth login).
     const cookies = this.parseCookies(req.headers.cookie);
     let sessionToken = cookies.get(COOKIE_NAME);
