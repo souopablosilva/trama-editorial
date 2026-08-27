@@ -270,7 +270,7 @@ export const contentItems = mysqlTable("contentItems", {
   authorUserId: int("authorUserId"),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
-}, (table) => [index("content_items_schedule_cron_task_uid_idx").on(table.scheduleCronTaskUid), index("content_items_publication_author_idx").on(table.publicationId, table.authorUserId), uniqueIndex("content_items_publication_slug_unique").on(table.publicationId, table.slug), index("content_items_publication_status_published_idx").on(table.publicationId, table.status, table.publishedAt), index("content_items_publication_status_scheduled_idx").on(table.publicationId, table.status, table.scheduledFor)]);
+}, (table) => [index("content_items_schedule_cron_task_uid_idx").on(table.scheduleCronTaskUid), index("content_items_publication_author_idx").on(table.publicationId, table.authorUserId), uniqueIndex("content_items_publication_slug_unique").on(table.publicationId, table.slug), index("content_items_publication_status_published_idx").on(table.publicationId, table.status, table.publishedAt), index("content_items_publication_status_scheduled_idx").on(table.publicationId, table.status, table.scheduledFor), index("content_items_status_scheduled_for_idx").on(table.status, table.scheduledFor)]);
 
 export type ContentItem = typeof contentItems.$inferSelect;
 

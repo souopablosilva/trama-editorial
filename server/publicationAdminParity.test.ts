@@ -71,10 +71,7 @@ const dbMocks = vi.hoisted(() => ({
   updatePublication: vi.fn(),
   updatePublicationNavigationItems: vi.fn(),
 }));
-const heartbeatMocks = vi.hoisted(() => ({ deleteHeartbeatJob: vi.fn(), listHeartbeatJobs: vi.fn() }));
-
 vi.mock("./db", () => dbMocks);
-vi.mock("./_core/heartbeat", () => heartbeatMocks);
 
 import { appRouter } from "./routers";
 import { NAVIGATION_ITEM_KEYS } from "../shared/navigation";
@@ -141,14 +138,13 @@ describe("paridade administrativa contextual", () => {
     dbMocks.upsertPublicationAccessOffer.mockResolvedValue({ id: 4, publicationId: 1, level: "pro", name: "Pro", summary: "Benefícios contextuais suficientes.", benefits: ["Leituras"], status: "published" });
     dbMocks.updatePublication.mockResolvedValue({ id: 1, name: "Tutoriais de IA atualizado", slug: "tutoriais-de-ia" });
     dbMocks.updatePublicationNavigationItems.mockResolvedValue([]);
-    heartbeatMocks.listHeartbeatJobs.mockResolvedValue({ jobs: [{ taskUid: "task-21", isEnable: true, nextExecutionAt: "2030-01-02T12:00:00.000Z" }] });
   });
 
   it("cancela a tarefa antes de arquivar conteúdo pertencente à publicação", async () => {
     const caller = appRouter.createCaller(context());
     await expect(caller.publications.archiveContent({ publicationSlug: "tutoriais-de-ia", contentId: 21 })).resolves.toEqual({ success: true });
 
-    expect(heartbeatMocks.deleteHeartbeatJob).toHaveBeenCalledWith("task-21", "");
+    expect(dbMocks.setContentScheduleTask).toHaveBeenCalledWith(21, null);
     expect(dbMocks.archivePublicationContentItem).toHaveBeenCalledWith(1, 21);
   });
 
@@ -179,7 +175,7 @@ describe("paridade administrativa contextual", () => {
     const caller = appRouter.createCaller(context());
 
     await expect(caller.publications.archiveContent({ publicationSlug: "tutoriais-de-ia", contentId: 30001 })).rejects.toThrow(/não encontrado nesta publicação/i);
-    expect(heartbeatMocks.deleteHeartbeatJob).not.toHaveBeenCalled();
+    expect(dbMocks.setContentScheduleTask).not.toHaveBeenCalled();
     expect(dbMocks.archivePublicationContentItem).not.toHaveBeenCalled();
   });
 
@@ -241,7 +237,6 @@ describe("paridade administrativa contextual", () => {
     const caller = appRouter.createCaller(context());
 
     await expect(caller.publications.scheduleTasks({ publicationSlug: "tutoriais-de-ia" })).resolves.toEqual([expect.objectContaining({ contentId: 21, taskUid: "task-21", taskState: "active" })]);
-    expect(heartbeatMocks.listHeartbeatJobs).toHaveBeenCalledWith("");
     expect(dbMocks.listPublicationContentForAdmin).toHaveBeenCalledWith(1);
   });
 

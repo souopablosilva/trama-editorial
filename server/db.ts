@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, gt, inArray, isNull, like, lte, or } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, inArray, isNotNull, isNull, like, lte, or } from "drizzle-orm";
 import { createHash, randomBytes } from "node:crypto";
 import { drizzle } from "drizzle-orm/mysql2";
 import {
@@ -1649,6 +1649,17 @@ export async function setContentScheduleTask(id: number, taskUid: string | null)
   await db.update(contentItems).set({ scheduleCronTaskUid: taskUid }).where(eq(contentItems.id, id));
 }
 
+export async function listDueScheduledContent(now = new Date(), limit = 100) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  return db
+    .select({ id: contentItems.id, taskUid: contentItems.scheduleCronTaskUid, scheduledFor: contentItems.scheduledFor })
+    .from(contentItems)
+    .where(and(eq(contentItems.status, "scheduled"), lte(contentItems.scheduledFor, now), isNotNull(contentItems.scheduleCronTaskUid)))
+    .orderBy(asc(contentItems.scheduledFor), asc(contentItems.id))
+    .limit(limit);
+}
+
 export async function getContentSchedule(id: number) {
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível no momento.");
@@ -1664,7 +1675,8 @@ export async function publishScheduledContentByTaskUid(taskUid: string, now = ne
   if (!content) return { published: false as const, skipped: "orphan" as const };
   if (!content.scheduledFor || content.scheduledFor.getTime() > now.getTime()) return { published: false as const, skipped: "too_early" as const };
 
-  await db.update(contentItems).set({ status: "published", publishedAt: now, scheduledFor: null, scheduleCronTaskUid: null }).where(and(eq(contentItems.id, content.id), eq(contentItems.status, "scheduled"), lte(contentItems.scheduledFor, now)));
+  const result = await db.update(contentItems).set({ status: "published", publishedAt: now, scheduledFor: null, scheduleCronTaskUid: null }).where(and(eq(contentItems.id, content.id), eq(contentItems.scheduleCronTaskUid, taskUid), eq(contentItems.status, "scheduled"), lte(contentItems.scheduledFor, now)));
+  if (!result[0]?.affectedRows) return { published: false as const, skipped: "already_processed" as const };
   return { published: true as const, contentId: content.id };
 }
 

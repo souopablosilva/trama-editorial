@@ -1,7 +1,5 @@
 import "dotenv/config";
 import express from "express";
-import { parse as parseCookie } from "cookie";
-import { COOKIE_NAME } from "@shared/const";
 import { createServer } from "http";
 import net from "net";
 import { createExpressMiddleware } from "@trpc/server/adapters/express";
@@ -9,8 +7,6 @@ import { registerStorageProxy } from "./storageProxy";
 import { appRouter } from "../routers";
 import { ensureLocalSuperAdmin, ensureOCafePublicationForConfiguredOwner, getPublicationBySlug, getPublicationTagArchive, listPublicationDiscoverableContent } from "../db";
 import { createContext } from "./context";
-import { sdk } from "./sdk";
-import { processScheduledPublication } from "../scheduledPublish";
 import { serveStatic, setupVite } from "./vite";
 import { ENV } from "./env";
 import { hashPassword } from "../localAuth";
@@ -72,19 +68,7 @@ async function startServer() {
   app.use(express.json({ limit: "50mb" }));
   app.use(express.urlencoded({ limit: "50mb", extended: true }));
   registerStorageProxy(app);
-  app.post("/api/scheduled/publish-content", async (req, res) => {
-    try {
-      const user = await sdk.authenticateRequest(req);
-      if (!user.isCron || !user.taskUid) return res.status(403).json({ error: "cron-only" });
-      const cronSession = parseCookie(req.headers.cookie ?? "")[COOKIE_NAME] ?? "";
-      const result = await processScheduledPublication(user.taskUid, cronSession);
-      return res.json({ ok: true, ...result });
-    } catch (error) {
-      const safeError = error instanceof Error ? { message: error.message, stack: error.stack } : { message: String(error) };
-      console.error("[scheduled-publish] Failed", { url: req.originalUrl, error: safeError });
-      return res.status(500).json({ error: safeError.message, stack: safeError.stack, context: { url: req.originalUrl }, timestamp: new Date().toISOString() });
-    }
-  });
+  app.get("/health", (_req, res) => res.status(200).json({ ok: true }));
   app.get("/p/:publicationSlug/sitemap.xml", async (req, res) => {
     const publication = await getPublicationBySlug(req.params.publicationSlug);
     if (!publication) return res.status(404).type("text/plain").send("Publicação não encontrada.");

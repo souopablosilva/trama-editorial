@@ -10,17 +10,36 @@ services:
     volumes:
       - mysql_data:/var/lib/mysql
     healthcheck:
-      test: ["CMD-SHELL", "mysqladmin ping -h localhost -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      test:
+        [
+          "CMD-SHELL",
+          "mysqladmin ping -h localhost -uroot -p$$MYSQL_ROOT_PASSWORD --silent",
+        ]
       interval: 5s
       timeout: 5s
       retries: 30
       start_period: 15s
 
+  migrate:
+    build:
+      context: .
+      dockerfile: Dockerfile.runtime
+    command: pnpm drizzle-kit migrate
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: mysql://${MYSQL_USER:-trama}:${MYSQL_PASSWORD:?Defina MYSQL_PASSWORD no arquivo .env}@db:3306/${MYSQL_DATABASE:-trama_editorial}
+      NODE_ENV: production
+    depends_on:
+      db:
+        condition: service_healthy
+    init: true
+
   app:
     build:
       context: .
       dockerfile: Dockerfile.runtime
-    command: sh -c "pnpm drizzle-kit migrate && node dist/index.js"
+    command: node dist/index.js
     env_file:
       - .env
     environment:
@@ -30,8 +49,24 @@ services:
     ports:
       - "${PORT:-3000}:3000"
     depends_on:
-      db:
-        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+    init: true
+
+  scheduler:
+    build:
+      context: .
+      dockerfile: Dockerfile.runtime
+    command: sh -c 'while true; do node dist/cron.js; sleep $${SCHEDULE_POLL_SECONDS:-60}; done'
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: mysql://${MYSQL_USER:-trama}:${MYSQL_PASSWORD:?Defina MYSQL_PASSWORD no arquivo .env}@db:3306/${MYSQL_DATABASE:-trama_editorial}
+      NODE_ENV: production
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
     restart: unless-stopped
     init: true
 

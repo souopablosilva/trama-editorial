@@ -1,5 +1,5 @@
+import { randomUUID } from "node:crypto";
 import { COOKIE_NAME } from "@shared/const";
-import { parse as parseCookie } from "cookie";
 import { z } from "zod";
 import { NAVIGATION_ITEM_KEYS } from "../shared/navigation";
 import {
@@ -135,7 +135,6 @@ import {
   createPublicationApiKey,
   revokePublicationApiKey,
 } from "./db";
-import { createHeartbeatJob, deleteHeartbeatJob, listHeartbeatJobs } from "./_core/heartbeat";
 import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
 import { adminProcedure, protectedProcedure, publicProcedure, router } from "./_core/trpc";
@@ -337,10 +336,6 @@ const contentRelationsSchema = z.object({
 
 type EditorialInput = z.infer<typeof contentInputSchema>;
 
-function cronForUtcDate(date: Date) {
-  return `0 ${date.getUTCMinutes()} ${date.getUTCHours()} ${date.getUTCDate()} ${date.getUTCMonth() + 1} *`;
-}
-
 async function prepareEditorialInput(input: EditorialInput) {
   const { scheduledFor, ...content } = input;
   return { ...content, ...(scheduledFor ? { scheduledFor: new Date(scheduledFor) } : {}), tags: await serializeCatalogTags(input.tags) };
@@ -365,21 +360,14 @@ async function requireAccountRole(userId: number, accountSlug: string, allowed: 
 
 async function createPublicationSchedule(contentId: number, scheduledFor: Date, cookieHeader: string | undefined) {
   void cookieHeader;
-  const job = await createHeartbeatJob({
-    name: `content-${contentId}-${scheduledFor.getTime()}`,
-    cron: cronForUtcDate(scheduledFor),
-    path: "/api/scheduled/publish-content",
-    payload: {},
-    description: `Publicar conteúdo editorial ${contentId} em ${scheduledFor.toISOString()}`,
-  }, "");
-  await setContentScheduleTask(contentId, job.taskUid);
-  return job;
+  const taskUid = `local-${contentId}-${scheduledFor.getTime()}-${randomUUID()}`;
+  await setContentScheduleTask(contentId, taskUid);
+  return { taskUid, isEnable: true, nextExecutionAt: scheduledFor.toISOString() };
 }
 
 async function cancelPublicationSchedule(contentId: number, taskUid: string | null, cookieHeader: string | undefined) {
   if (!taskUid) return;
   void cookieHeader;
-  await deleteHeartbeatJob(taskUid, "");
   await setContentScheduleTask(contentId, null);
 }
 
@@ -744,24 +732,16 @@ export const appRouter = router({
       const publication = await getPublicationBySlug(input.publicationSlug);
       if (!publication) return [];
       const scheduledContent = (await listPublicationContentForAdmin(publication.id)).filter((content) => content.status === "scheduled");
-      let jobs: Awaited<ReturnType<typeof listHeartbeatJobs>>["jobs"] = [];
-      let inspectionAvailable = true;
-      try {
-        jobs = (await listHeartbeatJobs("")).jobs;
-      } catch {
-        inspectionAvailable = false;
-      }
       return Promise.all(scheduledContent.map(async (content) => {
         const schedule = await getContentSchedule(content.id);
-        const job = schedule?.scheduleCronTaskUid ? jobs.find((candidate) => candidate.taskUid === schedule.scheduleCronTaskUid) : undefined;
         return {
           contentId: content.id,
           title: content.title,
           scheduledFor: content.scheduledFor,
           taskUid: schedule?.scheduleCronTaskUid ?? null,
-          inspectionAvailable,
-          taskState: !schedule?.scheduleCronTaskUid ? "missing" : !inspectionAvailable ? "unavailable" : !job ? "not_found" : job.isEnable ? "active" : "paused",
-          nextExecutionAt: job?.nextExecutionAt ?? null,
+          inspectionAvailable: true,
+          taskState: schedule?.scheduleCronTaskUid ? "active" : "missing",
+          nextExecutionAt: content.scheduledFor?.toISOString() ?? null,
         };
       }));
     }),

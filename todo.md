@@ -374,3 +374,12 @@
 - [x] Atualizar a configuração Docker e a documentação para autenticação local, superadmin e e-mail transacional.
 - [x] Habilitar o remetente temporário `onboarding@resend.dev` para validar convites apenas no e-mail da conta Resend até a homologação do domínio.
 - [x] Desativar a inicialização residual de OAuth Manus, preservando apenas a verificação técnica dos callbacks de agendamento.
+- [x] Substituir o agendador hospedado por um executor cron Node/MySQL local e idempotente para publicações programadas.
+- [x] Preservar `taskUid`, idempotência, cancelamento, inspeção e isolamento por publicação na execução local.
+- [x] Adicionar o executor cron à composição Docker de desenvolvimento e à composição de execução online.
+- [x] Comparar licenciamento, custo de infraestrutura e operação em cloud das alternativas de worker local antes da implementação.
+- [x] Avaliar Railway/Runway e Supabase para hospedagem, Redis, workers e agendamento antes de definir a infraestrutura de produção.
+- [x] Definir uma arquitetura local equivalente aos serviços de produção na Railway, com configuração versionada para deploy contínuo pela branch principal.
+- [x] Documentar a criação inicial do projeto Railway, as variáveis seguras e o fluxo de atualização automática pelo GitHub.
+- [x] Estimar o custo incremental de cron e worker contínuo na Railway antes de definir a execução de produção.
+- [x] Adaptar o armazenamento de mídia para um bucket S3 compatível da Railway, eliminando a dependência de armazenamento exclusivo do ambiente atual.

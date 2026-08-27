@@ -14,17 +14,36 @@ services:
     volumes:
       - mysql_data:/var/lib/mysql
     healthcheck:
-      test: ["CMD-SHELL", "mysqladmin ping -h localhost -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      test:
+        [
+          "CMD-SHELL",
+          "mysqladmin ping -h localhost -uroot -p$$MYSQL_ROOT_PASSWORD --silent",
+        ]
       interval: 5s
       timeout: 5s
       retries: 30
       start_period: 15s
 
+  migrate:
+    build:
+      context: .
+      dockerfile: Dockerfile.local
+    command: pnpm drizzle-kit migrate
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: mysql://${MYSQL_USER:-trama}:${MYSQL_PASSWORD:?Defina MYSQL_PASSWORD no arquivo .env}@db:3306/${MYSQL_DATABASE:-trama_editorial}
+      NODE_ENV: development
+    depends_on:
+      db:
+        condition: service_healthy
+    init: true
+
   app:
     build:
       context: .
       dockerfile: Dockerfile.local
-    command: sh -c "pnpm drizzle-kit migrate && pnpm dev"
+    command: pnpm dev
     env_file:
       - .env
     environment:
@@ -37,8 +56,27 @@ services:
       - .:/app
       - app_node_modules:/app/node_modules
     depends_on:
-      db:
-        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    init: true
+
+  scheduler:
+    build:
+      context: .
+      dockerfile: Dockerfile.local
+    command: sh -c 'while true; do pnpm schedule:run:dev; sleep $${SCHEDULE_POLL_SECONDS:-60}; done'
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: mysql://${MYSQL_USER:-trama}:${MYSQL_PASSWORD:?Defina MYSQL_PASSWORD no arquivo .env}@db:3306/${MYSQL_DATABASE:-trama_editorial}
+      NODE_ENV: development
+    volumes:
+      - .:/app
+      - app_node_modules:/app/node_modules
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
     init: true
 
 volumes:

@@ -1,0 +1,56 @@
+import {
+  bucket,
+  defineRailway,
+  fn,
+  github,
+  group,
+  mysql,
+  project,
+  service,
+} from "railway/iac";
+
+export default defineRailway(ctx => {
+  const database = mysql("trama-mysql");
+  const media = bucket("trama-media", { region: "iad" });
+
+  const runtimeEnv = {
+    NODE_ENV: "production",
+    DATABASE_URL: database.env.MYSQL_URL,
+    APP_URL: ctx.shared.APP_URL,
+    JWT_SECRET: ctx.shared.JWT_SECRET,
+    SUPERADMIN_EMAIL: ctx.shared.SUPERADMIN_EMAIL,
+    SUPERADMIN_NAME: ctx.shared.SUPERADMIN_NAME,
+    SUPERADMIN_PASSWORD: ctx.shared.SUPERADMIN_PASSWORD,
+    RESEND_API_KEY: ctx.shared.RESEND_API_KEY,
+    RESEND_FROM_EMAIL: ctx.shared.RESEND_FROM_EMAIL,
+    RESEND_TEST_MODE: ctx.shared.RESEND_TEST_MODE,
+    RESEND_TEST_RECIPIENT_EMAIL: ctx.shared.RESEND_TEST_RECIPIENT_EMAIL,
+    STORAGE_S3_ENDPOINT: media.env.ENDPOINT,
+    STORAGE_S3_BUCKET: media.env.BUCKET,
+    STORAGE_S3_ACCESS_KEY_ID: media.env.ACCESS_KEY_ID,
+    STORAGE_S3_SECRET_ACCESS_KEY: media.env.SECRET_ACCESS_KEY,
+    STORAGE_S3_REGION: media.env.REGION,
+  };
+
+  const web = service("trama-web", {
+    source: github("souopablosilva/trama-editorial", { branch: "main" }),
+    build: "pnpm build",
+    preDeploy: "pnpm drizzle-kit migrate",
+    start: "pnpm start",
+    healthcheck: "/health",
+    healthcheckTimeout: 30,
+    env: runtimeEnv,
+  });
+
+  const scheduler = fn("trama-scheduler", {
+    source: github("souopablosilva/trama-editorial", { branch: "main" }),
+    build: "pnpm build",
+    start: "node dist/cron.js",
+    deploy: { cronSchedule: "*/5 * * * *", restartPolicyType: "NEVER" },
+    env: runtimeEnv,
+  });
+
+  return project("trama-editorial", {
+    resources: [group("Trama Editorial", [database, media, web, scheduler])],
+  });
+});

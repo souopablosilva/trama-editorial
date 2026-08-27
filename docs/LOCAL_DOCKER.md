@@ -1,17 +1,17 @@
 # Execução local com Docker
 
-Este guia sobe o **Trama Editorial** com Node.js, MySQL e as migrações Drizzle aplicadas automaticamente. A configuração é voltada ao desenvolvimento local: o código-fonte é montado no contêiner e alterações são recarregadas pelo processo de desenvolvimento.
+Este guia sobe o **Trama Editorial** com Node.js, MySQL, migrações Drizzle e um executor cron idempotente de publicações agendadas. A configuração é voltada ao desenvolvimento local: o código-fonte é montado no contêiner e alterações são recarregadas pelo processo de desenvolvimento.
 
 ## Pré-requisitos
 
 Instale o Docker Desktop (macOS/Windows) ou Docker Engine com o plugin Docker Compose (Linux). Em seguida, clone o repositório e entre na pasta do projeto.
 
-| Requisito | Verificação esperada |
-| --- | --- |
-| Docker | `docker --version` |
-| Docker Compose | `docker compose version` |
-| Porta da aplicação | `3000` disponível |
-| Porta do MySQL | `3306` disponível |
+| Requisito          | Verificação esperada     |
+| ------------------ | ------------------------ |
+| Docker             | `docker --version`       |
+| Docker Compose     | `docker compose version` |
+| Porta da aplicação | `3000` disponível        |
+| Porta do MySQL     | `3306` disponível        |
 
 ## Primeiro uso
 
@@ -30,15 +30,15 @@ Quando os logs exibirem `Server running on http://localhost:3000/`, abra [http:/
 
 O código local é montado em `/app`, portanto a aplicação recarrega ao alterar os arquivos. Os comandos abaixo devem ser executados em outro terminal enquanto os serviços estiverem em execução.
 
-| Objetivo | Comando |
-| --- | --- |
-| Iniciar em segundo plano | `docker compose up -d` |
-| Acompanhar logs | `docker compose logs -f app` |
-| Rodar testes | `docker compose exec app pnpm test` |
-| Checar TypeScript | `docker compose exec app pnpm check` |
-| Abrir shell no app | `docker compose exec app sh` |
-| Parar os serviços | `docker compose down` |
-| Apagar banco e dependências locais | `docker compose down -v` |
+| Objetivo                           | Comando                              |
+| ---------------------------------- | ------------------------------------ |
+| Iniciar em segundo plano           | `docker compose up -d`               |
+| Acompanhar logs                    | `docker compose logs -f app`         |
+| Rodar testes                       | `docker compose exec app pnpm test`  |
+| Checar TypeScript                  | `docker compose exec app pnpm check` |
+| Abrir shell no app                 | `docker compose exec app sh`         |
+| Parar os serviços                  | `docker compose down`                |
+| Apagar banco e dependências locais | `docker compose down -v`             |
 
 O banco fica no volume nomeado `mysql_data`. O último comando da tabela apaga definitivamente os dados locais e deve ser usado apenas para reiniciar o ambiente de desenvolvimento.
 
@@ -46,11 +46,11 @@ O banco fica no volume nomeado `mysql_data`. O último comando da tabela apaga d
 
 O ambiente mínimo permite operar o portal e o backoffice com um MySQL local. Alguns recursos continuam dependendo de serviços externos e não recebem credenciais no repositório:
 
-| Recurso | Configuração adicional |
-| --- | --- |
-| Upload e leitura de mídia | `BUILT_IN_FORGE_API_URL` e `BUILT_IN_FORGE_API_KEY` de um serviço Forge compatível |
-| Convites de integrantes | `RESEND_API_KEY`; em teste, habilite `RESEND_TEST_MODE=true` e informe o e-mail da própria conta Resend em `RESEND_TEST_RECIPIENT_EMAIL` |
-| Publicação agendada | Integração com o serviço externo de tarefas programadas; o banco e a interface local funcionam, mas a tarefa remota não é criada sem esse serviço |
+| Recurso                   | Configuração adicional                                                                                                                                                    |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Upload e leitura de mídia | Em Railway, um Bucket S3 compatível é conectado pela receita `.railway/railway.ts`; em outros ambientes, informe `STORAGE_S3_*` ou mantenha o fallback Forge configurado. |
+| Convites de integrantes   | `RESEND_API_KEY`; em teste, habilite `RESEND_TEST_MODE=true` e informe o e-mail da própria conta Resend em `RESEND_TEST_RECIPIENT_EMAIL`                                  |
+| Publicação agendada       | O serviço `scheduler` consulta o MySQL a cada `SCHEDULE_POLL_SECONDS` e publica conteúdos vencidos. Nenhum serviço externo é necessário.                                  |
 
 Em modo de testes, a Resend usa `onboarding@resend.dev` e só permite entrega ao e-mail associado à conta Resend. Quando seu domínio estiver homologado, altere `RESEND_TEST_MODE=false` e informe `RESEND_FROM_EMAIL` no formato `Trama Editorial <convites@seu-dominio.com>`.
 
@@ -66,7 +66,24 @@ Para uma VM ou servidor próprio, mantenha as mesmas variáveis, altere `APP_URL
 docker compose -f docker-compose.online.yml up --build -d
 ```
 
-Essa composição usa `Dockerfile.runtime`, compila o frontend e o servidor, aplica as migrações antes da inicialização e mantém o MySQL em um volume persistente. Coloque a aplicação atrás de um proxy HTTPS e não exponha a porta `3306` publicamente.
+Essa composição usa `Dockerfile.runtime`, compila o frontend e o servidor, aplica as migrações uma vez antes da inicialização, mantém o MySQL em um volume persistente e executa o mesmo cron local em um contêiner separado. Coloque a aplicação atrás de um proxy HTTPS e não exponha a porta `3306` publicamente.
+
+## Railway e deploy automático
+
+O repositório inclui `.railway/railway.ts`, que declara o serviço web, MySQL gerenciado, bucket privado S3 compatível e a tarefa `trama-scheduler`. O scheduler executa `node dist/cron.js` a cada cinco minutos (UTC), conforme o mínimo suportado pela Railway. O processo local usa o mesmo comando, mas o repete a cada minuto por padrão.
+
+Na primeira implantação, instale a Railway CLI 5.42.1 ou superior, autentique-se, conecte a pasta ao projeto e aplique a infraestrutura após revisar o plano:
+
+```bash
+railway login
+railway link
+railway config plan
+railway config apply
+```
+
+Antes do `apply`, crie no ambiente Railway as variáveis compartilhadas `APP_URL`, `JWT_SECRET`, `SUPERADMIN_EMAIL`, `SUPERADMIN_NAME`, `SUPERADMIN_PASSWORD`, `RESEND_API_KEY`, `RESEND_TEST_MODE`, `RESEND_TEST_RECIPIENT_EMAIL` e, após homologar o domínio, `RESEND_FROM_EMAIL`. Os valores não ficam no código. Conecte o repositório GitHub à branch `main` nos dois serviços; a Railway fará novo deploy a cada push nessa branch.
+
+Os objetos de mídia são privados no Bucket e o Trama os serve por URLs assinadas de curta duração, emitidas no endpoint existente `/manus-storage/*`. Não torne o bucket público.
 
 ## Solução de problemas
 
