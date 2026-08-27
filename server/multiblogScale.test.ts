@@ -71,14 +71,16 @@ describe("invariantes de escala multiblog", () => {
     expect(dbMocks.listPublicationContent).toHaveBeenCalledTimes(500);
   });
 
-  it("declara publicationId obrigatório e índices compostos para as leituras críticas", () => {
+  it("declara escopos obrigatórios e índices compostos para as leituras críticas", () => {
     const schema = fs.readFileSync(path.resolve(process.cwd(), "drizzle/schema.ts"), "utf8");
     const migration = fs.readFileSync(path.resolve(process.cwd(), "drizzle/0016_wealthy_mandroid.sql"), "utf8");
+    const publicationTagMigration = fs.readFileSync(path.resolve(process.cwd(), "drizzle/0033_dark_sersi.sql"), "utf8");
 
     expect(schema).toMatch(/publicationId:\s*int\("publicationId"\)\.notNull\(\)/);
+    expect(schema).toMatch(/export const contentTags[\s\S]{0,260}publicationId:\s*int\("publicationId"\)\.notNull\(\)/);
     expect(migration).toContain("content_items_publication_status_published_idx");
     expect(migration).toContain("content_items_publication_status_scheduled_idx");
-    expect(migration).toContain("content_tags_publication_group_name_idx");
+    expect(publicationTagMigration).toContain("content_tags_publication_group_name_idx");
     expect(migration).toContain("learning_paths_publication_status_updated_idx");
   });
 

@@ -426,7 +426,7 @@ export type LearningPath = typeof learningPaths.$inferSelect;
 export type LearningPathItem = typeof learningPathItems.$inferSelect;
 export type ContentRelation = typeof contentRelations.$inferSelect;
 
-/** Reusable editorial taxonomy used by authors when classifying content. */
+/** Reusable editorial taxonomy isolated to one publication, with no inheritance between blogs. */
 export const contentTags = mysqlTable("contentTags", {
   id: int("id").autoincrement().primaryKey(),
   publicationId: int("publicationId").notNull(),

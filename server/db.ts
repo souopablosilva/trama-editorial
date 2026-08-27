@@ -616,13 +616,6 @@ export type ContentRelationInput = {
   targets: Array<{ targetContentId: number; relationType: "next" | "deepens" | "implements" }>;
 };
 
-const defaultContentTags = [
-  ["Formato", "Guia prático"], ["Formato", "Passo a passo"], ["Formato", "Workflow"], ["Formato", "Template"], ["Formato", "Checklist"], ["Formato", "Estudo de caso"],
-  ["Contexto de trabalho", "Reuniões"], ["Contexto de trabalho", "Planejamento"], ["Contexto de trabalho", "Projetos"], ["Contexto de trabalho", "Operações"], ["Contexto de trabalho", "Escrita"], ["Contexto de trabalho", "Pesquisa"],
-  ["Capacidades", "Automação"], ["Capacidades", "Produtividade"], ["Capacidades", "IA generativa"], ["Capacidades", "Análise de dados"], ["Capacidades", "Criação de conteúdo"], ["Capacidades", "Atendimento"],
-  ["Público", "Iniciantes"], ["Público", "Times"], ["Público", "Gestores"], ["Público", "Freelancers"], ["Público", "Liderança"],
-] as const;
-
 function tagSlug(value: string) {
   return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 }
@@ -659,10 +652,6 @@ export async function serializeCatalogTags(value: string) {
 export async function listPublicationContentTags(publicationId: number) {
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível no momento.");
-  const existing = await db.select({ name: contentTags.name, slug: contentTags.slug }).from(contentTags).where(eq(contentTags.publicationId, publicationId));
-  if (!existing.length) {
-    await db.insert(contentTags).values(defaultContentTags.map(([group, name]) => ({ publicationId, group, name, slug: tagSlug(name) })));
-  }
   return db.select().from(contentTags).where(eq(contentTags.publicationId, publicationId)).orderBy(asc(contentTags.group), asc(contentTags.name));
 }
 
@@ -1264,8 +1253,6 @@ function assertDistinctImportedPaths(paths: EditorialPathImport[]) {
 }
 
 export async function previewPublicationEditorialImport(publicationId: number, packageData: EditorialImportPackage) {
-  const db = await getDb();
-  if (!db) throw new Error("Banco de dados indisponível no momento.");
   const slugs = Array.from(new Set(packageData.content.map((item) => item.slug)));
   if (slugs.length !== packageData.content.length) throw new Error("O pacote contém slugs de conteúdo duplicados.");
   assertDistinctImportedTemplateTitles(packageData.templates);
@@ -1274,6 +1261,8 @@ export async function previewPublicationEditorialImport(publicationId: number, p
   assertDistinctImportedPaths(paths);
   const pathContentSlugs = Array.from(new Set(paths.flatMap((path) => path.items.map((item) => item.contentSlug))));
   const pathSlugs = paths.map((path) => path.slug);
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
   const [existingContent, existingTemplates, existingTags, pathContents, existingPaths] = await Promise.all([
     slugs.length ? db.select({ slug: contentItems.slug, title: contentItems.title }).from(contentItems).where(and(eq(contentItems.publicationId, publicationId), inArray(contentItems.slug, slugs))) : [],
     db.select({ title: contentTemplates.title }).from(contentTemplates).where(eq(contentTemplates.publicationId, publicationId)),
@@ -1319,17 +1308,17 @@ export async function importPublicationContentAsDraft(publicationId: number, aut
 }
 
 export async function importPublicationEditorialPackage(publicationId: number, authorUserId: number, packageData: EditorialImportPackage) {
+  const slugs = packageData.content.map((item) => item.slug);
+  if (new Set(slugs).size !== slugs.length) throw new Error("O pacote contém slugs de conteúdo duplicados.");
+  assertDistinctImportedTemplateTitles(packageData.templates);
+  assertDistinctImportedTags(packageData.tags);
+  const paths = packageData.paths ?? [];
+  assertDistinctImportedPaths(paths);
+  const pathContentSlugs = Array.from(new Set(paths.flatMap((path) => path.items.map((item) => item.contentSlug))));
+  const pathSlugs = paths.map((path) => path.slug);
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível no momento.");
   await db.transaction(async (tx) => {
-    const slugs = packageData.content.map((item) => item.slug);
-    if (new Set(slugs).size !== slugs.length) throw new Error("O pacote contém slugs de conteúdo duplicados.");
-    assertDistinctImportedTemplateTitles(packageData.templates);
-    assertDistinctImportedTags(packageData.tags);
-    const paths = packageData.paths ?? [];
-    assertDistinctImportedPaths(paths);
-    const pathContentSlugs = Array.from(new Set(paths.flatMap((path) => path.items.map((item) => item.contentSlug))));
-    const pathSlugs = paths.map((path) => path.slug);
     const [contentConflicts, currentTemplates, currentTags, pathContents, pathConflicts] = await Promise.all([
       slugs.length ? tx.select({ slug: contentItems.slug }).from(contentItems).where(and(eq(contentItems.publicationId, publicationId), inArray(contentItems.slug, slugs))) : [],
       tx.select({ title: contentTemplates.title }).from(contentTemplates).where(eq(contentTemplates.publicationId, publicationId)),

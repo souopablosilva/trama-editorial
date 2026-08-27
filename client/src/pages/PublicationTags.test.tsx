@@ -26,6 +26,7 @@ import PublicationTags from "./PublicationTags";
 describe("PublicationTags", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.tags.data = [{ id: 1, name: "Caderno", slug: "caderno", group: "Formato" }];
     window.history.pushState({}, "", "/p/o-cafe-que-te-dei/admin/tags");
   });
 
@@ -34,6 +35,9 @@ describe("PublicationTags", () => {
     render(<PublicationTags />);
 
     expect(screen.getByRole("heading", { name: "O café que te dei" })).toBeInTheDocument();
+    expect(screen.getByText("Taxonomia da publicação")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Tags deste blog" })).toBeInTheDocument();
+    expect(screen.getByText(/não será herdada por outra publicação/i)).toBeInTheDocument();
     expect(screen.getByText("Caderno")).toBeInTheDocument();
     expect(screen.queryByText("Automação")).not.toBeInTheDocument();
 
@@ -42,5 +46,13 @@ describe("PublicationTags", () => {
     await user.click(screen.getByRole("button", { name: "Criar tag" }));
 
     expect(mocks.create).toHaveBeenCalledWith({ publicationSlug: "o-cafe-que-te-dei", name: "Rituais", group: "Público" });
+  });
+
+  it("mostra um estado vazio quando o blog não possui tags", () => {
+    mocks.tags.data = [];
+    render(<PublicationTags />);
+
+    expect(screen.getByText("0 disponíveis")).toBeInTheDocument();
+    expect(screen.getByText(/Nenhuma tag criada ainda/i)).toBeInTheDocument();
   });
 });
