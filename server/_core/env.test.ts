@@ -1,11 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { localAuthBypassEnabled } from "./env";
+import { ENV } from "./env";
 
-describe("localAuthBypassEnabled", () => {
-  it("permite o bypass somente quando o ambiente é de desenvolvimento", () => {
-    expect(localAuthBypassEnabled("development", "true")).toBe(true);
-    expect(localAuthBypassEnabled("production", "true")).toBe(false);
-    expect(localAuthBypassEnabled("test", "true")).toBe(false);
-    expect(localAuthBypassEnabled("development", "false")).toBe(false);
+describe("ambiente de autenticação", () => {
+  it("não expõe bypass automático de acesso em nenhum ambiente", () => {
+    expect(ENV).not.toHaveProperty("localAuthBypass");
+    expect(ENV).not.toHaveProperty("localAuthOpenId");
+    expect(ENV).not.toHaveProperty("localAuthEmail");
   });
 });

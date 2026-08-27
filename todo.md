@@ -367,3 +367,9 @@
 - [x] Restaurar a barra lateral do painel administrativo, com Analytics como entrada e Contas como seção operacional dedicada.
 - [x] Introduzir temas padrão e tema customizado isolados por publicação, com seleção no painel administrativo.
 - [x] Cobrir em testes que a identidade e a home de uma publicação não são alteradas por outra publicação nem pela página institucional do Trama.
+- [x] Substituir o login Manus por autenticação local gerenciada pelo Trama para administradores e integrantes de conta.
+- [x] Provisionar o superadministrador a partir de variáveis seguras durante a inicialização do banco, sem credenciais versionadas.
+- [x] Criar convites de integrantes com token de uso único, expiração, definição de senha e auditoria contextual.
+- [x] Integrar o envio de convites por e-mail com Resend usando segredo seguro e fallback explícito quando indisponível.
+- [x] Atualizar a configuração Docker e a documentação para autenticação local, superadmin e e-mail transacional.
+- [x] Habilitar o remetente temporário `onboarding@resend.dev` para validar convites apenas no e-mail da conta Resend até a homologação do domínio.

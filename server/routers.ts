@@ -14,6 +14,7 @@ import {
   createEditorialNote,
   createContentTag,
   createAccount,
+  createAccountInvitation,
   assignAccountMemberRole,
   createPublicationContentTag,
   createPublication,
@@ -35,9 +36,11 @@ import {
   getPublicationBySlug,
   getPublicationByAccountAndSlug,
   getAccountBySlug,
+  getAccountInvitationByToken,
   getAccountLicense,
   listAccountAuditEvents,
   getUserByEmail,
+  getOrCreateLocalUser,
   getAccountMembership,
   resolveRootRoute,
   getPublicationMembership,
@@ -125,6 +128,8 @@ import {
   listPlatformAccounts,
   updateAccountLicense,
   updateAccountStatus,
+  acceptAccountInvitation,
+  markAccountInvitationDelivered,
   upsertPublicationAuthorProfile,
   listPublicationApiKeys,
   createPublicationApiKey,
@@ -134,6 +139,8 @@ import { createHeartbeatJob, deleteHeartbeatJob, listHeartbeatJobs } from "./_co
 import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
 import { adminProcedure, protectedProcedure, publicProcedure, router } from "./_core/trpc";
+import { createLocalSessionToken, hashPassword, verifyPassword } from "./localAuth";
+import { sendAccountInvitationEmail } from "./invitationEmail";
 import { storagePut } from "./storage";
 
 const emailSchema = z.string().trim().toLowerCase().email("Informe um e-mail válido.");
@@ -147,6 +154,33 @@ const audienceSegmentSchema = z.object({
   name: z.string().trim().min(2).max(120),
   description: z.string().trim().max(2000).optional(),
 });
+const passwordSchema = z.string().min(12, "A senha precisa ter ao menos 12 caracteres.").max(256);
+const sessionDurationMs = 14 * 24 * 60 * 60 * 1000;
+
+async function deliverAccountInvitation(input: {
+  account: { id: number; name: string };
+  email: string;
+  role: "owner" | "admin" | "member";
+  actorUserId: number;
+}) {
+  const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+  const { invitation, token } = await createAccountInvitation({
+    accountId: input.account.id,
+    email: input.email,
+    role: input.role,
+    invitedByUserId: input.actorUserId,
+    expiresAt,
+  });
+  const delivery = await sendAccountInvitationEmail({
+    invitationId: invitation.id,
+    token,
+    recipientEmail: invitation.email,
+    accountName: input.account.name,
+    expiresAt,
+  });
+  if (delivery.status === "sent") await markAccountInvitationDelivered(invitation.id, delivery.id);
+  return { status: delivery.status } as const;
+}
 const newsletterCampaignSchema = z.object({
   title: z.string().trim().min(3).max(160),
   subject: z.string().trim().min(3).max(255),
@@ -330,22 +364,22 @@ async function requireAccountRole(userId: number, accountSlug: string, allowed: 
 }
 
 async function createPublicationSchedule(contentId: number, scheduledFor: Date, cookieHeader: string | undefined) {
-  const sessionToken = parseCookie(cookieHeader ?? "")[COOKIE_NAME] ?? "";
+  void cookieHeader;
   const job = await createHeartbeatJob({
     name: `content-${contentId}-${scheduledFor.getTime()}`,
     cron: cronForUtcDate(scheduledFor),
     path: "/api/scheduled/publish-content",
     payload: {},
     description: `Publicar conteúdo editorial ${contentId} em ${scheduledFor.toISOString()}`,
-  }, sessionToken);
+  }, "");
   await setContentScheduleTask(contentId, job.taskUid);
   return job;
 }
 
 async function cancelPublicationSchedule(contentId: number, taskUid: string | null, cookieHeader: string | undefined) {
   if (!taskUid) return;
-  const sessionToken = parseCookie(cookieHeader ?? "")[COOKIE_NAME] ?? "";
-  await deleteHeartbeatJob(taskUid, sessionToken);
+  void cookieHeader;
+  await deleteHeartbeatJob(taskUid, "");
   await setContentScheduleTask(contentId, null);
 }
 
@@ -358,6 +392,26 @@ export const appRouter = router({
   system: systemRouter,
   auth: router({
     me: publicProcedure.query(opts => opts.ctx.user),
+    login: publicProcedure.input(z.object({ email: emailSchema, password: passwordSchema })).mutation(async ({ ctx, input }) => {
+      const user = await getUserByEmail(input.email);
+      if (!user || !await verifyPassword(input.password, user.passwordHash)) throw new Error("E-mail ou senha inválidos.");
+      const token = await createLocalSessionToken(user);
+      const cookieOptions = getSessionCookieOptions(ctx.req);
+      ctx.res.cookie(COOKIE_NAME, token, { ...cookieOptions, maxAge: sessionDurationMs });
+      return { user };
+    }),
+    invitation: publicProcedure.input(z.object({ token: z.string().trim().min(32).max(256) })).query(async ({ input }) => {
+      const resolved = await getAccountInvitationByToken(input.token);
+      if (!resolved) return undefined;
+      return { email: resolved.invitation.email, accountName: resolved.account.name, accountSlug: resolved.account.slug, expiresAt: resolved.invitation.expiresAt };
+    }),
+    acceptInvitation: publicProcedure.input(z.object({ token: z.string().trim().min(32).max(256), name: z.string().trim().min(2).max(160), password: passwordSchema })).mutation(async ({ ctx, input }) => {
+      const accepted = await acceptAccountInvitation(input.token, await hashPassword(input.password), input.name);
+      const sessionToken = await createLocalSessionToken(accepted.user);
+      const cookieOptions = getSessionCookieOptions(ctx.req);
+      ctx.res.cookie(COOKIE_NAME, sessionToken, { ...cookieOptions, maxAge: sessionDurationMs });
+      return { user: accepted.user, accountSlug: accepted.account.slug };
+    }),
     logout: publicProcedure.mutation(({ ctx }) => {
       const cookieOptions = getSessionCookieOptions(ctx.req);
       ctx.res.clearCookie(COOKIE_NAME, { ...cookieOptions, maxAge: -1 });
@@ -388,9 +442,12 @@ export const appRouter = router({
     }),
     create: adminProcedure.input(z.object({ name: z.string().trim().min(2).max(160), slug: accountSlugSchema, ownerEmail: emailSchema.optional(), plan: z.enum(["starter", "studio", "enterprise"]).optional(), publicationLimit: z.number().int().min(1).max(1000).optional(), seatLimit: z.number().int().min(1).max(10000).optional() })).mutation(async ({ ctx, input }) => {
       const { ownerEmail, ...accountInput } = input;
-      const owner = ownerEmail ? await getUserByEmail(ownerEmail) : ctx.user;
-      if (!owner) throw new Error("A proprietária informada precisa ter uma conta de acesso no Trama.");
-      return createAccount(accountInput, owner.id, ctx.user.id);
+      const owner = ownerEmail ? (await getUserByEmail(ownerEmail) ?? await getOrCreateLocalUser(ownerEmail)) : ctx.user;
+      const account = await createAccount(accountInput, owner.id, ctx.user.id);
+      const invitationDelivery = ownerEmail && !owner.passwordHash
+        ? await deliverAccountInvitation({ account, email: ownerEmail, role: "owner", actorUserId: ctx.user.id })
+        : undefined;
+      return { ...account, invitationDelivery };
     }),
     updateLicense: adminProcedure.input(z.object({ accountSlug: accountSlugSchema, license: z.object({ plan: z.enum(["starter", "studio", "enterprise"]), status: z.enum(["trial", "active", "past_due", "suspended", "canceled"]), publicationLimit: z.number().int().min(1).max(1000), seatLimit: z.number().int().min(1).max(10000), currentPeriodEndsAt: z.string().datetime().nullable().optional() }) })).mutation(async ({ ctx, input }) => {
       const account = await getAccountBySlug(input.accountSlug);
@@ -416,7 +473,12 @@ export const appRouter = router({
       const members = await listAccountMembers(account.id);
       const memberAlreadyExists = existingUser ? members.some(({ user }) => user.id === existingUser.id) : false;
       if (!memberAlreadyExists && license && members.length >= license.seatLimit) throw new Error(`O limite de ${license.seatLimit} assento(s) desta licença foi atingido.`);
-      return assignAccountMemberRole(account.id, input.email, input.role, ctx.user.id);
+      const member = existingUser ?? await getOrCreateLocalUser(input.email);
+      const assignment = await assignAccountMemberRole(account.id, input.email, input.role, ctx.user.id);
+      const invitationDelivery = !member.passwordHash
+        ? await deliverAccountInvitation({ account, email: input.email, role: input.role, actorUserId: ctx.user.id })
+        : undefined;
+      return { ...assignment, invitationDelivery };
     }),
   }),
   routes: router({
@@ -682,11 +744,10 @@ export const appRouter = router({
       const publication = await getPublicationBySlug(input.publicationSlug);
       if (!publication) return [];
       const scheduledContent = (await listPublicationContentForAdmin(publication.id)).filter((content) => content.status === "scheduled");
-      const sessionToken = parseCookie(ctx.req.headers.cookie ?? "")[COOKIE_NAME] ?? "";
       let jobs: Awaited<ReturnType<typeof listHeartbeatJobs>>["jobs"] = [];
       let inspectionAvailable = true;
       try {
-        jobs = (await listHeartbeatJobs(sessionToken)).jobs;
+        jobs = (await listHeartbeatJobs("")).jobs;
       } catch {
         inspectionAvailable = false;
       }

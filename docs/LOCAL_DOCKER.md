@@ -22,9 +22,9 @@ cp local.env.example .env
 docker compose up --build
 ```
 
-Quando os logs exibirem `Server running on http://localhost:3000/`, abra [http://localhost:3000](http://localhost:3000). As migrações em `drizzle/` são executadas antes de iniciar a aplicação. No primeiro início, o bootstrap também prepara a conta e a publicação administrativa padrão associadas ao identificador local configurado.
+Quando os logs exibirem `Server running on http://localhost:3000/`, abra [http://localhost:3000](http://localhost:3000). As migrações em `drizzle/` são executadas antes de iniciar a aplicação. No primeiro início, a aplicação cria ou promove a superadministradora definida por `SUPERADMIN_EMAIL`, `SUPERADMIN_NAME` e `SUPERADMIN_PASSWORD`.
 
-> O Compose ativa `LOCAL_AUTH_BYPASS=true` apenas em `NODE_ENV=development`. Assim, o backoffice fica disponível com a usuária administrativa local definida no `.env`, sem exigir OAuth do ambiente hospedado. O código bloqueia esse bypass em produção. Não transporte essa configuração, suas senhas ou o `.env` para um ambiente público.
+> O Trama gerencia o próprio login. Antes de subir o Compose, troque `JWT_SECRET`, `SUPERADMIN_EMAIL` e `SUPERADMIN_PASSWORD` no `.env`. A senha não é armazenada em texto puro; somente seu hash é persistido no banco. Não transporte o `.env` para repositórios ou compartilhamentos públicos.
 
 ## Operação diária
 
@@ -42,17 +42,29 @@ O código local é montado em `/app`, portanto a aplicação recarrega ao altera
 
 O banco fica no volume nomeado `mysql_data`. O último comando da tabela apaga definitivamente os dados locais e deve ser usado apenas para reiniciar o ambiente de desenvolvimento.
 
-## Recursos externos opcionais
+## Recursos externos
 
 O ambiente mínimo permite operar o portal e o backoffice com um MySQL local. Alguns recursos continuam dependendo de serviços externos e não recebem credenciais no repositório:
 
 | Recurso | Configuração adicional |
 | --- | --- |
 | Upload e leitura de mídia | `BUILT_IN_FORGE_API_URL` e `BUILT_IN_FORGE_API_KEY` de um serviço Forge compatível |
-| OAuth hospedado | `OAUTH_SERVER_URL`, `VITE_OAUTH_PORTAL_URL` e um `VITE_APP_ID` válido; desative `LOCAL_AUTH_BYPASS` ao configurar esse fluxo |
+| Convites de integrantes | `RESEND_API_KEY`; em teste, habilite `RESEND_TEST_MODE=true` e informe o e-mail da própria conta Resend em `RESEND_TEST_RECIPIENT_EMAIL` |
 | Publicação agendada | Integração com o serviço externo de tarefas programadas; o banco e a interface local funcionam, mas a tarefa remota não é criada sem esse serviço |
 
+Em modo de testes, a Resend usa `onboarding@resend.dev` e só permite entrega ao e-mail associado à conta Resend. Quando seu domínio estiver homologado, altere `RESEND_TEST_MODE=false` e informe `RESEND_FROM_EMAIL` no formato `Trama Editorial <convites@seu-dominio.com>`.
+
 Mantenha as variáveis sensíveis exclusivamente no `.env`, que é ignorado pelo Git. O arquivo `local.env.example` contém apenas valores de desenvolvimento e serve como inventário de configuração.
+
+## Execução online em Docker
+
+Para uma VM ou servidor próprio, mantenha as mesmas variáveis, altere `APP_URL` para a URL HTTPS pública e use segredos fortes. Em seguida, execute:
+
+```bash
+docker compose -f docker-compose.online.yml up --build -d
+```
+
+Essa composição usa `Dockerfile.runtime`, compila o frontend e o servidor, aplica as migrações antes da inicialização e mantém o MySQL em um volume persistente. Coloque a aplicação atrás de um proxy HTTPS e não exponha a porta `3306` publicamente.
 
 ## Solução de problemas
 

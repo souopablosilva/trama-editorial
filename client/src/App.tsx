@@ -9,6 +9,7 @@ import ErrorBoundary from "./components/ErrorBoundary";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import Home from "./pages/Home";
 import TramaHome from "./pages/TramaHome";
+import { AcceptInvitationPage, LoginPage } from "./pages/AuthAccess";
 
 const ContentDetail = lazy(() => import("./pages/ContentDetail"));
 const PublicationContentDetail = lazy(() => import("./pages/PublicationContentDetail"));
@@ -62,6 +63,8 @@ function Router() {
   return (
     <Switch>
       <Route path={"/"} component={TramaHome} />
+      <Route path={"/acessar"} component={LoginPage} />
+      <Route path={"/acessar/convite"} component={AcceptInvitationPage} />
       <Route path={"/preview/:previewId"} component={ContentPreview} />
       <Route path={"/admin/contas/:accountSlug"} component={PlatformAccountDetail} />
       <Route path={"/admin/contas"} component={PlatformOperations} />

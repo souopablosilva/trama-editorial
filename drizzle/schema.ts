@@ -11,11 +11,13 @@ export const users = mysqlTable("users", {
    * Use this for relations between tables.
    */
   id: int("id").autoincrement().primaryKey(),
-  /** Manus OAuth identifier (openId) returned from the OAuth callback. Unique per user. */
+  /** Identificador interno de autenticação. Preserva usuários legados e novas contas locais. */
   openId: varchar("openId", { length: 64 }).notNull().unique(),
   name: text("name"),
-  email: varchar("email", { length: 320 }),
+  email: varchar("email", { length: 320 }).unique(),
   loginMethod: varchar("loginMethod", { length: 64 }),
+  passwordHash: varchar("passwordHash", { length: 255 }),
+  emailVerifiedAt: timestamp("emailVerifiedAt"),
   role: mysqlEnum("role", ["user", "admin"]).default("user").notNull(),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
@@ -45,6 +47,22 @@ export const accountMembers = mysqlTable("accountMembers", {
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
 }, (table) => [uniqueIndex("account_members_account_user_unique").on(table.accountId, table.userId), index("account_members_user_idx").on(table.userId)]);
+
+/** Convites de acesso são temporários, de uso único e nunca armazenam o token em texto puro. */
+export const accountInvitations = mysqlTable("accountInvitations", {
+  id: int("id").autoincrement().primaryKey(),
+  accountId: int("accountId").notNull(),
+  email: varchar("email", { length: 320 }).notNull(),
+  role: mysqlEnum("role", ["owner", "admin", "member"]).notNull(),
+  tokenHash: varchar("tokenHash", { length: 128 }).notNull().unique(),
+  invitedByUserId: int("invitedByUserId").notNull(),
+  expiresAt: timestamp("expiresAt").notNull(),
+  acceptedAt: timestamp("acceptedAt"),
+  revokedAt: timestamp("revokedAt"),
+  emailDeliveryId: varchar("emailDeliveryId", { length: 160 }),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, (table) => [index("account_invitations_account_email_idx").on(table.accountId, table.email), index("account_invitations_token_expires_idx").on(table.tokenHash, table.expiresAt), index("account_invitations_email_status_idx").on(table.email, table.acceptedAt, table.revokedAt)]);
 
 /** One administrative license per account. Payment providers can update it later without changing editorial ownership. */
 export const accountLicenses = mysqlTable("accountLicenses", {

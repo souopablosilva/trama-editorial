@@ -1,0 +1,31 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ENV } from "./_core/env";
+
+const send = vi.fn();
+vi.mock("resend", () => ({ Resend: vi.fn(() => ({ emails: { send } })) }));
+
+import { sendAccountInvitationEmail } from "./invitationEmail";
+
+describe("entrega de convite pela Resend", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    ENV.resendApiKey = "re_test_key";
+    ENV.appUrl = "https://trama.example";
+    ENV.resendTestMode = true;
+    ENV.resendTestRecipientEmail = "dona@resend.test";
+    ENV.resendFromEmail = "Trama <convites@trama.example>";
+  });
+
+  it("recusa entrega de teste para endereço diferente da conta Resend", async () => {
+    await expect(sendAccountInvitationEmail({ invitationId: 1, token: "token", recipientEmail: "cliente@example.com", accountName: "Cliente", expiresAt: new Date("2030-01-01T12:00:00Z") })).resolves.toEqual({ status: "test_recipient_required" });
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("usa o remetente oficial de teste para o e-mail autorizado", async () => {
+    send.mockResolvedValue({ data: { id: "email_123" }, error: null });
+    const result = await sendAccountInvitationEmail({ invitationId: 1, token: "token", recipientEmail: "dona@resend.test", accountName: "Cliente", expiresAt: new Date("2030-01-01T12:00:00Z") });
+
+    expect(result).toEqual({ status: "sent", id: "email_123" });
+    expect(send).toHaveBeenCalledWith(expect.objectContaining({ from: "onboarding@resend.dev", to: "dona@resend.test", headers: { "Idempotency-Key": "account-invite/1" } }));
+  });
+});

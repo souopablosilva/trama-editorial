@@ -8,6 +8,8 @@ const dbMocks = vi.hoisted(() => ({
   listAccountAuditEvents: vi.fn(),
   getAccountMembership: vi.fn(),
   getUserByEmail: vi.fn(),
+  getOrCreateLocalUser: vi.fn(),
+  createAccountInvitation: vi.fn(),
   assignAccountMemberRole: vi.fn(),
   updateAccountLicense: vi.fn(),
   updateAccountStatus: vi.fn(),
@@ -88,6 +90,8 @@ describe("paridade administrativa contextual", () => {
     vi.clearAllMocks();
     dbMocks.getPublicationMembership.mockResolvedValue({ role: "owner" });
     dbMocks.getPublicationBySlug.mockResolvedValue({ id: 1, slug: "tutoriais-de-ia" });
+    dbMocks.createAccountInvitation.mockResolvedValue({ invitation: { id: 901, email: "proprietaria@cliente.test" }, token: "invite-token" });
+    dbMocks.getOrCreateLocalUser.mockResolvedValue({ id: 901, email: "convidada@cliente.test", passwordHash: null });
     dbMocks.getPublicationByAccountAndSlug.mockResolvedValue({ account: { id: 10, slug: "pablo-silva" }, publication: { id: 1, accountId: 10, slug: "tutoriais-de-ia" } });
     dbMocks.getPublicationByCustomDomain.mockResolvedValue({ id: 30001, slug: "o-cafe-que-te-dei", customDomain: "cafe.exemplo.com.br" });
     dbMocks.getPublicationContentBySlug.mockResolvedValue({ id: 21, publicationId: 1, slug: "novo-guia", authorUserId: 7 });
@@ -144,7 +148,7 @@ describe("paridade administrativa contextual", () => {
     const caller = appRouter.createCaller(context());
     await expect(caller.publications.archiveContent({ publicationSlug: "tutoriais-de-ia", contentId: 21 })).resolves.toEqual({ success: true });
 
-    expect(heartbeatMocks.deleteHeartbeatJob).toHaveBeenCalledWith("task-21", "session-token");
+    expect(heartbeatMocks.deleteHeartbeatJob).toHaveBeenCalledWith("task-21", "");
     expect(dbMocks.archivePublicationContentItem).toHaveBeenCalledWith(1, 21);
   });
 
@@ -237,7 +241,7 @@ describe("paridade administrativa contextual", () => {
     const caller = appRouter.createCaller(context());
 
     await expect(caller.publications.scheduleTasks({ publicationSlug: "tutoriais-de-ia" })).resolves.toEqual([expect.objectContaining({ contentId: 21, taskUid: "task-21", taskState: "active" })]);
-    expect(heartbeatMocks.listHeartbeatJobs).toHaveBeenCalledWith("session-token");
+    expect(heartbeatMocks.listHeartbeatJobs).toHaveBeenCalledWith("");
     expect(dbMocks.listPublicationContentForAdmin).toHaveBeenCalledWith(1);
   });
 

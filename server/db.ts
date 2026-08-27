@@ -12,6 +12,7 @@ import {
   audienceSegmentMembers,
   audienceSegments,
   accountAuditEvents,
+  accountInvitations,
   accountLicenses,
   accountMembers,
   accounts,
@@ -136,11 +137,137 @@ export async function getUserByOpenId(openId: string) {
   return result.length > 0 ? result[0] : undefined;
 }
 
+export async function getUserById(userId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const result = await db.select().from(users).where(eq(users.id, userId)).limit(1);
+  return result[0];
+}
+
 export async function getUserByEmail(email: string) {
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível no momento.");
   const result = await db.select().from(users).where(eq(users.email, email.trim().toLowerCase())).limit(1);
   return result[0];
+}
+
+const normalizeEmail = (email: string) => email.trim().toLowerCase();
+const hashInvitationToken = (token: string) => createHash("sha256").update(token).digest("hex");
+
+export async function getOrCreateLocalUser(email: string, name: string | null = null) {
+  const normalizedEmail = normalizeEmail(email);
+  const existing = await getUserByEmail(normalizedEmail);
+  if (existing) return existing;
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+
+  await db.insert(users).values({
+    openId: `local-${randomBytes(20).toString("hex")}`,
+    email: normalizedEmail,
+    name,
+    loginMethod: "password",
+    lastSignedIn: new Date(),
+  });
+  const created = await getUserByEmail(normalizedEmail);
+  if (!created) throw new Error("Não foi possível preparar a pessoa convidada.");
+  return created;
+}
+
+export async function setLocalUserPassword(userId: number, passwordHash: string, name?: string) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  await db.update(users).set({
+    passwordHash,
+    loginMethod: "password",
+    emailVerifiedAt: new Date(),
+    ...(name ? { name: name.trim() } : {}),
+    lastSignedIn: new Date(),
+  }).where(eq(users.id, userId));
+  const updated = await db.select().from(users).where(eq(users.id, userId)).limit(1);
+  return updated[0];
+}
+
+export async function createAccountInvitation(input: {
+  accountId: number;
+  email: string;
+  role: AccountRole;
+  invitedByUserId: number;
+  expiresAt: Date;
+}) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const token = randomBytes(32).toString("base64url");
+  const tokenHash = hashInvitationToken(token);
+  const email = normalizeEmail(input.email);
+
+  const invitation = await db.transaction(async tx => {
+    const existingRows = await tx.select().from(accountInvitations).where(and(eq(accountInvitations.accountId, input.accountId), eq(accountInvitations.email, email))).orderBy(desc(accountInvitations.createdAt));
+    const existing = existingRows.find(item => !item.acceptedAt && !item.revokedAt);
+    if (existing) {
+      await tx.update(accountInvitations).set({ role: input.role, tokenHash, invitedByUserId: input.invitedByUserId, expiresAt: input.expiresAt, emailDeliveryId: null }).where(eq(accountInvitations.id, existing.id));
+      return (await tx.select().from(accountInvitations).where(eq(accountInvitations.id, existing.id)).limit(1))[0];
+    }
+    await tx.insert(accountInvitations).values({ ...input, email, tokenHash });
+    return (await tx.select().from(accountInvitations).where(eq(accountInvitations.tokenHash, tokenHash)).limit(1))[0];
+  });
+  if (!invitation) throw new Error("Não foi possível criar o convite.");
+  return { invitation, token };
+}
+
+export async function getAccountInvitationByToken(token: string) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const tokenHash = hashInvitationToken(token);
+  const rows = await db.select({ invitation: accountInvitations, account: accounts }).from(accountInvitations).innerJoin(accounts, eq(accountInvitations.accountId, accounts.id)).where(eq(accountInvitations.tokenHash, tokenHash)).limit(1);
+  const resolved = rows[0];
+  if (!resolved || resolved.invitation.acceptedAt || resolved.invitation.revokedAt || resolved.invitation.expiresAt.getTime() < Date.now()) return undefined;
+  return resolved;
+}
+
+export async function acceptAccountInvitation(token: string, passwordHash: string, name: string) {
+  const resolved = await getAccountInvitationByToken(token);
+  if (!resolved) throw new Error("Este convite é inválido, já foi utilizado ou expirou.");
+  const user = await getOrCreateLocalUser(resolved.invitation.email, name);
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  return db.transaction(async tx => {
+    const current = (await tx.select().from(accountInvitations).where(eq(accountInvitations.id, resolved.invitation.id)).limit(1))[0];
+    if (!current || current.acceptedAt || current.revokedAt || current.expiresAt.getTime() < Date.now()) throw new Error("Este convite não está mais disponível.");
+    await tx.update(users).set({ passwordHash, loginMethod: "password", emailVerifiedAt: new Date(), name: name.trim(), lastSignedIn: new Date() }).where(eq(users.id, user.id));
+    await tx.insert(accountMembers).values({ accountId: current.accountId, userId: user.id, role: current.role }).onDuplicateKeyUpdate({ set: { role: current.role } });
+    if (current.role === "owner") await tx.update(accounts).set({ ownerUserId: user.id }).where(eq(accounts.id, current.accountId));
+    await tx.update(accountInvitations).set({ acceptedAt: new Date() }).where(eq(accountInvitations.id, current.id));
+    await tx.insert(accountAuditEvents).values({ accountId: current.accountId, actorUserId: user.id, action: "account.invitation_accept", entityType: "account_invitation", entityId: current.id, summary: `Convite aceito por ${current.email}.` });
+    const acceptedUser = (await tx.select().from(users).where(eq(users.id, user.id)).limit(1))[0];
+    const account = (await tx.select().from(accounts).where(eq(accounts.id, current.accountId)).limit(1))[0];
+    if (!acceptedUser || !account) throw new Error("Não foi possível concluir o aceite do convite.");
+    return { user: acceptedUser, account };
+  });
+}
+
+export async function markAccountInvitationDelivered(invitationId: number, emailDeliveryId: string) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  await db.update(accountInvitations).set({ emailDeliveryId }).where(eq(accountInvitations.id, invitationId));
+}
+
+export async function ensureLocalSuperAdmin(input: { email: string; name: string; passwordHash: string }) {
+  const user = await getOrCreateLocalUser(input.email, input.name);
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  await db.update(users).set({
+    role: "admin",
+    name: input.name,
+    loginMethod: "password",
+    ...(user.passwordHash ? {} : { passwordHash: input.passwordHash, emailVerifiedAt: new Date() }),
+  }).where(eq(users.id, user.id));
+  return getUserById(user.id);
+}
+
+export async function recordLocalSignIn(userId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  await db.update(users).set({ lastSignedIn: new Date() }).where(eq(users.id, userId));
 }
 
 export type PublicationRole = "owner" | "editor" | "author";

@@ -5,14 +5,15 @@ import { COOKIE_NAME } from "@shared/const";
 import { createServer } from "http";
 import net from "net";
 import { createExpressMiddleware } from "@trpc/server/adapters/express";
-import { registerOAuthRoutes } from "./oauth";
 import { registerStorageProxy } from "./storageProxy";
 import { appRouter } from "../routers";
-import { ensureOCafePublicationForConfiguredOwner, getPublicationBySlug, getPublicationTagArchive, listPublicationDiscoverableContent } from "../db";
+import { ensureLocalSuperAdmin, ensureOCafePublicationForConfiguredOwner, getPublicationBySlug, getPublicationTagArchive, listPublicationDiscoverableContent } from "../db";
 import { createContext } from "./context";
 import { sdk } from "./sdk";
 import { processScheduledPublication } from "../scheduledPublish";
 import { serveStatic, setupVite } from "./vite";
+import { ENV } from "./env";
+import { hashPassword } from "../localAuth";
 
 function isPortAvailable(port: number): Promise<boolean> {
   return new Promise(resolve => {
@@ -37,6 +38,18 @@ async function bootstrapManagedPublications() {
   await ensureOCafePublicationForConfiguredOwner();
 }
 
+async function bootstrapLocalSuperAdmin() {
+  if (!ENV.superAdminEmail || !ENV.superAdminPassword) {
+    console.warn("[auth] SUPERADMIN_EMAIL e SUPERADMIN_PASSWORD não estão configurados; o primeiro acesso local ainda não foi provisionado.");
+    return;
+  }
+  await ensureLocalSuperAdmin({
+    email: ENV.superAdminEmail,
+    name: ENV.superAdminName,
+    passwordHash: await hashPassword(ENV.superAdminPassword),
+  });
+}
+
 function escapeXml(value: string | null | undefined) {
   return (value ?? "").replace(/[<>&'\"]/g, character => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", "'": "&apos;", "\"": "&quot;" })[character] ?? character);
 }
@@ -49,8 +62,9 @@ function originForRequest(req: express.Request) {
 async function startServer() {
   try {
     await bootstrapManagedPublications();
+    await bootstrapLocalSuperAdmin();
   } catch (error) {
-    console.error("[publications] Managed publication bootstrap failed", error);
+    console.error("[bootstrap] Managed publication or local admin bootstrap failed", error);
   }
   const app = express();
   const server = createServer(app);
@@ -58,7 +72,6 @@ async function startServer() {
   app.use(express.json({ limit: "50mb" }));
   app.use(express.urlencoded({ limit: "50mb", extended: true }));
   registerStorageProxy(app);
-  registerOAuthRoutes(app);
   app.post("/api/scheduled/publish-content", async (req, res) => {
     try {
       const user = await sdk.authenticateRequest(req);

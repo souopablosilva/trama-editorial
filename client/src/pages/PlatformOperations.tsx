@@ -95,7 +95,10 @@ export default function PlatformOperations() {
   const [planFilter, setPlanFilter] = useState<"all" | LicensePlan>("all");
   const createAccount = trpc.accounts.create.useMutation({
     onSuccess: account => {
-      toast.success("Conta criada e pronta para receber publicações.");
+      if (account.invitationDelivery?.status === "sent") toast.success("Conta criada e convite enviado à proprietária.");
+      else if (account.invitationDelivery?.status === "test_recipient_required") toast.message("Conta criada. O convite aguarda o e-mail autorizado no modo de teste da Resend.");
+      else if (account.invitationDelivery?.status === "not_configured") toast.message("Conta criada. Configure a Resend para enviar o convite à proprietária.");
+      else toast.success("Conta criada e pronta para receber publicações.");
       void utils.platform.accounts.invalidate();
       setLocation(`/admin/contas/${account.slug}`);
     },
