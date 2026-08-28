@@ -388,3 +388,4 @@
 - [x] Criar uma visão de saúde operacional por conta, incluindo capacidade, licenças, convites e atividade recente.
 - [x] Criar uma agenda global da plataforma com publicações futuras, atrasadas e falhas do cron, sempre identificadas por conta e publicação.
 - [x] Cobrir em testes o isolamento dos indicadores e ações globais por conta e publicação.
+- [x] Corrigir a montagem de dependências Docker para que aplicação e scheduler encontrem o pacote Resend instalado na imagem.

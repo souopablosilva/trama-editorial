@@ -22,7 +22,7 @@ cp local.env.example .env
 docker compose up --build
 ```
 
-Quando os logs exibirem `Server running on http://localhost:3000/`, abra [http://localhost:3000](http://localhost:3000). As migrações em `drizzle/` são executadas antes de iniciar a aplicação. No primeiro início, a aplicação cria ou promove a superadministradora definida por `SUPERADMIN_EMAIL`, `SUPERADMIN_NAME` e `SUPERADMIN_PASSWORD`.
+Quando os logs exibirem `Server running on http://localhost:3000/`, abra [http://localhost:3000](http://localhost:3000). O Compose executa a etapa `install` antes da aplicação e do scheduler, mantendo o volume de dependências alinhado ao `pnpm-lock.yaml`. As migrações em `drizzle/` são executadas antes de iniciar a aplicação. No primeiro início, a aplicação cria ou promove a superadministradora definida por `SUPERADMIN_EMAIL`, `SUPERADMIN_NAME` e `SUPERADMIN_PASSWORD`.
 
 > O Trama gerencia o próprio login. Antes de subir o Compose, troque `JWT_SECRET`, `SUPERADMIN_EMAIL` e `SUPERADMIN_PASSWORD` no `.env`. A senha não é armazenada em texto puro; somente seu hash é persistido no banco. Não transporte o `.env` para repositórios ou compartilhamentos públicos.
 
@@ -88,6 +88,15 @@ Os objetos de mídia são privados no Bucket e o Trama os serve por URLs assinad
 ## Solução de problemas
 
 Se o banco não ficar saudável, verifique `docker compose logs db` e confirme que a porta `3306` não está em uso. Se a aplicação não iniciar, confirme que o arquivo `.env` existe e que `MYSQL_PASSWORD`, `MYSQL_ROOT_PASSWORD` e `JWT_SECRET` têm valores. Para reaplicar todas as migrações sobre um banco vazio, use `docker compose down -v` e suba o ambiente novamente.
+
+Se os logs mostrarem `ERR_MODULE_NOT_FOUND` para uma dependência recém-adicionada, atualize o repositório e reconstrua normalmente. A etapa `install` sincroniza o volume sem apagar o banco:
+
+```bash
+git pull
+docker compose up --build
+```
+
+Caso você queira reparar somente o volume de dependências, sem tocar no banco, execute `docker compose run --rm install` e depois `docker compose up -d app scheduler`.
 
 Se a primeira tentativa apresentou `Invalid use of NULL value` ao executar `ALTER TABLE publications MODIFY COLUMN accountId`, atualize o repositório para esta correção e recrie **somente o banco local de desenvolvimento**:
 
