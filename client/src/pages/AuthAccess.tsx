@@ -1,5 +1,5 @@
 import { trpc } from "@/lib/trpc";
-import { authCopy, getAppLanguage, type AppLanguage } from "@/lib/i18n";
+import { getAppLanguage, translate, type AppLanguage } from "@/lib/i18n";
 import { type ReactNode, useEffect, useState } from "react";
 import { useLocation } from "wouter";
 
@@ -9,6 +9,33 @@ function safeReturnTo(value: string | null) {
 
 function TramaMark() {
   return <span aria-hidden="true" className="grid size-14 shrink-0 grid-cols-3 grid-rows-3 gap-px rounded-xl bg-[#172126] p-2"><span className="col-span-2 bg-[#F2A93B]" /><span className="row-span-2 bg-[#CBE7E4]" /><span className="bg-[#006D77]" /><span className="col-span-2 bg-[#FFFDF8]" /><span className="bg-[#F2A93B]" /></span>;
+}
+
+function authCopy(language: AppLanguage) {
+  return {
+    loginDocumentTitle: translate("Sign in · Trama Editorial", language),
+    createAccountDocumentTitle: translate("Create account · Trama Editorial", language),
+    loginHeading: translate("Sign in to your account", language),
+    createAccountHeading: translate("Set up your access", language),
+    emailLabel: translate("Email address", language),
+    emailPlaceholder: translate("Email address", language),
+    passwordLabel: translate("Password", language),
+    passwordPlaceholder: translate("Password", language),
+    nameLabel: translate("Your name", language),
+    namePlaceholder: translate("Your name", language),
+    signIn: translate("Sign in", language),
+    signingIn: translate("Signing in…", language),
+    noAccount: translate("Don't have an account?", language),
+    signUp: translate("Sign up", language),
+    inviteFor: translate("Invitation for", language),
+    invitationBody: translate("This invitation is linked to", language),
+    invitationPasswordHint: translate("Choose a password with at least 12 characters.", language),
+    acceptInvitation: translate("Accept invitation", language),
+    preparing: translate("Preparing…", language),
+    validatingInvitation: translate("Validating invitation…", language),
+    unavailableInvitation: translate("This invitation is not available.", language),
+    unavailableInvitationBody: translate("It may have expired, been revoked, or already been used.", language),
+  };
 }
 
 function AuthShell({ children, language, title }: { children: ReactNode; language: AppLanguage; title: string }) {
@@ -22,7 +49,7 @@ function AuthShell({ children, language, title }: { children: ReactNode; languag
 
 export function LoginPage() {
   const language = getAppLanguage();
-  const copy = authCopy[language];
+  const copy = authCopy(language);
   const [, setLocation] = useLocation();
   const search = new URLSearchParams(window.location.search);
   const [email, setEmail] = useState("");
@@ -34,7 +61,7 @@ export function LoginPage() {
 
 export function AcceptInvitationPage() {
   const language = getAppLanguage();
-  const copy = authCopy[language];
+  const copy = authCopy(language);
   const [, setLocation] = useLocation();
   const token = new URLSearchParams(window.location.search).get("token") ?? "";
   const invitation = trpc.auth.invitation.useQuery({ token }, { enabled: token.length >= 32, retry: false });

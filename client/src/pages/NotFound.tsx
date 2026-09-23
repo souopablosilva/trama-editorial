@@ -1,3 +1,4 @@
+import { t } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { AlertCircle, Home } from "lucide-react";
@@ -24,14 +25,11 @@ export default function NotFound() {
           <h1 className="font-display text-4xl font-bold text-[#172126] mb-2">404</h1>
 
           <h2 className="text-xl font-semibold text-[#23363B] mb-4">
-            Página não encontrada
-          </h2>
+            {t("Página não encontrada")}</h2>
 
           <p className="text-[#536168] mb-8 leading-relaxed">
-            A página que você procura não existe.
-            <br />
-            Ela pode ter sido movida ou removida.
-          </p>
+            {t("A página que você procura não existe.")}<br />
+            {t("Ela pode ter sido movida ou removida.")}</p>
 
           <div
             id="not-found-button-group"
@@ -42,8 +40,7 @@ export default function NotFound() {
               className="bg-[#C64C31] hover:bg-[#9E311F] text-white px-6 py-2.5 rounded-lg transition-all duration-200 shadow-md hover:shadow-lg"
             >
               <Home className="w-4 h-4 mr-2" />
-              Ir para o início
-            </Button>
+              {t("Ir para o início")}</Button>
           </div>
         </CardContent>
       </Card>

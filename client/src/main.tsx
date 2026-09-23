@@ -6,10 +6,10 @@ import { createRoot } from "react-dom/client";
 import superjson from "superjson";
 import App from "./App";
 import { startLogin } from "./const";
-import { getAppLanguage } from "./lib/i18n";
+import { setAppLanguage } from "./lib/i18n";
 import "./index.css";
 
-document.documentElement.lang = getAppLanguage();
+setAppLanguage();
 
 const queryClient = new QueryClient();
 

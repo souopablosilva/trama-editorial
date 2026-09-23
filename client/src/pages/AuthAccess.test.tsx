@@ -50,7 +50,7 @@ describe("acesso próprio do Trama", () => {
     expect(screen.getByRole("heading", { name: "Sign in to your account" })).toBeInTheDocument();
     expect(screen.getByPlaceholderText("Email address")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Sign in" })).toBeInTheDocument();
-    expect(document.documentElement.lang).toBe("en");
+    expect(document.documentElement.lang).toBe("en-US");
   });
 
   it("mostra a conta do convite e envia nome e senha sem expor o token", async () => {

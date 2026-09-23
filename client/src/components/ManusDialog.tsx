@@ -1,3 +1,4 @@
+import { t } from "@/lib/i18n";
 import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -57,7 +58,7 @@ export function ManusDialog({
             <div className="w-16 h-16 bg-white rounded-xl border border-[rgba(0,0,0,0.08)] flex items-center justify-center">
               <img
                 src={logo}
-                alt="Dialog graphic"
+                alt={t("Dialog graphic")}
                 className="w-10 h-10 rounded-md"
               />
             </div>
@@ -70,8 +71,7 @@ export function ManusDialog({
             </DialogTitle>
           ) : null}
           <DialogDescription className="text-sm text-[#858481] leading-5 tracking-[-0.154px]">
-            Please login with Manus to continue
-          </DialogDescription>
+            {t("Please login with Manus to continue")}</DialogDescription>
         </div>
 
         <DialogFooter className="px-5 py-5">
@@ -80,8 +80,7 @@ export function ManusDialog({
             onClick={onLogin}
             className="w-full h-10 bg-[#1a1a19] hover:bg-[#1a1a19]/90 text-white rounded-[10px] text-sm font-medium leading-5 tracking-[-0.154px]"
           >
-            Login with Manus
-          </Button>
+            {t("Login with Manus")}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

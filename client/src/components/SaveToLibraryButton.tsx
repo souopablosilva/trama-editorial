@@ -1,3 +1,4 @@
+import { t } from "@/lib/i18n";
 import { startLogin } from "@/const";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { trpc } from "@/lib/trpc";
@@ -12,9 +13,9 @@ export default function SaveToLibraryButton({ publicationSlug, contentId }: { pu
     onSuccess: () => {
       utils.publications.library.invalidate({ publicationSlug });
       trackEvent.mutate({ publicationSlug, contentId, eventType: "library_save" });
-      toast.success("Conteúdo salvo na sua biblioteca.");
+      toast.success(t("Conteúdo salvo na sua biblioteca."));
     },
-    onError: () => toast.error("Não foi possível salvar este conteúdo agora."),
+    onError: () => toast.error(t("Não foi possível salvar este conteúdo agora.")),
   });
 
   if (loading) return null;

@@ -1,3 +1,4 @@
+import { t } from "@/lib/i18n";
 import { Check } from "lucide-react";
 import { type ReactNode } from "react";
 import { isSafeImageUrl, isSafeLinkUrl, isSafeYouTubeUrl, parseRichContent, type RichNode } from "@/lib/richContent";
@@ -54,7 +55,7 @@ export function RichNodeView({ node, path = "node" }: { node: RichNode; path?: s
   if (node.type === "tableRow") return <tr className="border-b border-[#172126]/10 last:border-b-0">{renderChildren(node, path)}</tr>;
   if (node.type === "tableHeader") return <th scope="col" className="bg-[#E8F2F0] px-4 py-3 font-display text-sm font-bold text-[#172126]">{renderChildren(node, path)}</th>;
   if (node.type === "tableCell") return <td className="px-4 py-3 align-top text-[#314349]">{renderChildren(node, path)}</td>;
-  if (node.type === "youtube" && isSafeYouTubeUrl(node.attrs?.src)) return <div className="my-8 aspect-video overflow-hidden rounded-[20px] border border-[#172126]/10 bg-[#172126]"><iframe className="h-full w-full" src={node.attrs.src} title="Vídeo incorporado" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowFullScreen /></div>;
+  if (node.type === "youtube" && isSafeYouTubeUrl(node.attrs?.src)) return <div className="my-8 aspect-video overflow-hidden rounded-[20px] border border-[#172126]/10 bg-[#172126]"><iframe className="h-full w-full" src={node.attrs.src} title={t("Vídeo incorporado")} allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowFullScreen /></div>;
   return <>{renderChildren(node, path)}</>;
 }
 

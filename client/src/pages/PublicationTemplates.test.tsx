@@ -19,7 +19,7 @@ describe("PublicationTemplates", () => {
   it("exibe apenas os templates da publicação contextual", () => {
     render(<PublicationTemplates />);
 
-    expect(screen.getByRole("heading", { name: /templates de o café que te dei/i })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /modelos de o café que te dei/i })).toBeInTheDocument();
     expect(screen.getByText("Crônica de origem")).toBeInTheDocument();
     expect(screen.getByText("Estrutura para uma história de café.")).toBeInTheDocument();
     expect(screen.queryByText("Template do Tutoriais de IA")).not.toBeInTheDocument();

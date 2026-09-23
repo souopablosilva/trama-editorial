@@ -49,7 +49,7 @@ describe("PublicationEditor", () => {
 
     await user.type(screen.getByPlaceholderText("Título do conteúdo"), "Guia de preview contextual");
     await user.type(screen.getByPlaceholderText("Resumo"), "Resumo suficiente para validar a prévia contextual.");
-    await user.click(screen.getByRole("button", { name: /ver preview/i }));
+    await user.click(screen.getByRole("button", { name: /ver prévia/i }));
 
     expect(openPreview).toHaveBeenCalledWith(expect.stringMatching(/^\/preview\//), "_blank", "noopener,noreferrer");
     const url = openPreview.mock.calls[0]?.[0] ?? "";

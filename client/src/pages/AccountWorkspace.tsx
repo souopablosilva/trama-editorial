@@ -1,3 +1,4 @@
+import { t } from "@/lib/i18n";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { startLogin } from "@/const";
 import { trpc } from "@/lib/trpc";
@@ -48,8 +49,7 @@ function AccountUnavailable({
       <header className="border-b border-[#152133]/10 bg-white">
         <div className="mx-auto flex h-[78px] max-w-7xl items-center justify-between px-5 sm:px-8">
           <button onClick={onBack} className="inline-flex items-center gap-2 text-sm font-semibold text-[#425057]">
-            <ArrowLeft size={16} /> Voltar ao Trama
-          </button>
+            <ArrowLeft size={16} /> {t("Voltar ao Trama")}</button>
           <span className="rounded-full bg-[#FFF1D7] px-3 py-1.5 font-mono-brand text-[9px] font-bold uppercase tracking-[.12em] text-[#9A6318]">
             {blockedByLicense ? `Licença ${licenseLabel}` : `Conta ${accountLabel}`}
           </span>
@@ -57,26 +57,20 @@ function AccountUnavailable({
       </header>
       <main className="mx-auto grid min-h-[calc(100vh-78px)] max-w-3xl place-items-center p-5">
         <section className="w-full rounded-[30px] border border-[#152133]/10 bg-white p-8 sm:p-12">
-          <div className="font-mono-brand text-[10px] uppercase tracking-[.16em] text-[#9A6318]">Operação pausada</div>
+          <div className="font-mono-brand text-[10px] uppercase tracking-[.16em] text-[#9A6318]">{t("Operação pausada")}</div>
           <h1 className="mt-4 font-display text-5xl font-bold leading-[.9] tracking-[-.075em]">
-            Este portfólio não está disponível para operação.
-          </h1>
+            {t("Este portfólio não está disponível para operação.")}</h1>
           <p className="mt-6 max-w-xl leading-7 text-[#617084]">
             {blockedByLicense ? (
               <>
-                A licença da conta <strong>{accountName}</strong> está {licenseLabel}. Publicações e gestão de equipe
-                permanecem protegidas até que a operação do Trama restaure a licença.
-              </>
+                {t("A licença da conta")}<strong>{accountName}</strong> {t("está")}{licenseLabel}{t(". Publicações e gestão de equipe permanecem protegidas até que a operação do Trama restaure a licença.")}</>
             ) : (
               <>
-                A conta <strong>{accountName}</strong> está {accountLabel}. Publicações e gestão de equipe permanecem
-                protegidas até que a operação do Trama restaure o status da conta.
-              </>
+                {t("A conta")}<strong>{accountName}</strong> {t("está")}{accountLabel}{t(". Publicações e gestão de equipe permanecem protegidas até que a operação do Trama restaure o status da conta.")}</>
             )}
           </p>
           <button onClick={onBack} className="mt-8 rounded-xl bg-[#152133] px-5 py-3 text-sm font-semibold text-white">
-            Voltar ao Trama
-          </button>
+            {t("Voltar ao Trama")}</button>
         </section>
       </main>
     </div>
@@ -94,7 +88,7 @@ export default function AccountWorkspace({ accountSlug }: { accountSlug: string 
   const [draft, setDraft] = useState<Draft>(emptyDraft);
   const create = trpc.publications.create.useMutation({
     onSuccess: publication => {
-      toast.success("Publicação criada no portfólio da conta.");
+      toast.success(t("Publicação criada no portfólio da conta."));
       void utils.accounts.getBySlug.invalidate({ accountSlug });
       setDraft(emptyDraft);
       setLocation(`/${accountSlug}/${publication.slug}/admin`);
@@ -108,11 +102,10 @@ export default function AccountWorkspace({ accountSlug }: { accountSlug: string 
     return (
       <div className="grid min-h-screen place-items-center bg-[#101827] p-5 text-white">
         <div className="max-w-md rounded-[28px] border border-white/10 bg-white/[.04] p-8">
-          <div className="font-mono-brand text-[10px] uppercase tracking-[.16em] text-[#9FE7D7]">Trama Editorial · conta</div>
-          <h1 className="mt-3 font-display text-4xl font-bold tracking-[-.06em]">Entre para abrir este portfólio.</h1>
+          <div className="font-mono-brand text-[10px] uppercase tracking-[.16em] text-[#9FE7D7]">{t("Trama Editorial · conta")}</div>
+          <h1 className="mt-3 font-display text-4xl font-bold tracking-[-.06em]">{t("Entre para abrir este portfólio.")}</h1>
           <button onClick={() => startLogin(`/${accountSlug}`)} className="mt-6 rounded-xl bg-[#5EE0C2] px-5 py-3 font-semibold text-[#0D1724]">
-            Entrar no Trama
-          </button>
+            {t("Entrar no Trama")}</button>
         </div>
       </div>
     );
@@ -122,10 +115,9 @@ export default function AccountWorkspace({ accountSlug }: { accountSlug: string 
     return (
       <div className="grid min-h-screen place-items-center bg-[#F3F5F7] p-5">
         <div className="rounded-[28px] bg-white p-8 text-center">
-          <h1 className="font-display text-3xl font-bold">Conta não encontrada</h1>
+          <h1 className="font-display text-3xl font-bold">{t("Conta não encontrada")}</h1>
           <button onClick={() => setLocation("/")} className="mt-6 rounded-xl bg-[#152133] px-5 py-3 text-sm font-semibold text-white">
-            Voltar ao Trama
-          </button>
+            {t("Voltar ao Trama")}</button>
         </div>
       </div>
     );
@@ -158,10 +150,9 @@ export default function AccountWorkspace({ accountSlug }: { accountSlug: string 
       <header className="border-b border-[#152133]/10 bg-white">
         <div className="mx-auto flex h-[78px] max-w-7xl items-center justify-between px-5 sm:px-8">
           <button onClick={() => setLocation("/")} className="inline-flex items-center gap-2 text-sm font-semibold text-[#425057]">
-            <ArrowLeft size={16} /> Trama Editorial
-          </button>
+            <ArrowLeft size={16} /> {t("Trama Editorial")}</button>
           <span className="rounded-full bg-[#E6F6F1] px-3 py-1.5 font-mono-brand text-[9px] font-bold uppercase tracking-[.12em] text-[#277E76]">
-            Conta · {role || "plataforma"}
+            {t("Conta ·")}{role || "plataforma"}
           </span>
         </div>
       </header>
@@ -170,12 +161,10 @@ export default function AccountWorkspace({ accountSlug }: { accountSlug: string 
         <section className="rounded-[30px] bg-[#152133] p-7 text-white sm:p-9">
           <div className="grid gap-6 md:grid-cols-[1fr_auto]">
             <div>
-              <div className="font-mono-brand text-[10px] uppercase tracking-[.16em] text-[#9FE7D7]">Portfólio de cliente</div>
+              <div className="font-mono-brand text-[10px] uppercase tracking-[.16em] text-[#9FE7D7]">{t("Portfólio de cliente")}</div>
               <h1 className="mt-3 font-display text-5xl font-bold leading-[.9] tracking-[-.075em]">{account.name}</h1>
               <p className="mt-5 max-w-2xl leading-7 text-[#C1CDD4]">
-                Este é o ponto de administração da conta. Cada publicação abaixo mantém seu próprio acervo, público,
-                agenda e identidade.
-              </p>
+                {t("Este é o ponto de administração da conta. Cada publicação abaixo mantém seu próprio acervo, público, agenda e identidade.")}</p>
             </div>
             <div className="rounded-2xl border border-white/10 bg-white/[.05] p-4 text-sm">
               <div className="font-mono-brand text-[9px] uppercase tracking-[.14em] text-[#9FE7D7]">Capacidade</div>
@@ -196,8 +185,8 @@ export default function AccountWorkspace({ accountSlug }: { accountSlug: string 
         <section className="mt-9">
           <div className="flex items-end justify-between">
             <div>
-              <div className="font-mono-brand text-[10px] uppercase tracking-[.14em] text-[#617084]">Publicações</div>
-              <h2 className="mt-1 font-display text-3xl font-bold tracking-[-.06em]">Escolha um contexto editorial</h2>
+              <div className="font-mono-brand text-[10px] uppercase tracking-[.14em] text-[#617084]">{t("Publicações")}</div>
+              <h2 className="mt-1 font-display text-3xl font-bold tracking-[-.06em]">{t("Escolha um contexto editorial")}</h2>
             </div>
           </div>
           <div className="mt-5 grid gap-4 md:grid-cols-2">
@@ -227,9 +216,8 @@ export default function AccountWorkspace({ accountSlug }: { accountSlug: string 
             <div className="grid gap-7 lg:grid-cols-[.75fr_1.25fr]">
               <div>
                 <div className="flex items-center gap-2 font-mono-brand text-[10px] font-bold uppercase tracking-[.14em] text-[#277E76]">
-                  <CirclePlus size={15} /> Nova publicação
-                </div>
-                <h2 className="mt-4 font-display text-4xl font-bold leading-[.92] tracking-[-.07em]">Expandir o portfólio sem misturar os contextos.</h2>
+                  <CirclePlus size={15} /> {t("Nova publicação")}</div>
+                <h2 className="mt-4 font-display text-4xl font-bold leading-[.92] tracking-[-.07em]">{t("Expandir o portfólio sem misturar os contextos.")}</h2>
                 <p className="mt-4 leading-7 text-[#617084]">
                   {publicationLimitReached
                     ? `A licença atual permite até ${publicationLimit} publicação(ões). Ajuste o plano ou o limite na operação do Trama para expandir este portfólio.`
@@ -243,16 +231,14 @@ export default function AccountWorkspace({ accountSlug }: { accountSlug: string 
                     <input value={draft.name} onChange={event => setDraft(current => ({ ...current, name: event.target.value, slug: slugify(event.target.value) }))} required className="mt-2 w-full rounded-xl border border-[#152133]/12 bg-[#F3F5F7] px-3 py-3 font-normal outline-none focus:border-[#277E76] focus:bg-white" />
                   </label>
                   <label className="text-sm font-semibold">
-                    Endereço
-                    <input value={draft.slug} onChange={event => setDraft(current => ({ ...current, slug: slugify(event.target.value) }))} required className="mt-2 w-full rounded-xl border border-[#152133]/12 bg-[#F3F5F7] px-3 py-3 font-normal outline-none focus:border-[#277E76] focus:bg-white" />
+                    {t("Endereço")}<input value={draft.slug} onChange={event => setDraft(current => ({ ...current, slug: slugify(event.target.value) }))} required className="mt-2 w-full rounded-xl border border-[#152133]/12 bg-[#F3F5F7] px-3 py-3 font-normal outline-none focus:border-[#277E76] focus:bg-white" />
                   </label>
                   <label className="text-sm font-semibold sm:col-span-2">
-                    Descrição
-                    <textarea value={draft.description} onChange={event => setDraft(current => ({ ...current, description: event.target.value }))} required className="mt-2 min-h-24 w-full rounded-xl border border-[#152133]/12 bg-[#F3F5F7] p-3 font-normal outline-none focus:border-[#277E76] focus:bg-white" />
+                    {t("Descrição")}<textarea value={draft.description} onChange={event => setDraft(current => ({ ...current, description: event.target.value }))} required className="mt-2 min-h-24 w-full rounded-xl border border-[#152133]/12 bg-[#F3F5F7] p-3 font-normal outline-none focus:border-[#277E76] focus:bg-white" />
                   </label>
                 </fieldset>
                 <div className="flex items-center justify-between sm:col-span-2">
-                  <span className="inline-flex items-center gap-2 text-xs text-[#617084]"><ShieldCheck size={14} /> Será criada no portfólio desta conta.</span>
+                  <span className="inline-flex items-center gap-2 text-xs text-[#617084]"><ShieldCheck size={14} /> {t("Será criada no portfólio desta conta.")}</span>
                   <button disabled={!canCreate || create.isPending} className="inline-flex items-center gap-2 rounded-xl bg-[#277E76] px-4 py-3 text-sm font-semibold text-white disabled:opacity-50">
                     <Check size={16} /> {publicationLimitReached ? "Limite atingido" : "Criar publicação"}
                   </button>

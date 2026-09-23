@@ -1,3 +1,4 @@
+import { t } from "@/lib/i18n";
 /**
  * Design: Registro de experiências públicas independentes. Cada publicação pode
  * optar por uma home React totalmente própria, sem cair em um template universal.
@@ -24,10 +25,10 @@ export function resolvePublicationHome(slug: string, theme: string | null | unde
 }
 
 export const PUBLICATION_THEME_OPTIONS = [
-  { value: "trama-default", label: "Trama padrão", description: "Tema editorial limpo e adaptável." },
-  { value: "solflare", label: "Solflare", description: "Direção vibrante de aprendizado e IA." },
-  { value: "cafe-notebook", label: "Caderno de campo", description: "Direção tátil e serena para publicações autorais." },
-  { value: "custom", label: "Tema customizado", description: "Paleta própria para esta publicação." },
+  { value: "trama-default", label: t("Trama padrão"), description: t("Tema editorial limpo e adaptável.") },
+  { value: "solflare", label: "Solflare", description: t("Direção vibrante de aprendizado e IA.") },
+  { value: "cafe-notebook", label: t("Caderno de campo"), description: t("Direção tátil e serena para publicações autorais.") },
+  { value: "custom", label: t("Tema customizado"), description: t("Paleta própria para esta publicação.") },
 ] as const;
 
 export type PublicationThemePreset = (typeof PUBLICATION_THEME_OPTIONS)[number]["value"];

@@ -1,58 +1,51 @@
-export type AppLanguage = "pt-BR" | "en";
+import { translations } from "./i18nCatalog";
 
-export function getAppLanguage(language?: string | null): AppLanguage {
-  const browserLanguage = language ?? (typeof navigator !== "undefined" ? navigator.language : "en-US");
-  const normalized = browserLanguage.replace("_", "-").toLowerCase();
-  return normalized === "pt-br" ? "pt-BR" : "en";
+export const SUPPORTED_LOCALES = ["en-US", "pt-BR"] as const;
+export type AppLanguage = (typeof SUPPORTED_LOCALES)[number];
+export type TranslationKey = keyof typeof translations["en-US"] & string;
+
+const FALLBACK_LOCALE: AppLanguage = "en-US";
+let activeLocale: AppLanguage | undefined;
+
+function normalizeLocale(value: string) {
+  return value.replace("_", "-").trim().toLowerCase();
 }
 
-export const authCopy = {
-  "pt-BR": {
-    loginDocumentTitle: "Entrar · Trama Editorial",
-    createAccountDocumentTitle: "Criar acesso · Trama Editorial",
-    loginHeading: "Entre na sua conta",
-    createAccountHeading: "Defina seu acesso",
-    emailLabel: "E-mail",
-    emailPlaceholder: "E-mail",
-    passwordLabel: "Senha",
-    passwordPlaceholder: "Senha",
-    nameLabel: "Seu nome",
-    namePlaceholder: "Seu nome",
-    signIn: "Entrar",
-    signingIn: "Entrando…",
-    noAccount: "Ainda não tem uma conta?",
-    signUp: "Cadastrar-se",
-    inviteFor: "Convite para",
-    invitationBody: "Este convite está vinculado a",
-    invitationPasswordHint: "Escolha uma senha com pelo menos 12 caracteres.",
-    acceptInvitation: "Aceitar convite",
-    preparing: "Preparando…",
-    validatingInvitation: "Validando convite…",
-    unavailableInvitation: "Este convite não está disponível.",
-    unavailableInvitationBody: "Ele pode ter expirado, sido revogado ou já ter sido utilizado.",
-  },
-  en: {
-    loginDocumentTitle: "Sign in · Trama Editorial",
-    createAccountDocumentTitle: "Create account · Trama Editorial",
-    loginHeading: "Sign in to your account",
-    createAccountHeading: "Set up your access",
-    emailLabel: "Email address",
-    emailPlaceholder: "Email address",
-    passwordLabel: "Password",
-    passwordPlaceholder: "Password",
-    nameLabel: "Your name",
-    namePlaceholder: "Your name",
-    signIn: "Sign in",
-    signingIn: "Signing in…",
-    noAccount: "Don't have an account?",
-    signUp: "Sign up",
-    inviteFor: "Invitation for",
-    invitationBody: "This invitation is linked to",
-    invitationPasswordHint: "Choose a password with at least 12 characters.",
-    acceptInvitation: "Accept invitation",
-    preparing: "Preparing…",
-    validatingInvitation: "Validating invitation…",
-    unavailableInvitation: "This invitation is not available.",
-    unavailableInvitationBody: "It may have expired, been revoked, or already been used.",
-  },
-} satisfies Record<AppLanguage, Record<string, string>>;
+export function resolveAppLanguage(preferred?: string | string[] | null): AppLanguage {
+  const candidates = Array.isArray(preferred) ? preferred : preferred ? [preferred] : typeof navigator !== "undefined" ? [navigator.language, ...navigator.languages] : [];
+  for (const candidate of candidates) {
+    const normalized = normalizeLocale(candidate);
+    const supported = SUPPORTED_LOCALES.find(locale => locale.toLowerCase() === normalized);
+    if (supported) return supported;
+  }
+  return FALLBACK_LOCALE;
+}
+
+export function getAppLanguage(language?: string | null): AppLanguage {
+  return resolveAppLanguage(language);
+}
+
+export function setAppLanguage(language?: string | null) {
+  activeLocale = resolveAppLanguage(language);
+  if (typeof document !== "undefined") document.documentElement.lang = activeLocale;
+  return activeLocale;
+}
+
+export function getActiveLanguage() {
+  return activeLocale ?? resolveAppLanguage();
+}
+
+function interpolate(value: string, variables?: Record<string, string | number>) {
+  if (!variables) return value;
+  return value.replace(/\{\{(\w+)\}\}/g, (_match: string, key: string) => String(variables[key] ?? `{{${key}}}`));
+}
+
+export function translate(source: string, language: AppLanguage, variables?: Record<string, string | number>) {
+  const catalog = translations as Record<AppLanguage, Record<string, string>>;
+  const translated = catalog[language][source] ?? catalog[FALLBACK_LOCALE][source] ?? source;
+  return interpolate(translated, variables);
+}
+
+export function t(source: string, variables?: Record<string, string | number>) {
+  return translate(source, getActiveLanguage(), variables);
+}
