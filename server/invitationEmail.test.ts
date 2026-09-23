@@ -4,7 +4,7 @@ import { ENV } from "./_core/env";
 const send = vi.fn();
 vi.mock("resend", () => ({ Resend: vi.fn(() => ({ emails: { send } })) }));
 
-import { sendAccountInvitationEmail } from "./invitationEmail";
+import { sendAccountInvitationEmail, sendPasswordResetEmail } from "./invitationEmail";
 
 describe("entrega de convite pela Resend", () => {
   beforeEach(() => {
@@ -28,5 +28,20 @@ describe("entrega de convite pela Resend", () => {
     expect(result).toEqual({ status: "sent", id: "email_123" });
     expect(send).toHaveBeenCalledWith(expect.objectContaining({ from: "onboarding@resend.dev", to: "dona@resend.test", headers: { "Idempotency-Key": "account-invite/1" } }));
     expect(send.mock.calls[0]?.[0]).toEqual(expect.objectContaining({ text: expect.stringContaining("https://trama.example/create-account?token=token") }));
+  });
+
+  it("envia o link de recuperação em português", async () => {
+    send.mockResolvedValue({ data: { id: "email_reset_123" }, error: null });
+    const result = await sendPasswordResetEmail({ resetId: 17, token: "reset-token", recipientEmail: "dona@resend.test", expiresAt: new Date("2030-01-01T12:00:00Z"), language: "pt-BR" });
+
+    expect(result).toEqual({ status: "sent", id: "email_reset_123" });
+    expect(send).toHaveBeenCalledWith(expect.objectContaining({ subject: "Redefina sua senha · Trama Editorial", headers: { "Idempotency-Key": "password-reset/17" }, text: expect.stringContaining("https://trama.example/reset-password?token=reset-token") }));
+  });
+
+  it("envia o link de recuperação em inglês", async () => {
+    send.mockResolvedValue({ data: { id: "email_reset_124" }, error: null });
+    await sendPasswordResetEmail({ resetId: 18, token: "reset-token", recipientEmail: "dona@resend.test", expiresAt: new Date("2030-01-01T12:00:00Z"), language: "en-US" });
+
+    expect(send.mock.calls[0]?.[0]).toEqual(expect.objectContaining({ subject: "Reset your password · Trama Editorial", html: expect.stringContaining("Create new password") }));
   });
 });

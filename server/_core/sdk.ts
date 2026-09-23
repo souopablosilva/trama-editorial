@@ -162,6 +162,7 @@ class SDKServer {
     if (localSession) {
       const user = await db.getUserById(localSession.userId);
       if (!user) throw ForbiddenError("Sessão local não corresponde a uma conta ativa.");
+      if (user.passwordChangedAt && localSession.passwordChangedAt !== user.passwordChangedAt.getTime()) throw ForbiddenError("Sua sessão foi encerrada após uma alteração de senha.");
       await db.recordLocalSignIn(user.id);
       return user;
     }

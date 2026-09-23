@@ -8,7 +8,7 @@ import { Route, Switch } from "wouter";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import TramaHome from "./pages/TramaHome";
-import { AcceptInvitationPage, LoginPage } from "./pages/AuthAccess";
+import { AcceptInvitationPage, LoginPage, ResetPasswordPage } from "./pages/AuthAccess";
 
 const PublicationContentDetail = lazy(() => import("./pages/PublicationContentDetail"));
 const ContentPreview = lazy(() => import("./pages/ContentPreview"));
@@ -55,6 +55,7 @@ function Router() {
       <Route path={"/"} component={TramaHome} />
       <Route path={"/login"} component={LoginPage} />
       <Route path={"/create-account"} component={AcceptInvitationPage} />
+      <Route path={"/reset-password"} component={ResetPasswordPage} />
       <Route path={"/preview/:previewId"} component={ContentPreview} />
       <Route path={"/admin/contas/:accountSlug"} component={PlatformAccountDetail} />
       <Route path={"/admin/contas"} component={PlatformOperations} />

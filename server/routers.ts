@@ -135,12 +135,16 @@ import {
   listPublicationApiKeys,
   createPublicationApiKey,
   revokePublicationApiKey,
+  createPasswordResetToken,
+  getPasswordResetByToken,
+  markPasswordResetDelivered,
+  resetLocalUserPassword,
 } from "./db";
 import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
 import { adminProcedure, protectedProcedure, publicProcedure, router } from "./_core/trpc";
 import { createLocalSessionToken, hashPassword, verifyPassword } from "./localAuth";
-import { sendAccountInvitationEmail } from "./invitationEmail";
+import { sendAccountInvitationEmail, sendPasswordResetEmail } from "./invitationEmail";
 import { storagePut } from "./storage";
 
 const emailSchema = z.string().trim().toLowerCase().email("Informe um e-mail válido.");
@@ -155,6 +159,7 @@ const audienceSegmentSchema = z.object({
   description: z.string().trim().max(2000).optional(),
 });
 const passwordSchema = z.string().min(12, "A senha precisa ter ao menos 12 caracteres.").max(256);
+const appLanguageSchema = z.enum(["pt-BR", "en-US"]).default("en-US");
 const sessionDurationMs = 14 * 24 * 60 * 60 * 1000;
 
 async function deliverAccountInvitation(input: {
@@ -387,6 +392,30 @@ export const appRouter = router({
       const token = await createLocalSessionToken(user);
       const cookieOptions = getSessionCookieOptions(ctx.req);
       ctx.res.cookie(COOKIE_NAME, token, { ...cookieOptions, maxAge: sessionDurationMs });
+      return { user };
+    }),
+    requestPasswordReset: publicProcedure.input(z.object({ email: emailSchema, language: appLanguageSchema })).mutation(async ({ input }) => {
+      const created = await createPasswordResetToken(input.email, input.language);
+      if (!created) return { accepted: true } as const;
+      try {
+        const delivery = await sendPasswordResetEmail({ resetId: created.reset.id, token: created.token, recipientEmail: created.user.email!, expiresAt: created.reset.expiresAt, language: input.language });
+        if (delivery.status === "sent") await markPasswordResetDelivered(created.reset.id, delivery.id);
+        if (delivery.status === "failed") console.error("[Auth] Password reset email failed", delivery.message);
+      } catch (error) {
+        console.error("[Auth] Password reset email delivery failed", error);
+      }
+      return { accepted: true } as const;
+    }),
+    passwordReset: publicProcedure.input(z.object({ token: z.string().trim().min(32).max(256) })).query(async ({ input }) => {
+      const resolved = await getPasswordResetByToken(input.token);
+      if (!resolved) return undefined;
+      return { email: resolved.user.email, expiresAt: resolved.reset.expiresAt };
+    }),
+    resetPassword: publicProcedure.input(z.object({ token: z.string().trim().min(32).max(256), password: passwordSchema })).mutation(async ({ ctx, input }) => {
+      const user = await resetLocalUserPassword(input.token, await hashPassword(input.password));
+      const sessionToken = await createLocalSessionToken(user);
+      const cookieOptions = getSessionCookieOptions(ctx.req);
+      ctx.res.cookie(COOKIE_NAME, sessionToken, { ...cookieOptions, maxAge: sessionDurationMs });
       return { user };
     }),
     invitation: publicProcedure.input(z.object({ token: z.string().trim().min(32).max(256) })).query(async ({ input }) => {

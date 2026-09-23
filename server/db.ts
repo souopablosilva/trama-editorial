@@ -30,6 +30,7 @@ import {
   publicationAuthorProfiles,
   publicationAccessOffers,
   publicationApiKeys,
+  passwordResetTokens,
   publications,
   readerEntitlements,
   readerLibraryItems,
@@ -176,15 +177,71 @@ export async function getOrCreateLocalUser(email: string, name: string | null = 
 export async function setLocalUserPassword(userId: number, passwordHash: string, name?: string) {
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const passwordChangedAt = new Date();
   await db.update(users).set({
     passwordHash,
+    passwordChangedAt,
     loginMethod: "password",
-    emailVerifiedAt: new Date(),
+    emailVerifiedAt: passwordChangedAt,
     ...(name ? { name: name.trim() } : {}),
-    lastSignedIn: new Date(),
+    lastSignedIn: passwordChangedAt,
   }).where(eq(users.id, userId));
   const updated = await db.select().from(users).where(eq(users.id, userId)).limit(1);
   return updated[0];
+}
+
+const passwordResetDurationMs = 30 * 60 * 1000;
+
+export async function createPasswordResetToken(email: string, language: "pt-BR" | "en-US") {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const user = await getUserByEmail(email);
+  if (!user || !user.passwordHash || !user.email) return undefined;
+
+  const token = randomBytes(32).toString("base64url");
+  const tokenHash = hashInvitationToken(token);
+  const expiresAt = new Date(Date.now() + passwordResetDurationMs);
+  const reset = await db.transaction(async tx => {
+    await tx.update(passwordResetTokens).set({ usedAt: new Date() }).where(and(eq(passwordResetTokens.userId, user.id), isNull(passwordResetTokens.usedAt)));
+    await tx.insert(passwordResetTokens).values({ userId: user.id, tokenHash, language, expiresAt });
+    return (await tx.select().from(passwordResetTokens).where(eq(passwordResetTokens.tokenHash, tokenHash)).limit(1))[0];
+  });
+  if (!reset) throw new Error("Não foi possível criar o pedido de recuperação.");
+  return { reset, token, user };
+}
+
+export async function getPasswordResetByToken(token: string) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const tokenHash = hashInvitationToken(token);
+  const rows = await db.select({ reset: passwordResetTokens, user: users }).from(passwordResetTokens).innerJoin(users, eq(passwordResetTokens.userId, users.id)).where(eq(passwordResetTokens.tokenHash, tokenHash)).limit(1);
+  const resolved = rows[0];
+  if (!resolved || resolved.reset.usedAt || resolved.reset.expiresAt.getTime() < Date.now() || !resolved.user.passwordHash) return undefined;
+  return resolved;
+}
+
+export async function resetLocalUserPassword(token: string, passwordHash: string) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const tokenHash = hashInvitationToken(token);
+  return db.transaction(async tx => {
+    const rows = await tx.select({ reset: passwordResetTokens, user: users }).from(passwordResetTokens).innerJoin(users, eq(passwordResetTokens.userId, users.id)).where(eq(passwordResetTokens.tokenHash, tokenHash)).limit(1);
+    const resolved = rows[0];
+    if (!resolved || resolved.reset.usedAt || resolved.reset.expiresAt.getTime() < Date.now() || !resolved.user.passwordHash) throw new Error("Este link de recuperação é inválido, já foi utilizado ou expirou.");
+    const passwordChangedAt = new Date();
+    const consumed = await tx.update(passwordResetTokens).set({ usedAt: passwordChangedAt }).where(and(eq(passwordResetTokens.id, resolved.reset.id), isNull(passwordResetTokens.usedAt), gt(passwordResetTokens.expiresAt, passwordChangedAt)));
+    if (!consumed[0]?.affectedRows) throw new Error("Este link de recuperação é inválido, já foi utilizado ou expirou.");
+    await tx.update(users).set({ passwordHash, passwordChangedAt, loginMethod: "password", emailVerifiedAt: passwordChangedAt, lastSignedIn: passwordChangedAt }).where(eq(users.id, resolved.user.id));
+    const updated = (await tx.select().from(users).where(eq(users.id, resolved.user.id)).limit(1))[0];
+    if (!updated) throw new Error("Não foi possível atualizar a senha.");
+    return updated;
+  });
+}
+
+export async function markPasswordResetDelivered(resetId: number, emailDeliveryId: string) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  await db.update(passwordResetTokens).set({ emailDeliveryId }).where(eq(passwordResetTokens.id, resetId));
 }
 
 export async function createAccountInvitation(input: {
@@ -233,7 +290,8 @@ export async function acceptAccountInvitation(token: string, passwordHash: strin
   return db.transaction(async tx => {
     const current = (await tx.select().from(accountInvitations).where(eq(accountInvitations.id, resolved.invitation.id)).limit(1))[0];
     if (!current || current.acceptedAt || current.revokedAt || current.expiresAt.getTime() < Date.now()) throw new Error("Este convite não está mais disponível.");
-    await tx.update(users).set({ passwordHash, loginMethod: "password", emailVerifiedAt: new Date(), name: name.trim(), lastSignedIn: new Date() }).where(eq(users.id, user.id));
+    const passwordChangedAt = new Date();
+    await tx.update(users).set({ passwordHash, passwordChangedAt, loginMethod: "password", emailVerifiedAt: passwordChangedAt, name: name.trim(), lastSignedIn: passwordChangedAt }).where(eq(users.id, user.id));
     await tx.insert(accountMembers).values({ accountId: current.accountId, userId: user.id, role: current.role }).onDuplicateKeyUpdate({ set: { role: current.role } });
     if (current.role === "owner") await tx.update(accounts).set({ ownerUserId: user.id }).where(eq(accounts.id, current.accountId));
     await tx.update(accountInvitations).set({ acceptedAt: new Date() }).where(eq(accountInvitations.id, current.id));
@@ -255,11 +313,12 @@ export async function ensureLocalSuperAdmin(input: { email: string; name: string
   const user = await getOrCreateLocalUser(input.email, input.name);
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const passwordChangedAt = new Date();
   await db.update(users).set({
     role: "admin",
     name: input.name,
     loginMethod: "password",
-    ...(user.passwordHash ? {} : { passwordHash: input.passwordHash, emailVerifiedAt: new Date() }),
+    ...(user.passwordHash ? {} : { passwordHash: input.passwordHash, passwordChangedAt, emailVerifiedAt: passwordChangedAt }),
   }).where(eq(users.id, user.id));
   return getUserById(user.id);
 }

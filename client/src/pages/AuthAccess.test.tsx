@@ -5,8 +5,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
   login: vi.fn(),
+  requestReset: vi.fn(),
+  reset: vi.fn(),
   accept: vi.fn(),
   loginError: null as { message: string } | null,
+  passwordReset: { data: { email: "pessoa@trama.test", expiresAt: new Date("2030-01-01") }, isLoading: false },
   invitation: { data: { email: "pessoa@cliente.test", accountName: "Cliente", accountSlug: "cliente", expiresAt: new Date("2030-01-01") }, isLoading: false },
 }));
 
@@ -14,18 +17,22 @@ vi.mock("@/lib/trpc", () => ({
   trpc: {
     auth: {
       login: { useMutation: () => ({ mutate: state.login, isPending: false, error: state.loginError }) },
+      requestPasswordReset: { useMutation: () => ({ mutate: state.requestReset, isPending: false, error: null }) },
+      passwordReset: { useQuery: () => state.passwordReset },
+      resetPassword: { useMutation: () => ({ mutate: state.reset, isPending: false, error: null }) },
       invitation: { useQuery: () => state.invitation },
       acceptInvitation: { useMutation: () => ({ mutate: state.accept, isPending: false, error: null }) },
     },
   },
 }));
 
-import { AcceptInvitationPage, LoginPage } from "./AuthAccess";
+import { AcceptInvitationPage, LoginPage, ResetPasswordPage } from "./AuthAccess";
 
 describe("acesso próprio do Trama", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     state.loginError = null;
+    state.passwordReset = { data: { email: "pessoa@trama.test", expiresAt: new Date("2030-01-01") }, isLoading: false };
     state.invitation = { data: { email: "pessoa@cliente.test", accountName: "Cliente", accountSlug: "cliente", expiresAt: new Date("2030-01-01") }, isLoading: false };
     Object.defineProperty(window.navigator, "language", { configurable: true, value: "pt-BR" });
     window.history.pushState({}, "", "/login?returnTo=%2Fadmin");
@@ -51,6 +58,29 @@ describe("acesso próprio do Trama", () => {
     expect(screen.getByPlaceholderText("Email address")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Sign in" })).toBeInTheDocument();
     expect(document.documentElement.lang).toBe("en-US");
+  });
+
+  it("abre o fluxo de recuperação e envia o idioma do sistema", async () => {
+    const user = userEvent.setup();
+    render(<LoginPage />);
+
+    await user.click(screen.getByRole("button", { name: "Esqueceu sua senha?" }));
+    await user.type(screen.getByLabelText("E-mail"), "pessoa@trama.test");
+    await user.click(screen.getByRole("button", { name: "Enviar instruções" }));
+
+    expect(state.requestReset).toHaveBeenCalledWith({ email: "pessoa@trama.test", language: "pt-BR" });
+  });
+
+  it("envia a nova senha usando o token da URL", async () => {
+    const user = userEvent.setup();
+    window.history.pushState({}, "", "/reset-password?token=rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr");
+    render(<ResetPasswordPage />);
+
+    await user.type(screen.getByLabelText("Nova senha"), "uma-senha-nova-segura");
+    await user.type(screen.getByLabelText("Confirme a nova senha"), "uma-senha-nova-segura");
+    await user.click(screen.getByRole("button", { name: "Redefinir senha" }));
+
+    expect(state.reset).toHaveBeenCalledWith({ token: "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr", password: "uma-senha-nova-segura" });
   });
 
   it("mostra a conta do convite e envia nome e senha sem expor o token", async () => {

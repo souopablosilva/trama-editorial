@@ -38,7 +38,7 @@ export async function verifyPassword(password: string, storedHash: string | null
 }
 
 export async function createLocalSessionToken(user: User) {
-  return new SignJWT({ kind: SESSION_TYPE, userId: user.id })
+  return new SignJWT({ kind: SESSION_TYPE, userId: user.id, passwordChangedAt: user.passwordChangedAt?.getTime() ?? null })
     .setProtectedHeader({ alg: "HS256", typ: "JWT" })
     .setIssuedAt()
     .setExpirationTime(SESSION_DURATION)
@@ -50,7 +50,7 @@ export async function verifyLocalSessionToken(token: string | undefined | null) 
   try {
     const { payload } = await jwtVerify(token, sessionSecret(), { algorithms: ["HS256"] });
     if (payload.kind !== SESSION_TYPE || typeof payload.userId !== "number") return null;
-    return { userId: payload.userId };
+    return { userId: payload.userId, passwordChangedAt: typeof payload.passwordChangedAt === "number" ? payload.passwordChangedAt : null };
   } catch {
     return null;
   }

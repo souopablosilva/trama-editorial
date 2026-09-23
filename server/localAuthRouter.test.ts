@@ -8,9 +8,13 @@ const dbMocks = vi.hoisted(() => ({
   getAccountInvitationByToken: vi.fn(),
   acceptAccountInvitation: vi.fn(),
   markAccountInvitationDelivered: vi.fn(),
+  createPasswordResetToken: vi.fn(),
+  getPasswordResetByToken: vi.fn(),
+  markPasswordResetDelivered: vi.fn(),
+  resetLocalUserPassword: vi.fn(),
 }));
 const authMocks = vi.hoisted(() => ({ createLocalSessionToken: vi.fn(), hashPassword: vi.fn(), verifyPassword: vi.fn() }));
-const emailMocks = vi.hoisted(() => ({ sendAccountInvitationEmail: vi.fn() }));
+const emailMocks = vi.hoisted(() => ({ sendAccountInvitationEmail: vi.fn(), sendPasswordResetEmail: vi.fn() }));
 
 vi.mock("./db", () => dbMocks);
 vi.mock("./localAuth", () => authMocks);
@@ -41,6 +45,39 @@ describe("contratos de acesso local", () => {
     expect(result.user).toEqual(activeUser);
     expect(authMocks.verifyPassword).toHaveBeenCalledWith("uma-senha-local-segura", activeUser.passwordHash);
     expect(cookies[0][0]).toBe("app_session_id");
+    expect(cookies[0][1]).toBe("local-session");
+  });
+
+  it("responde de forma genérica e entrega instruções para uma conta existente", async () => {
+    const expiresAt = new Date("2030-01-01T12:00:00Z");
+    dbMocks.createPasswordResetToken.mockResolvedValue({ reset: { id: 17, expiresAt }, token: "r".repeat(43), user: { ...activeUser, email: "pessoa@trama.test" } });
+    emailMocks.sendPasswordResetEmail.mockResolvedValue({ status: "sent", id: "email-reset-17" });
+    const { ctx } = context();
+
+    const result = await appRouter.createCaller(ctx).auth.requestPasswordReset({ email: "pessoa@trama.test", language: "pt-BR" });
+
+    expect(result).toEqual({ accepted: true });
+    expect(emailMocks.sendPasswordResetEmail).toHaveBeenCalledWith(expect.objectContaining({ resetId: 17, recipientEmail: "pessoa@trama.test", language: "pt-BR" }));
+    expect(dbMocks.markPasswordResetDelivered).toHaveBeenCalledWith(17, "email-reset-17");
+  });
+
+  it("não revela se o e-mail informado não possui uma conta", async () => {
+    dbMocks.createPasswordResetToken.mockResolvedValue(undefined);
+    const { ctx } = context();
+
+    await expect(appRouter.createCaller(ctx).auth.requestPasswordReset({ email: "nao-existe@trama.test", language: "en-US" })).resolves.toEqual({ accepted: true });
+    expect(emailMocks.sendPasswordResetEmail).not.toHaveBeenCalled();
+  });
+
+  it("troca a senha pelo token e inicia uma nova sessão", async () => {
+    dbMocks.resetLocalUserPassword.mockResolvedValue(activeUser);
+    const { ctx, cookies } = context();
+
+    const result = await appRouter.createCaller(ctx).auth.resetPassword({ token: "r".repeat(43), password: "uma-senha-nova-segura" });
+
+    expect(result.user).toEqual(activeUser);
+    expect(authMocks.hashPassword).toHaveBeenCalledWith("uma-senha-nova-segura");
+    expect(dbMocks.resetLocalUserPassword).toHaveBeenCalledWith("r".repeat(43), "password-hash");
     expect(cookies[0][1]).toBe("local-session");
   });
 

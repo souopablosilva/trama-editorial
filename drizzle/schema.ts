@@ -17,6 +17,7 @@ export const users = mysqlTable("users", {
   email: varchar("email", { length: 320 }).unique(),
   loginMethod: varchar("loginMethod", { length: 64 }),
   passwordHash: varchar("passwordHash", { length: 255 }),
+  passwordChangedAt: timestamp("passwordChangedAt"),
   emailVerifiedAt: timestamp("emailVerifiedAt"),
   role: mysqlEnum("role", ["user", "admin"]).default("user").notNull(),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
@@ -63,6 +64,18 @@ export const accountInvitations = mysqlTable("accountInvitations", {
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
 }, (table) => [index("account_invitations_account_email_idx").on(table.accountId, table.email), index("account_invitations_token_expires_idx").on(table.tokenHash, table.expiresAt), index("account_invitations_email_status_idx").on(table.email, table.acceptedAt, table.revokedAt)]);
+
+/** Recuperação de senha: tokens opacos, de uso único e armazenados somente como hash. */
+export const passwordResetTokens = mysqlTable("passwordResetTokens", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull(),
+  tokenHash: varchar("tokenHash", { length: 128 }).notNull().unique(),
+  language: varchar("language", { length: 10 }).default("en-US").notNull(),
+  expiresAt: timestamp("expiresAt").notNull(),
+  usedAt: timestamp("usedAt"),
+  emailDeliveryId: varchar("emailDeliveryId", { length: 160 }),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, (table) => [index("password_reset_tokens_user_idx").on(table.userId), index("password_reset_tokens_expires_idx").on(table.expiresAt)]);
 
 /** One administrative license per account. Payment providers can update it later without changing editorial ownership. */
 export const accountLicenses = mysqlTable("accountLicenses", {
