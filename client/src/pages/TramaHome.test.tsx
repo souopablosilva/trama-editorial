@@ -11,12 +11,26 @@ describe("TramaHome", () => {
     const user = userEvent.setup();
     render(<TramaHome />);
 
+    expect(screen.getByRole("button", { name: "Entrar" })).toHaveClass("bg-[#101827]");
+    expect(screen.getByRole("button", { name: "Cadastrar-se" })).toHaveClass("border");
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/Publicar\s*é só\s*o começo\./);
     expect(screen.getByRole("heading", { name: /Transforme conteúdo em uma publicação que as pessoas acompanham/i })).toBeInTheDocument();
     expect(screen.queryByText(/Muitas publicações\. Nenhuma mistura\./i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Dossiês de publicação/i)).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /ver o sistema em uma publicação/i }));
     expect(window.location.pathname).toBe("/tutoriaisdeia");
+  });
+
+  it("prioriza entrar e encaminha o cadastro para o fluxo de convite", async () => {
+    const user = userEvent.setup();
+    render(<TramaHome />);
+
+    await user.click(screen.getByRole("button", { name: "Entrar" }));
+    expect(window.location.pathname).toBe("/acessar");
+
+    window.history.pushState({}, "", "/");
+    await user.click(screen.getByRole("button", { name: "Cadastrar-se" }));
+    expect(window.location.pathname).toBe("/acessar/convite");
   });
 
   it("permite explorar uma demonstração curta e oferece uma área para vídeo", async () => {
