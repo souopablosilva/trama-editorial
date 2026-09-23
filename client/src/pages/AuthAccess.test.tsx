@@ -58,6 +58,9 @@ describe("acesso próprio do Trama", () => {
     window.history.pushState({}, "", "/create-account?token=ttttttttttttttttttttttttttttttttttttttttttt");
     render(<AcceptInvitationPage />);
 
+    expect(screen.getByRole("main")).toHaveClass("bg-[#F3F5F7]");
+    expect(screen.getByRole("heading", { name: "Defina seu acesso" })).toHaveClass("font-display");
+    expect(screen.getByRole("button", { name: "Aceitar convite" })).toHaveClass("bg-[#277E76]");
     expect(screen.getByText(/Convite para Cliente/)).toBeInTheDocument();
     expect(screen.getByText("pessoa@cliente.test")).toBeInTheDocument();
     await user.type(screen.getByLabelText("Seu nome"), "Pessoa convidada");
