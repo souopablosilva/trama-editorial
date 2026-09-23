@@ -26,11 +26,11 @@ describe("TramaHome", () => {
     render(<TramaHome />);
 
     await user.click(screen.getByRole("button", { name: "Entrar" }));
-    expect(window.location.pathname).toBe("/acessar");
+    expect(window.location.pathname).toBe("/login");
 
     window.history.pushState({}, "", "/");
     await user.click(screen.getByRole("button", { name: "Cadastrar-se" }));
-    expect(window.location.pathname).toBe("/acessar/convite");
+    expect(window.location.pathname).toBe("/create-account");
   });
 
   it("permite explorar uma demonstração curta e oferece uma área para vídeo", async () => {

@@ -65,8 +65,10 @@ function Router() {
   return (
     <Switch>
       <Route path={"/"} component={TramaHome} />
-      <Route path={"/acessar"} component={LoginPage} />
-      <Route path={"/acessar/convite"} component={AcceptInvitationPage} />
+      <Route path={"/login"} component={LoginPage} />
+      <Route path={"/create-account"} component={AcceptInvitationPage} />
+      <Route path={"/acessar/convite"}><Redirect to="/create-account" /></Route>
+      <Route path={"/acessar"}><Redirect to="/login" /></Route>
       <Route path={"/preview/:previewId"} component={ContentPreview} />
       <Route path={"/admin/contas/:accountSlug"} component={PlatformAccountDetail} />
       <Route path={"/admin/contas"} component={PlatformOperations} />

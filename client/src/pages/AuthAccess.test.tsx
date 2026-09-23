@@ -27,7 +27,7 @@ describe("acesso próprio do Trama", () => {
     vi.clearAllMocks();
     state.loginError = null;
     state.invitation = { data: { email: "pessoa@cliente.test", accountName: "Cliente", accountSlug: "cliente", expiresAt: new Date("2030-01-01") }, isLoading: false };
-    window.history.pushState({}, "", "/acessar?retorno=%2Fadmin");
+    window.history.pushState({}, "", "/login?retorno=%2Fadmin");
   });
 
   it("envia as credenciais ao contrato local de login", async () => {
@@ -43,7 +43,7 @@ describe("acesso próprio do Trama", () => {
 
   it("mostra a conta do convite e envia nome e senha sem expor o token", async () => {
     const user = userEvent.setup();
-    window.history.pushState({}, "", "/acessar/convite?token=ttttttttttttttttttttttttttttttttttttttttttt");
+    window.history.pushState({}, "", "/create-account?token=ttttttttttttttttttttttttttttttttttttttttttt");
     render(<AcceptInvitationPage />);
 
     expect(screen.getByText(/Convite para Cliente/)).toBeInTheDocument();

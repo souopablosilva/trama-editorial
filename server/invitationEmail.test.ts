@@ -27,5 +27,6 @@ describe("entrega de convite pela Resend", () => {
 
     expect(result).toEqual({ status: "sent", id: "email_123" });
     expect(send).toHaveBeenCalledWith(expect.objectContaining({ from: "onboarding@resend.dev", to: "dona@resend.test", headers: { "Idempotency-Key": "account-invite/1" } }));
+    expect(send.mock.calls[0]?.[0]).toEqual(expect.objectContaining({ text: expect.stringContaining("https://trama.example/create-account?token=token") }));
   });
 });

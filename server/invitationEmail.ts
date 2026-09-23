@@ -24,7 +24,7 @@ export async function sendAccountInvitationEmail(input: {
   if (!ENV.resendApiKey || !from || !ENV.appUrl) return { status: "not_configured" };
   if (ENV.resendTestMode && normalizeEmail(input.recipientEmail) !== ENV.resendTestRecipientEmail) return { status: "test_recipient_required" };
 
-  const acceptUrl = new URL("/acessar/convite", ENV.appUrl);
+  const acceptUrl = new URL("/create-account", ENV.appUrl);
   acceptUrl.searchParams.set("token", input.token);
   const accountName = escapeHtml(input.accountName);
   const expiresAt = new Intl.DateTimeFormat("pt-BR", { dateStyle: "long", timeStyle: "short", timeZone: "UTC" }).format(input.expiresAt);
