@@ -13,6 +13,7 @@ describe("TramaHome", () => {
 
     expect(screen.getByRole("button", { name: "Entrar" })).toHaveClass("bg-[#101827]");
     expect(screen.getByRole("button", { name: "Cadastrar-se" })).toHaveClass("border");
+    expect(screen.queryByRole("button", { name: "Ver uma publicação" })).not.toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/Publicar\s*é só\s*o começo\./);
     expect(screen.getByRole("heading", { name: /Transforme conteúdo em uma publicação que as pessoas acompanham/i })).toBeInTheDocument();
     expect(screen.queryByText(/Muitas publicações\. Nenhuma mistura\./i)).not.toBeInTheDocument();

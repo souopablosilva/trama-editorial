@@ -4,20 +4,14 @@ import { CanonicalPublicationRouteBridge } from "@/components/CanonicalPublicati
 import { CanonicalPublicRouteBridge } from "@/components/CanonicalPublicRouteBridge";
 import NotFound from "@/pages/NotFound";
 import { lazy, Suspense } from "react";
-import { Redirect, Route, Switch } from "wouter";
+import { Route, Switch } from "wouter";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { ThemeProvider } from "./contexts/ThemeContext";
-import Home from "./pages/Home";
 import TramaHome from "./pages/TramaHome";
 import { AcceptInvitationPage, LoginPage } from "./pages/AuthAccess";
 
-const ContentDetail = lazy(() => import("./pages/ContentDetail"));
 const PublicationContentDetail = lazy(() => import("./pages/PublicationContentDetail"));
 const ContentPreview = lazy(() => import("./pages/ContentPreview"));
-const LearningPathDetailPage = lazy(() => import("./pages/LearningPaths").then(module => ({ default: module.LearningPathDetailPage })));
-const LearningPathsPage = lazy(() => import("./pages/LearningPaths").then(module => ({ default: module.LearningPathsPage })));
-const TopicDetailPage = lazy(() => import("./pages/LearningPaths").then(module => ({ default: module.TopicDetailPage })));
-const TopicsPage = lazy(() => import("./pages/LearningPaths").then(module => ({ default: module.TopicsPage })));
 const PublicationPublic = lazy(() => import("./pages/PublicationPublic"));
 const PublicationWorkspace = lazy(() => import("./pages/PublicationManager").then(module => ({ default: module.PublicationWorkspace })));
 const PublicationEditor = lazy(() => import("./pages/PublicationEditor"));
@@ -41,7 +35,6 @@ const PublicationIntegrations = lazy(() => import("./pages/PublicationIntegratio
 const PublicationTags = lazy(() => import("./pages/PublicationTags"));
 const PublicationPathsAdmin = lazy(() => import("./pages/PublicationPathsAdmin"));
 const PublicationTemplates = lazy(() => import("./pages/PublicationTemplates"));
-const PublicationAdminEntry = lazy(() => import("./pages/PublicationAdminEntry"));
 const PlatformOperations = lazy(() => import("./pages/PlatformOperations"));
 const PlatformAccountDetail = lazy(() => import("./pages/PlatformAccountDetail"));
 const PlatformDashboard = lazy(() => import("./pages/PlatformDashboard"));
@@ -49,11 +42,6 @@ const PlatformHealth = lazy(() => import("./pages/PlatformHealth"));
 const PlatformSchedule = lazy(() => import("./pages/PlatformSchedule"));
 const RootRouteEntry = lazy(() => import("./pages/RootRouteEntry"));
 const PublicationSchedule = lazy(() => import("./pages/PublicationSchedule"));
-const News = lazy(() => import("./pages/News"));
-const GuidesPage = lazy(() => import("./pages/SitePages").then(module => ({ default: module.GuidesPage })));
-const ProPage = lazy(() => import("./pages/SitePages").then(module => ({ default: module.ProPage })));
-const TeamsPage = lazy(() => import("./pages/SitePages").then(module => ({ default: module.TeamsPage })));
-const WorkflowLibrary = lazy(() => import("./pages/WorkflowLibrary"));
 const ReaderLibrary = lazy(() => import("./pages/ReaderLibrary"));
 const ReaderNewsletterPreferences = lazy(() => import("./pages/ReaderNewsletterPreferences"));
 const ReaderAccount = lazy(() => import("./pages/ReaderAccount"));
@@ -73,27 +61,6 @@ function Router() {
       <Route path={"/admin/saude"} component={PlatformHealth} />
       <Route path={"/admin/agenda"} component={PlatformSchedule} />
       <Route path={"/admin"} component={PlatformDashboard} />
-      <Route path={"/admin/editorial-legado"}><Redirect to="/admin" /></Route>
-      <Route path={"/admin/trilhas"}><Redirect to="/admin" /></Route>
-      <Route path={"/p/:publicationSlug/admin"} component={PublicationWorkspace} />
-      <Route path={"/p/:publicationSlug/admin/conteudo"} component={PublicationContentManager} />
-      <Route path={"/p/:publicationSlug/admin/agenda"} component={PublicationSchedule} />
-      <Route path={"/p/:publicationSlug/admin/editor"} component={PublicationEditor} />
-      <Route path={"/p/:publicationSlug/admin/navegacao"} component={PublicationNavigation} />
-      <Route path={"/p/:publicationSlug/admin/configuracoes"} component={PublicationSettings} />
-      <Route path={"/p/:publicationSlug/admin/trilhas"} component={PublicationPathsAdmin} />
-      <Route path={"/p/:publicationSlug/admin/templates"} component={PublicationTemplates} />
-      <Route path={"/p/:publicationSlug/admin/audiencia/relatorio"} component={PublicationAudienceReport} />
-      <Route path={"/p/:publicationSlug/admin/audiencia"} component={PublicationAudience} />
-      <Route path={"/p/:publicationSlug/admin/analytics"} component={PublicationAnalytics} />
-      <Route path={"/p/:publicationSlug/admin/acesso"} component={PublicationAccess} />
-      <Route path={"/p/:publicationSlug/admin/historico"} component={PublicationAudit} />
-      <Route path={"/p/:publicationSlug/admin/saude"} component={PublicationHealth} />
-      <Route path={"/p/:publicationSlug/admin/exportar"} component={PublicationExport} />
-      <Route path={"/p/:publicationSlug/admin/equipe"} component={PublicationTeam} />
-      <Route path={"/p/:publicationSlug/admin/autoras"} component={PublicationAuthorProfiles} />
-      <Route path={"/p/:publicationSlug/admin/integracoes"} component={PublicationIntegrations} />
-      <Route path={"/p/:publicationSlug/admin/tags"} component={PublicationTags} />
       <Route path={"/:accountSlug/:publicationSlug/admin"} component={PublicationWorkspace} />
       <Route path={"/:accountSlug/:publicationSlug/admin/conteudo"}>{({ accountSlug, publicationSlug }) => <CanonicalPublicationRouteBridge accountSlug={accountSlug} publicationSlug={publicationSlug}><PublicationContentManager /></CanonicalPublicationRouteBridge>}</Route>
       <Route path={"/:accountSlug/:publicationSlug/admin/agenda"}>{({ accountSlug, publicationSlug }) => <CanonicalPublicationRouteBridge accountSlug={accountSlug} publicationSlug={publicationSlug}><PublicationSchedule /></CanonicalPublicationRouteBridge>}</Route>

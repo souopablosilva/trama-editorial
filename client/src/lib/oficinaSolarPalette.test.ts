@@ -12,7 +12,6 @@ const paletteFiles = [
   new URL("../components/ContentPresentation.tsx", import.meta.url),
   new URL("../components/ContentTagPicker.tsx", import.meta.url),
   new URL("../components/ContentToolPicker.tsx", import.meta.url),
-  new URL("../pages/Admin.tsx", import.meta.url),
 ].map((file) => readFileSync(file, "utf8"));
 
 describe("identidade Oficina Solar", () => {

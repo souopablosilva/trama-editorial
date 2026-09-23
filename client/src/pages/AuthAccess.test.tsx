@@ -27,7 +27,8 @@ describe("acesso próprio do Trama", () => {
     vi.clearAllMocks();
     state.loginError = null;
     state.invitation = { data: { email: "pessoa@cliente.test", accountName: "Cliente", accountSlug: "cliente", expiresAt: new Date("2030-01-01") }, isLoading: false };
-    window.history.pushState({}, "", "/login?retorno=%2Fadmin");
+    Object.defineProperty(window.navigator, "language", { configurable: true, value: "pt-BR" });
+    window.history.pushState({}, "", "/login?returnTo=%2Fadmin");
   });
 
   it("envia as credenciais ao contrato local de login", async () => {
@@ -39,6 +40,17 @@ describe("acesso próprio do Trama", () => {
     await user.click(screen.getByRole("button", { name: "Entrar" }));
 
     expect(state.login).toHaveBeenCalledWith({ email: "admin@trama.test", password: "uma-senha-local-segura" });
+    expect(document.documentElement.lang).toBe("pt-BR");
+  });
+
+  it("carrega inglês para qualquer locale que não seja português brasileiro", () => {
+    Object.defineProperty(window.navigator, "language", { configurable: true, value: "en-US" });
+    render(<LoginPage />);
+
+    expect(screen.getByRole("heading", { name: "Sign in to your account" })).toBeInTheDocument();
+    expect(screen.getByPlaceholderText("Email address")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Sign in" })).toBeInTheDocument();
+    expect(document.documentElement.lang).toBe("en");
   });
 
   it("mostra a conta do convite e envia nome e senha sem expor o token", async () => {
