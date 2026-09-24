@@ -22,24 +22,24 @@ describe("limites do plano Grátis", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     dbMocks.getAccountBySlug.mockResolvedValue({ id: 4, name: "Estúdio", slug: "estudio", status: "active" });
-    dbMocks.getAccountLicense.mockResolvedValue({ accountId: 4, plan: "free", status: "active", publicationLimit: 5, seatLimit: 1 });
+    dbMocks.getAccountLicense.mockResolvedValue({ accountId: 4, plan: "free", status: "active", publicationLimit: 1, seatLimit: 1 });
     dbMocks.getAccountMembership.mockResolvedValue({ role: "owner" });
     dbMocks.getPublicationMembership.mockResolvedValue({ role: "owner" });
     dbMocks.getPublicationBySlug.mockResolvedValue({ id: 12, accountId: 4, ...publication });
     dbMocks.createPublication.mockResolvedValue({ id: 12, ...publication });
   });
 
-  it("permite criar a quinta publicação", async () => {
-    dbMocks.listAccountPublications.mockResolvedValue(Array.from({ length: 4 }, (_, id) => ({ id })));
+  it("permite criar a primeira publicação", async () => {
+    dbMocks.listAccountPublications.mockResolvedValue([]);
 
     await expect(appRouter.createCaller(context).publications.create({ accountSlug: "estudio", publication })).resolves.toMatchObject({ id: 12 });
     expect(dbMocks.createPublication).toHaveBeenCalled();
   });
 
-  it("recusa uma sexta publicação", async () => {
-    dbMocks.listAccountPublications.mockResolvedValue(Array.from({ length: 5 }, (_, id) => ({ id })));
+  it("recusa uma segunda publicação", async () => {
+    dbMocks.listAccountPublications.mockResolvedValue([{ id: 1 }]);
 
-    await expect(appRouter.createCaller(context).publications.create({ accountSlug: "estudio", publication })).rejects.toThrow("limite de 5");
+    await expect(appRouter.createCaller(context).publications.create({ accountSlug: "estudio", publication })).rejects.toThrow("limite de 1");
     expect(dbMocks.createPublication).not.toHaveBeenCalled();
   });
 

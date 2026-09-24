@@ -13,7 +13,7 @@ describe("capacidades por plano", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     dbMocks.getPublicationBySlug.mockResolvedValue({ id: 9, accountId: 4, slug: "revista" });
-    dbMocks.getAccountLicense.mockResolvedValue({ accountId: 4, plan: "free", status: "active", publicationLimit: 5, seatLimit: 1 });
+    dbMocks.getAccountLicense.mockResolvedValue({ accountId: 4, plan: "free", status: "active", publicationLimit: 1, seatLimit: 1 });
   });
 
   it("resolve o plano da publicação a partir da licença da conta", async () => {

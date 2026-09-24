@@ -64,7 +64,7 @@ export const PLAN_DEFINITIONS: Record<AccountPlan, {
   seatLimit: number;
   capabilities: PlanCapabilities;
 }> = {
-  free: { name: "Grátis", publicationLimit: 5, seatLimit: 1, capabilities: FREE_CAPABILITIES },
+  free: { name: "Grátis", publicationLimit: 1, seatLimit: 1, capabilities: FREE_CAPABILITIES },
   starter: { name: "Starter", publicationLimit: 1, seatLimit: 3, capabilities: ALL_CAPABILITIES },
   studio: { name: "Studio", publicationLimit: 10, seatLimit: 10, capabilities: ALL_CAPABILITIES },
   enterprise: { name: "Enterprise", publicationLimit: 1000, seatLimit: 10000, capabilities: ALL_CAPABILITIES },

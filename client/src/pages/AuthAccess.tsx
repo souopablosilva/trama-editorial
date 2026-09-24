@@ -22,7 +22,7 @@ function authCopy(language: AppLanguage) {
     resetDocumentTitle: translate("Reset password · Trama Editorial", language),
     loginHeading: translate("Sign in to your account", language),
     createAccountHeading: translate("Create your free account", language),
-    createAccountDescription: translate("Start with up to 5 publications and explore Trama Editorial.", language),
+    createAccountDescription: translate("Start with one publication and explore Trama Editorial.", language),
     forgotPassword: translate("Forgot your password?", language),
     forgotPasswordHeading: translate("Reset your password", language),
     forgotPasswordDescription: translate("Enter your account email and we'll send you a secure link to create a new password.", language),

@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { canUsePlanCapability, getPlanDefinition } from "../shared/plans";
 
 describe("matriz de planos", () => {
-  it("mantém o plano Grátis com cinco publicações e uma proprietária", () => {
-    expect(getPlanDefinition("free")).toMatchObject({ publicationLimit: 5, seatLimit: 1 });
+  it("mantém o plano Grátis com uma publicação e uma proprietária", () => {
+    expect(getPlanDefinition("free")).toMatchObject({ publicationLimit: 1, seatLimit: 1 });
   });
 
   it("libera a operação editorial básica e bloqueia recursos avançados", () => {

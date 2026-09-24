@@ -502,6 +502,10 @@ export async function listAccountMembers(accountId: number) {
 export async function updateAccountLicense(accountId: number, input: AccountLicenseInput, actorUserId: number) {
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const definition = getPlanDefinition(input.plan);
+  const effectiveInput = input.plan === "free"
+    ? { ...input, publicationLimit: definition.publicationLimit, seatLimit: definition.seatLimit }
+    : input;
   return db.transaction(async tx => {
     const [account, publicationTotal, memberTotal] = await Promise.all([
       tx.select({ id: accounts.id }).from(accounts).where(eq(accounts.id, accountId)).limit(1),
@@ -509,11 +513,11 @@ export async function updateAccountLicense(accountId: number, input: AccountLice
       tx.select({ total: count(accountMembers.id) }).from(accountMembers).where(eq(accountMembers.accountId, accountId)),
     ]);
     if (!account[0]) throw new Error("Conta não encontrada.");
-    if (input.publicationLimit < Number(publicationTotal[0]?.total ?? 0)) throw new Error("O limite de publicações não pode ficar abaixo do portfólio atual.");
-    if (input.seatLimit < Number(memberTotal[0]?.total ?? 0)) throw new Error("O limite de assentos não pode ficar abaixo da equipe atual.");
-    await tx.insert(accountLicenses).values({ accountId, ...input }).onDuplicateKeyUpdate({ set: input });
+    if (effectiveInput.publicationLimit < Number(publicationTotal[0]?.total ?? 0)) throw new Error("O limite de publicações não pode ficar abaixo do portfólio atual.");
+    if (effectiveInput.seatLimit < Number(memberTotal[0]?.total ?? 0)) throw new Error("O limite de assentos não pode ficar abaixo da equipe atual.");
+    await tx.insert(accountLicenses).values({ accountId, ...effectiveInput }).onDuplicateKeyUpdate({ set: effectiveInput });
     const updated = await tx.select().from(accountLicenses).where(eq(accountLicenses.accountId, accountId)).limit(1);
-    await tx.insert(accountAuditEvents).values({ accountId, actorUserId, action: "account.license_update", entityType: "account_license", entityId: updated[0]?.id ?? null, summary: `Licença atualizada para o plano ${input.plan}, com ${input.publicationLimit} publicação(ões) e ${input.seatLimit} assento(s).` });
+    await tx.insert(accountAuditEvents).values({ accountId, actorUserId, action: "account.license_update", entityType: "account_license", entityId: updated[0]?.id ?? null, summary: `Licença atualizada para o plano ${effectiveInput.plan}, com ${effectiveInput.publicationLimit} publicação(ões) e ${effectiveInput.seatLimit} assento(s).` });
     return updated[0];
   });
 }
@@ -705,7 +709,7 @@ export async function createAccount(input: AccountInput, ownerUserId: number, ac
     await tx.insert(accountMembers).values({ accountId: created[0].id, userId: ownerUserId, role: "owner" });
     const plan = input.plan ?? "starter";
     const definition = getPlanDefinition(plan);
-    await tx.insert(accountLicenses).values({ accountId: created[0].id, plan, status: plan === "free" ? "active" : "trial", publicationLimit: input.publicationLimit ?? definition.publicationLimit, seatLimit: input.seatLimit ?? definition.seatLimit });
+    await tx.insert(accountLicenses).values({ accountId: created[0].id, plan, status: plan === "free" ? "active" : "trial", publicationLimit: plan === "free" ? definition.publicationLimit : input.publicationLimit ?? definition.publicationLimit, seatLimit: plan === "free" ? definition.seatLimit : input.seatLimit ?? definition.seatLimit });
     await tx.insert(routeSlugs).values({ slug: input.slug, kind: "account", accountId: created[0].id });
     await tx.insert(accountAuditEvents).values({ accountId: created[0].id, actorUserId, action: "account.create", entityType: "account", entityId: created[0].id, summary: `Conta criada com o plano ${plan}.` });
     return created[0];

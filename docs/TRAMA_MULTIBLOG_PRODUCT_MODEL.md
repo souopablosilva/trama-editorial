@@ -14,11 +14,11 @@ Uma pessoa que administra mais de uma publicação não precisa abrir outra cont
 
 A rota `/create-account` permite que qualquer pessoa crie sua própria conta. O cadastro cria uma pessoa proprietária, um portfólio e uma licença `free` ativa. O painel é liberado imediatamente para exploração, mas a publicação externa exige que a pessoa confirme o endereço de e-mail pelo link enviado após o cadastro.[1] [2]
 
-O plano **Grátis** permite até cinco publicações e uma pessoa proprietária. Ele inclui painel, criação e edição de conteúdo, publicação manual, analytics básicos, navegação, tags, trilhas e temas predefinidos. Recursos avançados continuam visíveis na interface para comunicar o potencial do produto, mas permanecem bloqueados no frontend e no backend.[1]
+O plano **Grátis** permite uma publicação e uma pessoa proprietária. Ele inclui painel, criação e edição de conteúdo, publicação manual, analytics básicos, navegação, tags, trilhas e temas predefinidos. Recursos avançados continuam visíveis na interface para comunicar o potencial do produto, mas permanecem bloqueados no frontend e no backend.[1]
 
 | Incluído no Grátis | Visível, mas bloqueado |
 | --- | --- |
-| Até 5 publicações | Agendamento |
+| 1 publicação | Agendamento |
 | 1 pessoa proprietária | Equipe e permissões adicionais |
 | Editor rico | Templates editoriais |
 | Publicação manual | Newsletter e segmentação |
