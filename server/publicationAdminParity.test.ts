@@ -73,6 +73,10 @@ const dbMocks = vi.hoisted(() => ({
   updatePublicationNavigationItems: vi.fn(),
 }));
 vi.mock("./db", () => dbMocks);
+vi.mock("./emailAbuseProtection", () => ({
+  consumeTransactionalEmailQuota: vi.fn().mockResolvedValue(true),
+  getRequestIp: vi.fn().mockReturnValue("203.0.113.10"),
+}));
 
 import { appRouter } from "./routers";
 import { NAVIGATION_ITEM_KEYS } from "../shared/navigation";

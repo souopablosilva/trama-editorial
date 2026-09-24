@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { COOKIE_NAME } from "@shared/const";
+import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { NAVIGATION_ITEM_KEYS } from "../shared/navigation";
 import { ACCOUNT_PLANS } from "../shared/plans";
@@ -151,6 +152,7 @@ import { systemRouter } from "./_core/systemRouter";
 import { adminProcedure, protectedProcedure, publicProcedure, router } from "./_core/trpc";
 import { createLocalSessionToken, hashPassword, verifyPassword } from "./localAuth";
 import { sendAccountInvitationEmail, sendEmailVerificationEmail, sendPasswordResetEmail } from "./invitationEmail";
+import { consumeTransactionalEmailQuota, getRequestIp, type TransactionalEmailAction } from "./emailAbuseProtection";
 import { assertVerifiedForPublishing, getPublicationPlanAccess, requireAccountCapability, requirePublicationCapability } from "./planAccess";
 import { storagePut } from "./storage";
 
@@ -168,6 +170,20 @@ const audienceSegmentSchema = z.object({
 const passwordSchema = z.string().min(12, "A senha precisa ter ao menos 12 caracteres.").max(256);
 const appLanguageSchema = z.enum(["pt-BR", "en-US"]).default("en-US");
 const sessionDurationMs = 14 * 24 * 60 * 60 * 1000;
+
+async function canDispatchTransactionalEmail(req: Parameters<typeof getRequestIp>[0], action: TransactionalEmailAction, recipientEmail: string) {
+  return consumeTransactionalEmailQuota({ action, recipientEmail, requestIp: getRequestIp(req) });
+}
+
+function tooManyEmailRequests(): never {
+  throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: "Muitas solicitações. Aguarde antes de tentar novamente." });
+}
+
+async function waitForPasswordResetResponseFloor(startedAt: number) {
+  const minimumDurationMs = process.env.NODE_ENV === "production" ? 800 : 0;
+  const remaining = minimumDurationMs - (Date.now() - startedAt);
+  if (remaining > 0) await new Promise(resolve => setTimeout(resolve, remaining));
+}
 
 async function deliverAccountInvitation(input: {
   account: { id: number; name: string };
@@ -413,6 +429,7 @@ export const appRouter = router({
       accountSlug: accountSlugSchema,
       language: appLanguageSchema,
     })).mutation(async ({ ctx, input }) => {
+      if (!await canDispatchTransactionalEmail(ctx.req, "signup", input.email)) tooManyEmailRequests();
       const created = await createFreeAccountSignup({ ...input, passwordHash: await hashPassword(input.password) });
       let verificationDelivery: { status: string } = { status: "failed" };
       try {
@@ -446,22 +463,29 @@ export const appRouter = router({
       return { user, accountSlug: userAccounts[0]?.account.slug ?? null };
     }),
     resendEmailVerification: protectedProcedure.input(z.object({ language: appLanguageSchema })).mutation(async ({ ctx, input }) => {
+      if (!ctx.user.email || !await canDispatchTransactionalEmail(ctx.req, "email-verification", ctx.user.email)) return { accepted: true, status: "rate_limited" } as const;
       const created = await createEmailVerificationToken(ctx.user.id, input.language);
       if (!created) return { accepted: true, status: "already_verified" } as const;
       const delivery = await deliverEmailVerification({ verification: created.verification, token: created.token, recipientEmail: created.user.email!, language: input.language });
       return { accepted: true, status: delivery.status } as const;
     }),
-    requestPasswordReset: publicProcedure.input(z.object({ email: emailSchema, language: appLanguageSchema })).mutation(async ({ input }) => {
-      const created = await createPasswordResetToken(input.email, input.language);
-      if (!created) return { accepted: true } as const;
+    requestPasswordReset: publicProcedure.input(z.object({ email: emailSchema, language: appLanguageSchema })).mutation(async ({ ctx, input }) => {
+      const startedAt = Date.now();
       try {
-        const delivery = await sendPasswordResetEmail({ resetId: created.reset.id, token: created.token, recipientEmail: created.user.email!, expiresAt: created.reset.expiresAt, language: input.language });
-        if (delivery.status === "sent") await markPasswordResetDelivered(created.reset.id, delivery.id);
-        if (delivery.status === "failed") console.error("[Auth] Password reset email failed", delivery.message);
-      } catch (error) {
-        console.error("[Auth] Password reset email delivery failed", error);
+        if (!await canDispatchTransactionalEmail(ctx.req, "password-reset", input.email)) return { accepted: true } as const;
+        const created = await createPasswordResetToken(input.email, input.language);
+        if (!created) return { accepted: true } as const;
+        try {
+          const delivery = await sendPasswordResetEmail({ resetId: created.reset.id, token: created.token, recipientEmail: created.user.email!, expiresAt: created.reset.expiresAt, language: input.language });
+          if (delivery.status === "sent") await markPasswordResetDelivered(created.reset.id, delivery.id);
+          if (delivery.status === "failed") console.error("[Auth] Password reset email failed", delivery.message);
+        } catch (error) {
+          console.error("[Auth] Password reset email delivery failed", error);
+        }
+        return { accepted: true } as const;
+      } finally {
+        await waitForPasswordResetResponseFloor(startedAt);
       }
-      return { accepted: true } as const;
     }),
     passwordReset: publicProcedure.input(z.object({ token: z.string().trim().min(32).max(256) })).query(async ({ input }) => {
       const resolved = await getPasswordResetByToken(input.token);
@@ -520,6 +544,7 @@ export const appRouter = router({
     }),
     create: adminProcedure.input(z.object({ name: z.string().trim().min(2).max(160), slug: accountSlugSchema, ownerEmail: emailSchema.optional(), plan: z.enum(ACCOUNT_PLANS).optional(), publicationLimit: z.number().int().min(1).max(1000).optional(), seatLimit: z.number().int().min(1).max(10000).optional() })).mutation(async ({ ctx, input }) => {
       const { ownerEmail, ...accountInput } = input;
+      if (ownerEmail && !await canDispatchTransactionalEmail(ctx.req, "account-invitation", ownerEmail)) tooManyEmailRequests();
       const owner = ownerEmail ? (await getUserByEmail(ownerEmail) ?? await getOrCreateLocalUser(ownerEmail)) : ctx.user;
       const account = await createAccount(accountInput, owner.id, ctx.user.id);
       const invitationDelivery = ownerEmail && !owner.passwordHash
@@ -552,6 +577,7 @@ export const appRouter = router({
       const members = await listAccountMembers(account.id);
       const memberAlreadyExists = existingUser ? members.some(({ user }) => user.id === existingUser.id) : false;
       if (!memberAlreadyExists && license && members.length >= license.seatLimit) throw new Error(`O limite de ${license.seatLimit} assento(s) desta licença foi atingido.`);
+      if ((!existingUser || !existingUser.passwordHash) && !await canDispatchTransactionalEmail(ctx.req, "account-invitation", input.email)) tooManyEmailRequests();
       const member = existingUser ?? await getOrCreateLocalUser(input.email);
       const assignment = await assignAccountMemberRole(account.id, input.email, input.role, ctx.user.id);
       const invitationDelivery = !member.passwordHash

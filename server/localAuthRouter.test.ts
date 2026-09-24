@@ -21,10 +21,12 @@ const dbMocks = vi.hoisted(() => ({
 }));
 const authMocks = vi.hoisted(() => ({ createLocalSessionToken: vi.fn(), hashPassword: vi.fn(), verifyPassword: vi.fn() }));
 const emailMocks = vi.hoisted(() => ({ sendAccountInvitationEmail: vi.fn(), sendPasswordResetEmail: vi.fn(), sendEmailVerificationEmail: vi.fn() }));
+const abuseMocks = vi.hoisted(() => ({ consumeTransactionalEmailQuota: vi.fn(), getRequestIp: vi.fn() }));
 
 vi.mock("./db", () => dbMocks);
 vi.mock("./localAuth", () => authMocks);
 vi.mock("./invitationEmail", () => emailMocks);
+vi.mock("./emailAbuseProtection", () => abuseMocks);
 
 import { appRouter } from "./routers";
 
@@ -40,6 +42,8 @@ describe("contratos de acesso local", () => {
     authMocks.verifyPassword.mockResolvedValue(true);
     authMocks.createLocalSessionToken.mockResolvedValue("local-session");
     authMocks.hashPassword.mockResolvedValue("password-hash");
+    abuseMocks.getRequestIp.mockReturnValue("203.0.113.10");
+    abuseMocks.consumeTransactionalEmailQuota.mockResolvedValue(true);
   });
 
   it("cria uma sessão local para credenciais válidas", async () => {
@@ -101,6 +105,36 @@ describe("contratos de acesso local", () => {
 
     await expect(appRouter.createCaller(ctx).auth.requestPasswordReset({ email: "nao-existe@trama.test", language: "en-US" })).resolves.toEqual({ accepted: true });
     expect(emailMocks.sendPasswordResetEmail).not.toHaveBeenCalled();
+  });
+
+  it("silencia pedidos de recuperação acima da quota sem revelar a conta", async () => {
+    abuseMocks.consumeTransactionalEmailQuota.mockResolvedValue(false);
+    const { ctx } = context();
+
+    await expect(appRouter.createCaller(ctx).auth.requestPasswordReset({ email: "pessoa@trama.test", language: "pt-BR" })).resolves.toEqual({ accepted: true });
+
+    expect(dbMocks.createPasswordResetToken).not.toHaveBeenCalled();
+    expect(emailMocks.sendPasswordResetEmail).not.toHaveBeenCalled();
+  });
+
+  it("recusa cadastro acima da quota antes de criar a conta ou enviar e-mail", async () => {
+    abuseMocks.consumeTransactionalEmailQuota.mockResolvedValue(false);
+    const { ctx } = context();
+
+    await expect(appRouter.createCaller(ctx).auth.signup({ name: "Pessoa", email: "pessoa@trama.test", password: "uma-senha-local-segura", accountName: "Meu estúdio", accountSlug: "meu-estudio", language: "pt-BR" })).rejects.toMatchObject({ code: "TOO_MANY_REQUESTS" });
+
+    expect(dbMocks.createFreeAccountSignup).not.toHaveBeenCalled();
+    expect(emailMocks.sendEmailVerificationEmail).not.toHaveBeenCalled();
+  });
+
+  it("não gera um novo token ao limitar o reenvio de verificação", async () => {
+    abuseMocks.consumeTransactionalEmailQuota.mockResolvedValue(false);
+    const { ctx } = context(activeUser);
+
+    await expect(appRouter.createCaller(ctx).auth.resendEmailVerification({ language: "pt-BR" })).resolves.toEqual({ accepted: true, status: "rate_limited" });
+
+    expect(dbMocks.createEmailVerificationToken).not.toHaveBeenCalled();
+    expect(emailMocks.sendEmailVerificationEmail).not.toHaveBeenCalled();
   });
 
   it("troca a senha pelo token e inicia uma nova sessão", async () => {

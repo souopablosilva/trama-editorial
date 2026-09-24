@@ -63,6 +63,11 @@ async function startServer() {
     console.error("[bootstrap] Managed publication or local admin bootstrap failed", error);
   }
   const app = express();
+  app.set("trust proxy", 1);
+  app.use((_req, res, next) => {
+    res.setHeader("Referrer-Policy", "no-referrer");
+    next();
+  });
   const server = createServer(app);
   // Configure body parser with larger size limit for file uploads
   app.use(express.json({ limit: "50mb" }));

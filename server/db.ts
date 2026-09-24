@@ -18,6 +18,7 @@ import {
   accounts,
   editorialNotes,
   editorialReviews,
+  emailRateLimitBuckets,
   emailVerificationTokens,
   ContentItem,
   InsertUser,
@@ -62,6 +63,65 @@ export async function getDb() {
     }
   }
   return _db;
+}
+
+export async function consumeEmailRateLimitBucket(input: {
+  action: string;
+  scope: string;
+  windowStartedAt: Date;
+  expiresAt: Date;
+  limit: number;
+}) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  if (!Number.isInteger(input.limit) || input.limit < 1) throw new Error("Limite de e-mail inválido.");
+  return db.transaction(async tx => {
+    await tx.insert(emailRateLimitBuckets).values({
+      action: input.action,
+      scope: input.scope,
+      windowStartedAt: input.windowStartedAt,
+      requestCount: 0,
+      expiresAt: input.expiresAt,
+    }).onDuplicateKeyUpdate({ set: { expiresAt: sql`${emailRateLimitBuckets.expiresAt}` } });
+    const result = await tx.update(emailRateLimitBuckets).set({
+      requestCount: sql`${emailRateLimitBuckets.requestCount} + 1`,
+      expiresAt: input.expiresAt,
+    }).where(and(
+      eq(emailRateLimitBuckets.action, input.action),
+      eq(emailRateLimitBuckets.scope, input.scope),
+      eq(emailRateLimitBuckets.windowStartedAt, input.windowStartedAt),
+      sql`${emailRateLimitBuckets.requestCount} < ${input.limit}`,
+    ));
+    const packet = Array.isArray(result) ? result[0] : result;
+    return Number((packet as { affectedRows?: number }).affectedRows ?? 0) > 0;
+  });
+}
+
+export async function isEmailRateLimitBucketAvailable(input: {
+  action: string;
+  scope: string;
+  windowStartedAt: Date;
+  limit: number;
+}) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const row = (await db.select({ requestCount: emailRateLimitBuckets.requestCount })
+    .from(emailRateLimitBuckets)
+    .where(and(
+      eq(emailRateLimitBuckets.action, input.action),
+      eq(emailRateLimitBuckets.scope, input.scope),
+      eq(emailRateLimitBuckets.windowStartedAt, input.windowStartedAt),
+    ))
+    .limit(1))[0];
+  return Number(row?.requestCount ?? 0) < input.limit;
+}
+
+export async function deleteExpiredEmailRateLimitBuckets(now = new Date()) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const result = await db.delete(emailRateLimitBuckets).where(lte(emailRateLimitBuckets.expiresAt, now));
+  const packet = Array.isArray(result) ? result[0] : result;
+  return Number((packet as { affectedRows?: number }).affectedRows ?? 0);
 }
 
 export async function upsertUser(user: InsertUser): Promise<void> {

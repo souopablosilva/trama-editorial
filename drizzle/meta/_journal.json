@@ -274,6 +274,13 @@
       "when": 1790251268323,
       "tag": "0038_large_rafael_vega",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "5",
+      "when": 1790271801614,
+      "tag": "0039_talented_virginia_dare",
+      "breakpoints": true
     }
   ]
 }

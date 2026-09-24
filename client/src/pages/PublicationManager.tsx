@@ -52,7 +52,7 @@ export function PublicationWorkspace() {
   const tags = trpc.publications.tags.useQuery({ publicationSlug: scopedPublicationSlug }, { enabled: Boolean(scopedPublicationSlug && canManage) });
   const paths = trpc.publications.adminLearningPaths.useQuery({ publicationSlug: scopedPublicationSlug }, { enabled: Boolean(scopedPublicationSlug && canManage) });
   const audience = trpc.publications.adminAudience.useQuery({ publicationSlug: scopedPublicationSlug }, { enabled: Boolean(scopedPublicationSlug && canManage && planAccess.data?.capabilities.newsletter) });
-  const resendVerification = trpc.auth.resendEmailVerification.useMutation({ onSuccess: () => toast.success(t("Verificação enviada.")), onError: error => toast.error(error.message) });
+  const resendVerification = trpc.auth.resendEmailVerification.useMutation({ onSuccess: result => result.status === "rate_limited" ? toast.message(t("Aguarde antes de solicitar um novo e-mail.")) : toast.success(t("Verificação enviada.")), onError: error => toast.error(error.message) });
   if (loading) return <div className="min-h-screen bg-[#F3F5F7]" />;
   if (!isAuthenticated) return <AuthGate returnTo={workspaceRoot} />;
   if (detail.isLoading) return <div className="min-h-screen bg-[#F3F5F7]" />;

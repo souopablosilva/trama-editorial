@@ -89,6 +89,21 @@ export const emailVerificationTokens = mysqlTable("emailVerificationTokens", {
   createdAt: timestamp("createdAt").defaultNow().notNull(),
 }, (table) => [index("email_verification_tokens_user_idx").on(table.userId), index("email_verification_tokens_expires_idx").on(table.expiresAt)]);
 
+/** Fixed-window quotas for transactional email triggers. Scope values are salted hashes, never raw emails or IP addresses. */
+export const emailRateLimitBuckets = mysqlTable("emailRateLimitBuckets", {
+  id: int("id").autoincrement().primaryKey(),
+  action: varchar("action", { length: 80 }).notNull(),
+  scope: varchar("scope", { length: 128 }).notNull(),
+  windowStartedAt: timestamp("windowStartedAt").notNull(),
+  requestCount: int("requestCount").default(1).notNull(),
+  expiresAt: timestamp("expiresAt").notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, (table) => [
+  uniqueIndex("email_rate_limit_action_scope_window_unique").on(table.action, table.scope, table.windowStartedAt),
+  index("email_rate_limit_expires_idx").on(table.expiresAt),
+]);
+
 /** One administrative license per account. Payment providers can update it later without changing editorial ownership. */
 export const accountLicenses = mysqlTable("accountLicenses", {
   id: int("id").autoincrement().primaryKey(),
