@@ -10,13 +10,12 @@ export default function PublicationHealth() {
   const [, params] = useRoute("/p/:publicationSlug/admin/saude");
   const [, setLocation] = useLocation();
   const publicationSlug = params?.publicationSlug ?? "";
-  const { user, loading, isAuthenticated } = useAuth();
-  const canManage = Boolean(isAuthenticated && user?.role === "admin");
+  const { loading, isAuthenticated } = useAuth();
+  const canManage = Boolean(isAuthenticated);
   const publication = trpc.publications.getBySlug.useQuery({ slug: publicationSlug }, { enabled: Boolean(publicationSlug) });
   const health = trpc.publications.healthSummary.useQuery({ publicationSlug }, { enabled: Boolean(publicationSlug && canManage) });
   if (loading) return <div className="min-h-screen bg-[#F3F5F7]" />;
   if (!isAuthenticated) return <Gate title={t("Entre para ver os sinais do blog.")} description={t("Cada sinal é calculado apenas com dados da publicação atual.")} action={() => startLogin(`/p/${publicationSlug}/admin/saude`)} />;
-  if (!canManage) return <Gate title={t("Acesso restrito")} description={t("Esta tela exige uma conta administradora do Trama.")} />;
   const data = health.data;
   return <div className="min-h-screen bg-[#F3F5F7] text-[#152133]"><div className="flex">
     {publication.data && <WorkspaceSidebar publication={publication.data} active="Operação" />}

@@ -77,11 +77,23 @@ export const passwordResetTokens = mysqlTable("passwordResetTokens", {
   createdAt: timestamp("createdAt").defaultNow().notNull(),
 }, (table) => [index("password_reset_tokens_user_idx").on(table.userId), index("password_reset_tokens_expires_idx").on(table.expiresAt)]);
 
+/** Verificação do e-mail de cadastros abertos, com token opaco armazenado somente como hash. */
+export const emailVerificationTokens = mysqlTable("emailVerificationTokens", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull(),
+  tokenHash: varchar("tokenHash", { length: 128 }).notNull().unique(),
+  language: varchar("language", { length: 10 }).default("en-US").notNull(),
+  expiresAt: timestamp("expiresAt").notNull(),
+  usedAt: timestamp("usedAt"),
+  emailDeliveryId: varchar("emailDeliveryId", { length: 160 }),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, (table) => [index("email_verification_tokens_user_idx").on(table.userId), index("email_verification_tokens_expires_idx").on(table.expiresAt)]);
+
 /** One administrative license per account. Payment providers can update it later without changing editorial ownership. */
 export const accountLicenses = mysqlTable("accountLicenses", {
   id: int("id").autoincrement().primaryKey(),
   accountId: int("accountId").notNull(),
-  plan: mysqlEnum("plan", ["starter", "studio", "enterprise"]).default("starter").notNull(),
+  plan: mysqlEnum("plan", ["free", "starter", "studio", "enterprise"]).default("starter").notNull(),
   status: mysqlEnum("status", ["trial", "active", "past_due", "suspended", "canceled"]).default("trial").notNull(),
   publicationLimit: int("publicationLimit").default(1).notNull(),
   seatLimit: int("seatLimit").default(3).notNull(),

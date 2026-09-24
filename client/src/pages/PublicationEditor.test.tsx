@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   createTemplate: vi.fn(),
   invalidate: vi.fn(),
   templates: { data: [] as any[] },
+  planAccess: { data: { plan: "studio", emailVerified: true, capabilities: { scheduling: true, team: true, templates: true, newsletter: true, customDomain: true, customTheme: true, advancedAnalytics: true, proAccess: true, integrations: true, portability: true, advancedOperations: true, editorialGovernance: true } } as any },
 }));
 
 vi.mock("@/lib/trpc", () => ({
@@ -17,6 +18,7 @@ vi.mock("@/lib/trpc", () => ({
     useUtils: () => ({ publications: { adminContent: { invalidate: mocks.invalidate }, templates: { invalidate: mocks.invalidate } } }),
     publications: {
       getBySlug: { useQuery: () => ({ data: { id: 1, name: "Tutoriais de IA" } }) },
+      planAccess: { useQuery: () => mocks.planAccess },
       tags: { useQuery: () => ({ data: [] }) },
       contentForAdmin: { useQuery: () => ({ data: undefined }) },
       templates: { useQuery: () => mocks.templates },
@@ -40,6 +42,7 @@ describe("PublicationEditor", () => {
     window.history.pushState({}, "", "/p/tutoriais-de-ia/admin/editor");
     window.localStorage.clear();
     mocks.templates = { data: [] };
+    mocks.planAccess = { data: { plan: "studio", emailVerified: true, capabilities: { scheduling: true, team: true, templates: true, newsletter: true, customDomain: true, customTheme: true, advancedAnalytics: true, proAccess: true, integrations: true, portability: true, advancedOperations: true, editorialGovernance: true } } };
   });
 
   it("abre a prévia por ação declarativa e persiste o rascunho contextual", async () => {
@@ -94,6 +97,18 @@ describe("PublicationEditor", () => {
     expect(scheduleStatus).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByTestId("editor-header-submit")).toHaveTextContent("Agendar");
     expect(screen.getByLabelText("Publicar em")).toHaveAttribute("type", "datetime-local");
+  });
+
+  it("mantém recursos avançados visíveis e bloqueados no plano Grátis", () => {
+    mocks.planAccess = { data: { plan: "free", emailVerified: false, capabilities: { scheduling: false, team: false, templates: false, newsletter: false, customDomain: false, customTheme: false, advancedAnalytics: false, proAccess: false, integrations: false, portability: false, advancedOperations: false, editorialGovernance: false } } };
+    render(<PublicationEditor />);
+
+    const statusControls = within(screen.getByRole("group", { name: "Status editorial" }));
+    expect(statusControls.getByRole("button", { name: /Agendar/ })).toBeDisabled();
+    expect(statusControls.getByRole("button", { name: "Publicar" })).toBeDisabled();
+    expect(screen.getByRole("option", { name: /Leitores Pro/ })).toBeDisabled();
+    expect(screen.getByText("Templates")).toBeInTheDocument();
+    expect(screen.getAllByText("Disponível em um plano futuro").length).toBeGreaterThan(0);
   });
 
   it("exibe uma prévia social a partir dos metadados preenchidos", async () => {

@@ -5,7 +5,7 @@ import { type FormEvent } from "react";
 import { toast } from "sonner";
 
 type License = {
-  plan: "starter" | "studio" | "enterprise";
+  plan: "free" | "starter" | "studio" | "enterprise";
   status: "trial" | "active" | "past_due" | "suspended" | "canceled";
   publicationLimit: number;
   seatLimit: number;
@@ -61,7 +61,7 @@ export function AccountGovernance({
     updateLicense.mutate({
       accountSlug,
       license: {
-        plan: data.get("plan") as "starter" | "studio" | "enterprise",
+        plan: data.get("plan") as "free" | "starter" | "studio" | "enterprise",
         status: data.get("status") as "trial" | "active" | "past_due" | "suspended" | "canceled",
         publicationLimit: Number(data.get("publicationLimit")),
         seatLimit: Number(data.get("seatLimit")),
@@ -94,6 +94,7 @@ export function AccountGovernance({
             <label className="text-sm font-semibold">
               Plano
               <select name="plan" defaultValue={license.plan} disabled={!canManageLicense} className="mt-2 w-full rounded-xl border border-[#152133]/12 bg-[#F3F5F7] px-3 py-3 font-normal outline-none focus:border-[#277E76] disabled:opacity-60">
+                <option value="free">{t("Grátis")}</option>
                 <option value="starter">Starter</option>
                 <option value="studio">Studio</option>
                 <option value="enterprise">Enterprise</option>
@@ -164,7 +165,7 @@ export function AccountGovernance({
             </button>
           </form>
         ) : null}
-        {seatLimitReached ? <p className="mt-3 text-xs leading-5 text-[#9A6318]">{t("O limite de assentos da licença foi atingido. A operação do Trama pode ajustar o plano ou a capacidade.")}</p> : null}
+        {seatLimitReached ? <p className="mt-3 text-xs leading-5 text-[#9A6318]">{license?.plan === "free" ? t("O plano Grátis permite uma pessoa proprietária. Recursos de equipe ficam disponíveis em planos futuros.") : t("O limite de assentos da licença foi atingido. A operação do Trama pode ajustar o plano ou a capacidade.")}</p> : null}
       </article>
 
       <article className="rounded-[28px] border border-[#152133]/10 bg-white p-6 xl:col-span-2">

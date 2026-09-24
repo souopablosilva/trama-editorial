@@ -52,8 +52,8 @@ export default function PublicationPathsAdmin() {
   const [, params] = useRoute("/p/:publicationSlug/admin/trilhas");
   const [, setLocation] = useLocation();
   const publicationSlug = params?.publicationSlug ?? "";
-  const { user, loading, isAuthenticated } = useAuth();
-  const canManage = Boolean(isAuthenticated && user?.role === "admin");
+  const { loading, isAuthenticated } = useAuth();
+  const canManage = Boolean(isAuthenticated);
   const utils = trpc.useUtils();
   const publication = trpc.publications.getBySlug.useQuery({ slug: publicationSlug }, { enabled: Boolean(publicationSlug) });
   const paths = trpc.publications.adminLearningPaths.useQuery({ publicationSlug }, { enabled: Boolean(publicationSlug && canManage) });
@@ -165,7 +165,6 @@ export default function PublicationPathsAdmin() {
       onLogin={() => startLogin(`/p/${publicationSlug}/admin/trilhas`)}
     />;
   }
-  if (!canManage) return <PathsGate title={t("Acesso restrito")} description={t("Esta área exige uma conta administradora do Trama.")} />;
   if (publication.isLoading) return <div className="min-h-screen bg-[#F3F5F7]" />;
   if (!publication.data) {
     return <div className="grid min-h-screen place-items-center bg-[#F3F5F7] p-6 text-[#152133]"><div className="rounded-[28px] bg-white p-8 text-center shadow-sm"><h1 className="font-display text-3xl font-bold">{t("Publicação não encontrada")}</h1><button onClick={() => setLocation("/admin")} className="mt-5 rounded-xl bg-[#277E76] px-5 py-3 font-semibold text-white">{t("Voltar às publicações")}</button></div></div>;

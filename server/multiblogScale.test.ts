@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 const dbMocks = vi.hoisted(() => ({
   createAccount: vi.fn(),
   getAccountBySlug: vi.fn(),
+  getAccountLicense: vi.fn(),
   getAccountMembership: vi.fn(),
   listAccountPublications: vi.fn(),
   listAccountsForUser: vi.fn(),
@@ -98,6 +99,7 @@ describe("invariantes de escala multiblog", () => {
     const publications = Array.from({ length: 120 }, (_, index) => ({ id: index + 1, slug: `tenant-${index + 1}` }));
     dbMocks.getPublicationBySlug.mockImplementation(async (slug: string) => publications.find((publication) => publication.slug === slug));
     dbMocks.getPublicationMembership.mockResolvedValue({ role: "owner" });
+    dbMocks.getAccountLicense.mockResolvedValue({ plan: "studio", status: "active", publicationLimit: 10, seatLimit: 10 });
     dbMocks.createPublicationContentItem.mockImplementation(async (publicationId: number, userId: number, input: Record<string, unknown>) => ({ id: publicationId * 10000, publicationId, authorUserId: userId, ...input }));
     dbMocks.getPublicationContentForAdmin.mockImplementation(async (publicationId: number, contentId: number) => ({ id: contentId, publicationId, type: "guide", status: "draft", title: `Conteúdo ${publicationId}`, slug: `conteudo-${publicationId}`, summary: "Resumo editorial contextual.", body: "Corpo editorial contextual.", richContent: "", category: "Geral", tools: "", tags: "", level: "Iniciante", duration: "5 min", artifact: "Leitura", promptContent: "", skillContent: "", toolOptions: "", qaChecklist: "", featured: false, accessLevel: "public" }));
     dbMocks.createContentRevision.mockResolvedValue(undefined);

@@ -2,14 +2,17 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { PLAN_DEFINITIONS } from "@shared/plans";
 
 const publication = { id: 1, slug: "tutoriais-de-ia", name: "Tutoriais de IA", description: "IA que vira trabalho feito." };
 const auth = { loading: false, isAuthenticated: true, user: { role: "admin" } as { role: string } | null };
 
 vi.mock("@/lib/trpc", () => ({
   trpc: {
+    auth: { resendEmailVerification: { useMutation: () => ({ mutate: vi.fn(), isPending: false }) } },
     publications: {
       getBySlug: { useQuery: () => ({ data: publication, isLoading: false }) },
+      planAccess: { useQuery: () => ({ data: { plan: "studio", emailVerified: true, capabilities: { scheduling: true, team: true, templates: true, newsletter: true, customDomain: true, customTheme: true, advancedAnalytics: true, proAccess: true, integrations: true, portability: true, advancedOperations: true, editorialGovernance: true } } }) },
       adminContent: { useQuery: () => ({ data: Array.from({ length: 203 }, (_, id) => ({ id })) }) },
       tags: { useQuery: () => ({ data: Array.from({ length: 433 }, (_, id) => ({ id })) }) },
       adminLearningPaths: { useQuery: () => ({ data: [] }) },
@@ -73,5 +76,13 @@ describe("PublicationWorkspace", () => {
       await user.click(screen.getByRole("button", { name: label }));
       expect(window.location.pathname).toBe(destination);
     }
+  });
+
+  it("mantém recursos avançados visíveis e marcados como bloqueados no Grátis", () => {
+    render(<WorkspaceSidebar publication={publication} capabilities={PLAN_DEFINITIONS.free.capabilities} />);
+
+    expect(screen.getByRole("button", { name: "Agenda" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Templates" })).toBeInTheDocument();
+    expect(screen.getAllByTitle("Bloqueado no Grátis").length).toBeGreaterThan(0);
   });
 });

@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   invalidate: vi.fn(),
   update: vi.fn(),
+  capabilities: { customDomain: true, customTheme: true },
   publication: { id: 1, slug: "tutoriais-de-ia", name: "Tutoriais de IA", description: "IA que vira trabalho feito.", logoUrl: null, coverImageUrl: null, customDomain: "tutoriaisdeia.com.br", theme: null },
 }));
 
@@ -14,6 +15,7 @@ vi.mock("@/lib/trpc", () => ({
     useUtils: () => ({ publications: { getBySlug: { invalidate: mocks.invalidate } } }),
     publications: {
       getBySlug: { useQuery: () => ({ data: mocks.publication, isLoading: false }) },
+      planAccess: { useQuery: () => ({ data: { capabilities: mocks.capabilities } }) },
       update: { useMutation: () => ({ mutate: mocks.update, isPending: false }) },
     },
   },
@@ -22,7 +24,7 @@ vi.mock("@/lib/trpc", () => ({
 import PublicationSettings from "./PublicationSettings";
 
 describe("PublicationSettings", () => {
-  beforeEach(() => { vi.clearAllMocks(); window.history.pushState({}, "", "/p/tutoriais-de-ia/admin/configuracoes"); });
+  beforeEach(() => { vi.clearAllMocks(); mocks.capabilities = { customDomain: true, customTheme: true }; window.history.pushState({}, "", "/p/tutoriais-de-ia/admin/configuracoes"); });
 
   it("exibe o domínio personalizado persistido somente na configuração da publicação", () => {
     render(<PublicationSettings />);
@@ -44,5 +46,14 @@ describe("PublicationSettings", () => {
       preset: "custom",
       colors: { background: "#123456", foreground: "#172126", accent: "#006D77" },
     });
+  });
+
+  it("mantém domínio e tema customizado visíveis, porém bloqueados no Grátis", () => {
+    mocks.capabilities = { customDomain: false, customTheme: false };
+    render(<PublicationSettings />);
+
+    expect(screen.getByDisplayValue("tutoriaisdeia.com.br")).toBeDisabled();
+    expect(screen.getByRole("option", { name: /customizado/i })).toBeDisabled();
+    expect(screen.getAllByText("Bloqueado no Grátis").length).toBeGreaterThanOrEqual(1);
   });
 });

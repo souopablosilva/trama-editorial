@@ -151,9 +151,9 @@ export default function AccountWorkspace({ accountSlug }: { accountSlug: string 
         <div className="mx-auto flex h-[78px] max-w-7xl items-center justify-between px-5 sm:px-8">
           <button onClick={() => setLocation("/")} className="inline-flex items-center gap-2 text-sm font-semibold text-[#425057]">
             <ArrowLeft size={16} /> {t("Trama Editorial")}</button>
-          <span className="rounded-full bg-[#E6F6F1] px-3 py-1.5 font-mono-brand text-[9px] font-bold uppercase tracking-[.12em] text-[#277E76]">
+          <div className="flex items-center gap-2"><span className="rounded-full bg-[#FFF1D7] px-3 py-1.5 font-mono-brand text-[9px] font-bold uppercase tracking-[.12em] text-[#9A6318]">{license?.plan === "free" ? t("Plano Grátis") : license?.plan}</span><span className="rounded-full bg-[#E6F6F1] px-3 py-1.5 font-mono-brand text-[9px] font-bold uppercase tracking-[.12em] text-[#277E76]">
             {t("Conta ·")}{role || "plataforma"}
-          </span>
+          </span></div>
         </div>
       </header>
 
@@ -186,7 +186,7 @@ export default function AccountWorkspace({ accountSlug }: { accountSlug: string 
           <div className="flex items-end justify-between">
             <div>
               <div className="font-mono-brand text-[10px] uppercase tracking-[.14em] text-[#617084]">{t("Publicações")}</div>
-              <h2 className="mt-1 font-display text-3xl font-bold tracking-[-.06em]">{t("Escolha um contexto editorial")}</h2>
+              <h2 className="mt-1 font-display text-3xl font-bold tracking-[-.06em]">{publications.length ? t("Escolha um contexto editorial") : t("Crie sua primeira publicação")}</h2>
             </div>
           </div>
           <div className="mt-5 grid gap-4 md:grid-cols-2">

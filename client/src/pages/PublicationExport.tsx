@@ -12,8 +12,8 @@ export default function PublicationExport() {
   const [, params] = useRoute("/p/:publicationSlug/admin/exportar");
   const [, setLocation] = useLocation();
   const publicationSlug = params?.publicationSlug ?? "";
-  const { user, loading, isAuthenticated } = useAuth();
-  const canManage = Boolean(isAuthenticated && user?.role === "admin");
+  const { loading, isAuthenticated } = useAuth();
+  const canManage = Boolean(isAuthenticated);
   const publication = trpc.publications.getBySlug.useQuery({ slug: publicationSlug }, { enabled: Boolean(publicationSlug) });
   const exportQuery = trpc.publications.exportEditorialData.useQuery({ publicationSlug }, { enabled: false });
   const [packageJson, setPackageJson] = useState("");
@@ -45,7 +45,6 @@ export default function PublicationExport() {
 
   if (loading) return <div className="min-h-screen bg-[#F3F5F7]" />;
   if (!isAuthenticated) return <Gate title={t("Entre para mover o acervo editorial.")} description={t("O pacote pertence à publicação atual e requer permissão administrativa.")} loginPath={`/p/${publicationSlug}/admin/exportar`} />;
-  if (!canManage) return <Gate title={t("Acesso restrito")} description={t("Esta operação exige uma conta administradora do Trama.")} />;
   if (publication.isLoading) return <div className="min-h-screen bg-[#F3F5F7]" />;
   if (!publication.data) return <div className="grid min-h-screen place-items-center bg-[#F3F5F7] p-6"><div className="rounded-[28px] bg-white p-8 text-center"><h1 className="font-display text-3xl font-bold text-[#152133]">{t("Publicação não encontrada")}</h1><button onClick={() => setLocation("/admin")} className="mt-5 rounded-xl bg-[#277E76] px-5 py-3 text-sm font-semibold text-white">{t("Voltar ao portfólio")}</button></div></div>;
   const conflicts = preview.data?.conflicts.length ?? 0;

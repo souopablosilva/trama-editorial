@@ -12,8 +12,8 @@ export default function PublicationAccess() {
   const [, params] = useRoute("/p/:publicationSlug/admin/acesso");
   const [, setLocation] = useLocation();
   const publicationSlug = params?.publicationSlug ?? "";
-  const { user, loading, isAuthenticated } = useAuth();
-  const canManage = Boolean(isAuthenticated && user?.role === "admin");
+  const { loading, isAuthenticated } = useAuth();
+  const canManage = Boolean(isAuthenticated);
   const publication = trpc.publications.getBySlug.useQuery({ slug: publicationSlug }, { enabled: Boolean(publicationSlug) });
   const entitlements = trpc.publications.readerEntitlements.useQuery({ publicationSlug }, { enabled: Boolean(publicationSlug && canManage) });
   const utils = trpc.useUtils();
@@ -28,7 +28,6 @@ export default function PublicationAccess() {
 
   if (loading) return <div className="min-h-screen bg-[#F3F5F7]" />;
   if (!isAuthenticated) return <Gate title={t("Entre para gerenciar acessos.")} description={t("Cada entitlement pertence exclusivamente à publicação selecionada.")} onLogin={() => startLogin(`/p/${publicationSlug}/admin/acesso`)} />;
-  if (!canManage) return <Gate title={t("Acesso restrito")} description={t("Esta operação exige uma conta administradora do Trama.")} />;
   if (publication.isLoading) return <div className="min-h-screen bg-[#F3F5F7]" />;
   if (!publication.data) return <div className="grid min-h-screen place-items-center bg-[#F3F5F7] p-6"><div className="rounded-[28px] bg-white p-8 text-center"><h1 className="font-display text-3xl font-bold text-[#152133]">{t("Publicação não encontrada")}</h1><button onClick={() => setLocation("/admin")} className="mt-5 rounded-xl bg-[#277E76] px-5 py-3 text-sm font-semibold text-white">{t("Voltar ao portfólio")}</button></div></div>;
   const activeEntitlements = entitlements.data?.filter(({ entitlement }) => entitlement.status === "active").length ?? 0;

@@ -16,9 +16,9 @@ export default function PublicationAudience() {
   const [, params] = useRoute("/p/:publicationSlug/admin/audiencia");
   const [, setLocation] = useLocation();
   const utils = trpc.useUtils();
-  const { user, loading: authLoading, isAuthenticated } = useAuth();
+  const { loading: authLoading, isAuthenticated } = useAuth();
   const publicationSlug = params?.publicationSlug ?? "";
-  const canManage = Boolean(isAuthenticated && user?.role === "admin");
+  const canManage = Boolean(isAuthenticated);
   const publication = trpc.publications.getBySlug.useQuery({ slug: publicationSlug }, { enabled: Boolean(publicationSlug) });
   const audience = trpc.publications.adminAudience.useQuery({ publicationSlug }, { enabled: Boolean(publicationSlug && canManage) });
   const campaigns = trpc.publications.newsletterCampaigns.useQuery({ publicationSlug }, { enabled: Boolean(publicationSlug && canManage) });
@@ -71,8 +71,6 @@ export default function PublicationAudience() {
 
   if (authLoading) return <div className="min-h-screen bg-[#FFF9ED]" />;
   if (!isAuthenticated) return <div className="grid min-h-screen place-items-center bg-[#172126] p-5 text-white"><div className="max-w-md rounded-[28px] border border-white/15 bg-white/[0.06] p-8"><div className="font-mono-brand text-[10px] uppercase tracking-[.14em] text-[#D7F052]">{t("Audiência")}</div><h1 className="font-display mt-3 text-4xl font-bold tracking-[-0.06em]">{t("Entre para administrar a audiência.")}</h1><p className="mt-3 leading-7 text-[#C9DDDA]">{t("Segmentos e preferências pertencem exclusivamente ao blog selecionado.")}</p><button onClick={() => startLogin(`/p/${publicationSlug}/admin/audiencia`)} className="mt-6 rounded-full bg-[#C64C31] px-5 py-3 font-semibold text-white">Entrar</button></div></div>;
-  if (user?.role !== "admin") return <div className="grid min-h-screen place-items-center bg-[#172126] p-5 text-white"><div className="max-w-md rounded-[28px] border border-white/15 bg-white/[0.06] p-8"><h1 className="font-display text-4xl font-bold tracking-[-0.06em]">{t("Acesso restrito")}</h1><p className="mt-3 leading-7 text-[#C9DDDA]">{t("Esta área exige uma conta administradora do Trama.")}</p><button onClick={() => setLocation(`/p/${publicationSlug}`)} className="mt-6 rounded-full bg-[#C64C31] px-5 py-3 font-semibold text-white">{t("Voltar à publicação")}</button></div></div>;
-
   return <div className="min-h-screen bg-[#F3F5F7] text-[#152133]"><div className="flex">
     <WorkspaceSidebar publication={publication.data ?? { name: "Publicação", slug: publicationSlug }} active="Audiência" />
     <div className="min-w-0 flex-1"><header className="flex min-h-[76px] items-center justify-between border-b border-[#152133]/10 bg-white px-5 sm:px-8"><div><div className="font-mono-brand text-[10px] uppercase tracking-[.13em] text-[#277E76]">{t("Audiência da publicação")}</div><h1 className="font-display text-xl font-bold">{publication.data?.name ?? "Publicação"}</h1></div><button onClick={() => setLocation(`/p/${publicationSlug}/admin`)} className="inline-flex items-center gap-2 rounded-xl border border-[#152133]/15 px-4 py-2 text-sm font-semibold"><ArrowLeft size={15} /> {t("Visão geral")}</button></header>

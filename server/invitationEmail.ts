@@ -26,7 +26,7 @@ export async function sendAccountInvitationEmail(input: {
   if (!ENV.resendApiKey || !from || !ENV.appUrl) return { status: "not_configured" };
   if (ENV.resendTestMode && normalizeEmail(input.recipientEmail) !== ENV.resendTestRecipientEmail) return { status: "test_recipient_required" };
 
-  const acceptUrl = new URL("/create-account", ENV.appUrl);
+  const acceptUrl = new URL("/accept-invitation", ENV.appUrl);
   acceptUrl.searchParams.set("token", input.token);
   const accountName = escapeHtml(input.accountName);
   const expiresAt = new Intl.DateTimeFormat("pt-BR", { dateStyle: "long", timeStyle: "short", timeZone: "UTC" }).format(input.expiresAt);
@@ -84,6 +84,52 @@ export async function sendPasswordResetEmail(input: {
     text: content.text,
     headers: { "Idempotency-Key": `password-reset/${input.resetId}` },
     tags: [{ name: "category", value: "password-reset" }, { name: "reset_id", value: String(input.resetId) }],
+  });
+  if (result.error) return { status: "failed", message: result.error.message };
+  if (!result.data?.id) return { status: "failed", message: "A Resend não retornou o identificador de entrega." };
+  return { status: "sent", id: result.data.id };
+}
+
+export async function sendEmailVerificationEmail(input: {
+  verificationId: number;
+  token: string;
+  recipientEmail: string;
+  expiresAt: Date;
+  language: EmailLanguage;
+}): Promise<InvitationDelivery> {
+  const from = ENV.resendTestMode ? "onboarding@resend.dev" : ENV.resendFromEmail;
+  if (!ENV.resendApiKey || !from || !ENV.appUrl) return { status: "not_configured" };
+  if (ENV.resendTestMode && normalizeEmail(input.recipientEmail) !== ENV.resendTestRecipientEmail) return { status: "test_recipient_required" };
+
+  const isPortuguese = input.language === "pt-BR";
+  const verifyUrl = new URL("/verify-email", ENV.appUrl);
+  verifyUrl.searchParams.set("token", input.token);
+  const expiresAt = new Intl.DateTimeFormat(isPortuguese ? "pt-BR" : "en-US", { dateStyle: "long", timeStyle: "short", timeZone: "UTC" }).format(input.expiresAt);
+  const content = isPortuguese
+    ? {
+        subject: "Confirme seu e-mail · Trama Editorial",
+        heading: "Confirme seu e-mail.",
+        body: `Seu portfólio gratuito já foi criado. Confirme este endereço para publicar conteúdo externamente. Este link é de uso único e expira em ${expiresAt} UTC.`,
+        action: "Confirmar e-mail",
+        ignore: "Se você não criou esta conta, pode ignorar esta mensagem.",
+        text: `Confirme seu e-mail do Trama Editorial em ${verifyUrl}. Este link expira em ${expiresAt} UTC.`,
+      }
+    : {
+        subject: "Verify your email · Trama Editorial",
+        heading: "Verify your email.",
+        body: `Your free portfolio is ready. Verify this address before publishing content externally. This one-time link expires on ${expiresAt} UTC.`,
+        action: "Verify email",
+        ignore: "If you did not create this account, you can ignore this message.",
+        text: `Verify your Trama Editorial email at ${verifyUrl}. This link expires on ${expiresAt} UTC.`,
+      };
+  const result = await new Resend(ENV.resendApiKey).emails.send({
+    from,
+    to: input.recipientEmail,
+    subject: content.subject,
+    html: `<main style="font-family:Arial,sans-serif;color:#152133;max-width:560px;margin:0 auto"><p style="font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:#277E76">Trama Editorial</p><h1>${content.heading}</h1><p>${content.body}</p><p><a href="${escapeHtml(verifyUrl.toString())}" style="display:inline-block;background:#277E76;color:#fff;padding:14px 20px;border-radius:8px;text-decoration:none;font-weight:700">${content.action}</a></p><p>${content.ignore}</p></main>`,
+    text: content.text,
+    headers: { "Idempotency-Key": `email-verification/${input.verificationId}` },
+    tags: [{ name: "category", value: "email-verification" }, { name: "verification_id", value: String(input.verificationId) }],
   });
   if (result.error) return { status: "failed", message: result.error.message };
   if (!result.data?.id) return { status: "failed", message: "A Resend não retornou o identificador de entrega." };

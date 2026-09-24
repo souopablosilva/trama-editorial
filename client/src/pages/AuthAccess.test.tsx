@@ -5,18 +5,24 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
   login: vi.fn(),
+  signup: vi.fn(),
+  verifyEmail: vi.fn(),
   requestReset: vi.fn(),
   reset: vi.fn(),
   accept: vi.fn(),
   loginError: null as { message: string } | null,
   passwordReset: { data: { email: "pessoa@trama.test", expiresAt: new Date("2030-01-01") }, isLoading: false },
   invitation: { data: { email: "pessoa@cliente.test", accountName: "Cliente", accountSlug: "cliente", expiresAt: new Date("2030-01-01") }, isLoading: false },
+  emailVerification: { data: { email: "pessoa@trama.test", expiresAt: new Date("2030-01-01") }, isLoading: false },
 }));
 
 vi.mock("@/lib/trpc", () => ({
   trpc: {
     auth: {
       login: { useMutation: () => ({ mutate: state.login, isPending: false, error: state.loginError }) },
+      signup: { useMutation: () => ({ mutate: state.signup, isPending: false, error: null }) },
+      emailVerification: { useQuery: () => state.emailVerification },
+      verifyEmail: { useMutation: () => ({ mutate: state.verifyEmail, isPending: false, error: null }) },
       requestPasswordReset: { useMutation: () => ({ mutate: state.requestReset, isPending: false, error: null }) },
       passwordReset: { useQuery: () => state.passwordReset },
       resetPassword: { useMutation: () => ({ mutate: state.reset, isPending: false, error: null }) },
@@ -26,7 +32,7 @@ vi.mock("@/lib/trpc", () => ({
   },
 }));
 
-import { AcceptInvitationPage, LoginPage, ResetPasswordPage } from "./AuthAccess";
+import { AcceptInvitationPage, CreateAccountPage, LoginPage, ResetPasswordPage, VerifyEmailPage } from "./AuthAccess";
 
 describe("acesso próprio do Trama", () => {
   beforeEach(() => {
@@ -83,9 +89,36 @@ describe("acesso próprio do Trama", () => {
     expect(state.reset).toHaveBeenCalledWith({ token: "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr", password: "uma-senha-nova-segura" });
   });
 
+  it("cria uma conta gratuita com um portfólio próprio", async () => {
+    const user = userEvent.setup();
+    window.history.pushState({}, "", "/create-account");
+    render(<CreateAccountPage />);
+
+    await user.type(screen.getByLabelText("Nome completo"), "Pessoa autora");
+    await user.type(screen.getByLabelText("E-mail de trabalho"), "autora@trama.test");
+    await user.type(screen.getByLabelText("Senha"), "uma-senha-local-segura");
+    await user.type(screen.getByLabelText("Confirme a nova senha"), "uma-senha-local-segura");
+    await user.type(screen.getByLabelText("Nome da conta"), "Estúdio Editorial");
+    expect(screen.getByLabelText("Endereço da conta")).toHaveValue("estudio-editorial");
+    await user.click(screen.getByRole("button", { name: "Criar conta gratuita" }));
+
+    expect(state.signup).toHaveBeenCalledWith({ name: "Pessoa autora", email: "autora@trama.test", password: "uma-senha-local-segura", accountName: "Estúdio Editorial", accountSlug: "estudio-editorial", language: "pt-BR" });
+  });
+
+  it("confirma o e-mail usando o token da URL", async () => {
+    const user = userEvent.setup();
+    window.history.pushState({}, "", `/verify-email?token=${"v".repeat(43)}`);
+    render(<VerifyEmailPage />);
+
+    expect(screen.getByText("pessoa@trama.test")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Confirmar e-mail" }));
+
+    expect(state.verifyEmail).toHaveBeenCalledWith({ token: "v".repeat(43) });
+  });
+
   it("mostra a conta do convite e envia nome e senha sem expor o token", async () => {
     const user = userEvent.setup();
-    window.history.pushState({}, "", "/create-account?token=ttttttttttttttttttttttttttttttttttttttttttt");
+    window.history.pushState({}, "", "/accept-invitation?token=ttttttttttttttttttttttttttttttttttttttttttt");
     render(<AcceptInvitationPage />);
 
     expect(screen.getByRole("main")).toHaveClass("bg-[#F3F5F7]");

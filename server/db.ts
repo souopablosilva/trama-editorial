@@ -18,6 +18,7 @@ import {
   accounts,
   editorialNotes,
   editorialReviews,
+  emailVerificationTokens,
   ContentItem,
   InsertUser,
   learningPathItems,
@@ -40,6 +41,7 @@ import {
   users,
 } from "../drizzle/schema";
 import { DEFAULT_NAVIGATION_ITEMS, type NavigationItemKey } from "../shared/navigation";
+import { getPlanDefinition, type AccountPlan } from "../shared/plans";
 import { ENV } from './_core/env';
 import { ensureOCafePublication, O_CAFE_NAVIGATION, O_CAFE_PUBLICATION } from "./ocafeBootstrap";
 
@@ -244,6 +246,96 @@ export async function markPasswordResetDelivered(resetId: number, emailDeliveryI
   await db.update(passwordResetTokens).set({ emailDeliveryId }).where(eq(passwordResetTokens.id, resetId));
 }
 
+const emailVerificationDurationMs = 24 * 60 * 60 * 1000;
+
+async function createEmailVerificationTokenInTransaction(tx: any, userId: number, language: "pt-BR" | "en-US") {
+  const token = randomBytes(32).toString("base64url");
+  const tokenHash = hashInvitationToken(token);
+  const expiresAt = new Date(Date.now() + emailVerificationDurationMs);
+  await tx.update(emailVerificationTokens).set({ usedAt: new Date() }).where(and(eq(emailVerificationTokens.userId, userId), isNull(emailVerificationTokens.usedAt)));
+  await tx.insert(emailVerificationTokens).values({ userId, tokenHash, language, expiresAt });
+  const verification = (await tx.select().from(emailVerificationTokens).where(eq(emailVerificationTokens.tokenHash, tokenHash)).limit(1))[0];
+  if (!verification) throw new Error("Não foi possível criar a verificação do e-mail.");
+  return { verification, token };
+}
+
+export async function createFreeAccountSignup(input: { name: string; email: string; passwordHash: string; accountName: string; accountSlug: string; language: "pt-BR" | "en-US" }) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const email = normalizeEmail(input.email);
+  const accountSlug = input.accountSlug.trim().toLowerCase();
+  assertRootSlugIsAvailable(accountSlug);
+  const freePlan = getPlanDefinition("free");
+
+  return db.transaction(async tx => {
+    const [existingUser, existingRoute] = await Promise.all([
+      tx.select({ id: users.id }).from(users).where(eq(users.email, email)).limit(1),
+      tx.select({ id: routeSlugs.id }).from(routeSlugs).where(eq(routeSlugs.slug, accountSlug)).limit(1),
+    ]);
+    if (existingUser[0]) throw new Error("Já existe uma conta com este e-mail. Entre para continuar.");
+    if (existingRoute[0]) throw new Error("Este endereço já pertence a uma conta ou publicação.");
+
+    const now = new Date();
+    await tx.insert(users).values({ openId: `local-${randomBytes(20).toString("hex")}`, email, name: input.name.trim(), loginMethod: "password", passwordHash: input.passwordHash, passwordChangedAt: now, lastSignedIn: now });
+    const user = (await tx.select().from(users).where(eq(users.email, email)).limit(1))[0];
+    if (!user) throw new Error("Não foi possível criar sua conta.");
+
+    await tx.insert(accounts).values({ name: input.accountName.trim(), slug: accountSlug, ownerUserId: user.id, status: "active" });
+    const account = (await tx.select().from(accounts).where(eq(accounts.slug, accountSlug)).limit(1))[0];
+    if (!account) throw new Error("Não foi possível criar o portfólio editorial.");
+
+    await tx.insert(accountMembers).values({ accountId: account.id, userId: user.id, role: "owner" });
+    await tx.insert(accountLicenses).values({ accountId: account.id, plan: "free", status: "active", publicationLimit: freePlan.publicationLimit, seatLimit: freePlan.seatLimit });
+    await tx.insert(routeSlugs).values({ slug: accountSlug, kind: "account", accountId: account.id });
+    await tx.insert(accountAuditEvents).values({ accountId: account.id, actorUserId: user.id, action: "account.signup", entityType: "account", entityId: account.id, summary: "Conta criada pelo cadastro aberto no plano free." });
+    const { verification, token } = await createEmailVerificationTokenInTransaction(tx, user.id, input.language);
+    return { user, account, verification, token };
+  });
+}
+
+export async function createEmailVerificationToken(userId: number, language: "pt-BR" | "en-US") {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const user = (await db.select().from(users).where(eq(users.id, userId)).limit(1))[0];
+  if (!user || !user.email || user.emailVerifiedAt) return undefined;
+  const result = await db.transaction(tx => createEmailVerificationTokenInTransaction(tx, user.id, language));
+  return { ...result, user };
+}
+
+export async function getEmailVerificationByToken(token: string) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const tokenHash = hashInvitationToken(token);
+  const rows = await db.select({ verification: emailVerificationTokens, user: users }).from(emailVerificationTokens).innerJoin(users, eq(emailVerificationTokens.userId, users.id)).where(eq(emailVerificationTokens.tokenHash, tokenHash)).limit(1);
+  const resolved = rows[0];
+  if (!resolved || resolved.verification.usedAt || resolved.verification.expiresAt.getTime() < Date.now() || resolved.user.emailVerifiedAt) return undefined;
+  return resolved;
+}
+
+export async function verifyUserEmail(token: string) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const tokenHash = hashInvitationToken(token);
+  return db.transaction(async tx => {
+    const rows = await tx.select({ verification: emailVerificationTokens, user: users }).from(emailVerificationTokens).innerJoin(users, eq(emailVerificationTokens.userId, users.id)).where(eq(emailVerificationTokens.tokenHash, tokenHash)).limit(1);
+    const resolved = rows[0];
+    const verifiedAt = new Date();
+    if (!resolved || resolved.verification.usedAt || resolved.verification.expiresAt.getTime() < verifiedAt.getTime() || resolved.user.emailVerifiedAt) throw new Error("Este link de verificação é inválido, já foi utilizado ou expirou.");
+    const consumed = await tx.update(emailVerificationTokens).set({ usedAt: verifiedAt }).where(and(eq(emailVerificationTokens.id, resolved.verification.id), isNull(emailVerificationTokens.usedAt), gt(emailVerificationTokens.expiresAt, verifiedAt)));
+    if (!consumed[0]?.affectedRows) throw new Error("Este link de verificação é inválido, já foi utilizado ou expirou.");
+    await tx.update(users).set({ emailVerifiedAt: verifiedAt }).where(eq(users.id, resolved.user.id));
+    const user = (await tx.select().from(users).where(eq(users.id, resolved.user.id)).limit(1))[0];
+    if (!user) throw new Error("Não foi possível confirmar o e-mail.");
+    return user;
+  });
+}
+
+export async function markEmailVerificationDelivered(verificationId: number, emailDeliveryId: string) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  await db.update(emailVerificationTokens).set({ emailDeliveryId }).where(eq(emailVerificationTokens.id, verificationId));
+}
+
 export async function createAccountInvitation(input: {
   accountId: number;
   email: string;
@@ -318,7 +410,8 @@ export async function ensureLocalSuperAdmin(input: { email: string; name: string
     role: "admin",
     name: input.name,
     loginMethod: "password",
-    ...(user.passwordHash ? {} : { passwordHash: input.passwordHash, passwordChangedAt, emailVerifiedAt: passwordChangedAt }),
+    emailVerifiedAt: user.emailVerifiedAt ?? passwordChangedAt,
+    ...(user.passwordHash ? {} : { passwordHash: input.passwordHash, passwordChangedAt }),
   }).where(eq(users.id, user.id));
   return getUserById(user.id);
 }
@@ -331,7 +424,7 @@ export async function recordLocalSignIn(userId: number) {
 
 export type PublicationRole = "owner" | "editor" | "author";
 export type AccountRole = "owner" | "admin" | "member";
-const RESERVED_ROOT_SLUGS = new Set(["admin", "api", "login", "logout", "404", "preview", "p", "assets", "favicon.ico"]);
+const RESERVED_ROOT_SLUGS = new Set(["admin", "api", "login", "logout", "create-account", "accept-invitation", "verify-email", "reset-password", "404", "preview", "p", "assets", "favicon.ico"]);
 export type PublicationInput = {
   name: string;
   slug: string;
@@ -341,8 +434,8 @@ export type PublicationInput = {
   customDomain?: string | null;
   theme?: string | null;
 };
-export type AccountInput = { name: string; slug: string; plan?: "starter" | "studio" | "enterprise"; publicationLimit?: number; seatLimit?: number };
-export type AccountLicenseInput = { plan: "starter" | "studio" | "enterprise"; status: "trial" | "active" | "past_due" | "suspended" | "canceled"; publicationLimit: number; seatLimit: number; currentPeriodEndsAt?: Date | null };
+export type AccountInput = { name: string; slug: string; plan?: AccountPlan; publicationLimit?: number; seatLimit?: number };
+export type AccountLicenseInput = { plan: AccountPlan; status: "trial" | "active" | "past_due" | "suspended" | "canceled"; publicationLimit: number; seatLimit: number; currentPeriodEndsAt?: Date | null };
 export type AccountStatus = "active" | "suspended" | "archived";
 
 function assertRootSlugIsAvailable(slug: string) {
@@ -610,9 +703,11 @@ export async function createAccount(input: AccountInput, ownerUserId: number, ac
     const created = await tx.select().from(accounts).where(eq(accounts.slug, input.slug)).limit(1);
     if (!created[0]) throw new Error("Não foi possível criar a conta.");
     await tx.insert(accountMembers).values({ accountId: created[0].id, userId: ownerUserId, role: "owner" });
-    await tx.insert(accountLicenses).values({ accountId: created[0].id, plan: input.plan ?? "starter", status: "trial", publicationLimit: input.publicationLimit ?? 1, seatLimit: input.seatLimit ?? 3 });
+    const plan = input.plan ?? "starter";
+    const definition = getPlanDefinition(plan);
+    await tx.insert(accountLicenses).values({ accountId: created[0].id, plan, status: plan === "free" ? "active" : "trial", publicationLimit: input.publicationLimit ?? definition.publicationLimit, seatLimit: input.seatLimit ?? definition.seatLimit });
     await tx.insert(routeSlugs).values({ slug: input.slug, kind: "account", accountId: created[0].id });
-    await tx.insert(accountAuditEvents).values({ accountId: created[0].id, actorUserId, action: "account.create", entityType: "account", entityId: created[0].id, summary: `Conta criada com o plano ${input.plan ?? "starter"}.` });
+    await tx.insert(accountAuditEvents).values({ accountId: created[0].id, actorUserId, action: "account.create", entityType: "account", entityId: created[0].id, summary: `Conta criada com o plano ${plan}.` });
     return created[0];
   });
 }

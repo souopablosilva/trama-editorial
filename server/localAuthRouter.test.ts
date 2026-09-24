@@ -12,9 +12,15 @@ const dbMocks = vi.hoisted(() => ({
   getPasswordResetByToken: vi.fn(),
   markPasswordResetDelivered: vi.fn(),
   resetLocalUserPassword: vi.fn(),
+  createFreeAccountSignup: vi.fn(),
+  createEmailVerificationToken: vi.fn(),
+  getEmailVerificationByToken: vi.fn(),
+  verifyUserEmail: vi.fn(),
+  markEmailVerificationDelivered: vi.fn(),
+  listAccountsForUser: vi.fn(),
 }));
 const authMocks = vi.hoisted(() => ({ createLocalSessionToken: vi.fn(), hashPassword: vi.fn(), verifyPassword: vi.fn() }));
-const emailMocks = vi.hoisted(() => ({ sendAccountInvitationEmail: vi.fn(), sendPasswordResetEmail: vi.fn() }));
+const emailMocks = vi.hoisted(() => ({ sendAccountInvitationEmail: vi.fn(), sendPasswordResetEmail: vi.fn(), sendEmailVerificationEmail: vi.fn() }));
 
 vi.mock("./db", () => dbMocks);
 vi.mock("./localAuth", () => authMocks);
@@ -45,6 +51,34 @@ describe("contratos de acesso local", () => {
     expect(result.user).toEqual(activeUser);
     expect(authMocks.verifyPassword).toHaveBeenCalledWith("uma-senha-local-segura", activeUser.passwordHash);
     expect(cookies[0][0]).toBe("app_session_id");
+    expect(cookies[0][1]).toBe("local-session");
+  });
+
+  it("cria uma conta free, envia a verificação e inicia a sessão", async () => {
+    const verification = { id: 31, expiresAt: new Date("2030-01-01T12:00:00Z") };
+    const account = { id: 41, name: "Meu estúdio", slug: "meu-estudio" };
+    dbMocks.createFreeAccountSignup.mockResolvedValue({ user: activeUser, account, verification, token: "v".repeat(43) });
+    emailMocks.sendEmailVerificationEmail.mockResolvedValue({ status: "sent", id: "email-verification-31" });
+    const { ctx, cookies } = context();
+
+    const result = await appRouter.createCaller(ctx).auth.signup({ name: "Pessoa", email: "pessoa@trama.test", password: "uma-senha-local-segura", accountName: "Meu estúdio", accountSlug: "meu-estudio", language: "pt-BR" });
+
+    expect(dbMocks.createFreeAccountSignup).toHaveBeenCalledWith(expect.objectContaining({ accountSlug: "meu-estudio", passwordHash: "password-hash" }));
+    expect(emailMocks.sendEmailVerificationEmail).toHaveBeenCalledWith(expect.objectContaining({ verificationId: 31, recipientEmail: activeUser.email, language: "pt-BR" }));
+    expect(dbMocks.markEmailVerificationDelivered).toHaveBeenCalledWith(31, "email-verification-31");
+    expect(result.account).toEqual(account);
+    expect(cookies[0][1]).toBe("local-session");
+  });
+
+  it("confirma o e-mail e retorna o portfólio da pessoa", async () => {
+    dbMocks.verifyUserEmail.mockResolvedValue({ ...activeUser, emailVerifiedAt: new Date() });
+    dbMocks.listAccountsForUser.mockResolvedValue([{ account: { slug: "meu-estudio" } }]);
+    const { ctx, cookies } = context();
+
+    const result = await appRouter.createCaller(ctx).auth.verifyEmail({ token: "v".repeat(43) });
+
+    expect(dbMocks.verifyUserEmail).toHaveBeenCalledWith("v".repeat(43));
+    expect(result.accountSlug).toBe("meu-estudio");
     expect(cookies[0][1]).toBe("local-session");
   });
 
