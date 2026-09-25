@@ -65,6 +65,7 @@ const dbMocks = vi.hoisted(() => ({
   createPublicationApiKey: vi.fn(),
   revokePublicationApiKey: vi.fn(),
   createPublicationAdminAuditEvent: vi.fn(),
+  enqueuePublicationWebhookEvent: vi.fn(),
   listPublicationAdminAuditEvents: vi.fn(),
   listPublicationReaderEntitlements: vi.fn(),
   listPublicationAccessOffers: vi.fn(),

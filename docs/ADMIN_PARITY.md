@@ -18,6 +18,7 @@ Este documento compara o backoffice legado do Tutoriais de IA com as rotas conte
 | Templates | `/:accountSlug/:publicationSlug/admin/templates` | Concluído | Templates são salvos a partir do editor, listados e aplicados exclusivamente no blog correspondente. |
 | Descoberta editorial | Editor e `/:accountSlug/:publicationSlug/conteudo/:slug` | Concluído | O editor mostra uma prévia social dos metadados SEO; o detalhe público contextual oferece próxima leitura a partir das relações do mesmo blog. |
 | Autoria contextual | `/:accountSlug/:publicationSlug/conteudo/:slug` | Concluído | Conteúdos carregam a autora vinculada à publicação e mostram sua identificação no detalhe público, sem usar fallback global. |
+| Integrações por publicação | `/:accountSlug/:publicationSlug/admin/integracoes` | Concluído | Chaves revogáveis protegem a API de conteúdo. Endpoints de webhook usam assinatura HMAC, proteção SSRF, retries, logs, retenção e isolamento por `publicationId`. |
 | Resolução por domínio personalizado | `{domínio}/admin` | Parcial | O modelo, a configuração e a resolução por host foram implementados. `tutoriaisdeia.com.br` está vinculado ao Tutoriais de IA; falta conectá-lo no hosting/DNS para validação externa. O fallback por slug segue operacional. |
 
 > As entradas globais legadas de editorial e trilhas foram removidas. O painel central, os módulos contextuais e a página pública usam exclusivamente a hierarquia `/:accountSlug/:publicationSlug/...`.

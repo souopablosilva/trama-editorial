@@ -194,10 +194,10 @@
 - [x] Integrar a agenda editorial ao shell lateral do Trama, preservando a visualização contextual de tarefas programadas.
 - [x] Permitir importar relações editoriais inéditas, resolvendo origem e destino somente por slug no blog de destino.
 - [x] Criar exportação JSON do acervo editorial e configurações não sensíveis no escopo de uma publicação.
-- [ ] Adicionar analytics de ação, funil editorial e relatório por conteúdo, trilha e campanha.
+- [x] Adicionar analytics de ação, funil editorial e relatório por conteúdo, trilha e campanha.
 - [x] Agregar leituras e ações de conteúdos pertencentes a cada trilha no escopo da publicação.
 - [x] Criar funil de leitura, recomendação e salvamento por conteúdo no escopo de cada publicação.
-- [ ] Adicionar relatórios de audiência, crescimento de membros e desempenho de newsletter.
+- [x] Adicionar relatórios de audiência, crescimento de membros e desempenho de newsletter.
 - [x] Criar resumo de crescimento, interesses, segmentos e filas de campanha no escopo de cada publicação.
 - [x] Modelar eventos editoriais e um resumo de desempenho no escopo de cada publicação.
 - [x] Criar campanhas editoriais em rascunho e prévia de destinatários sempre isoladas por publicação.
@@ -209,6 +209,8 @@
 - [x] Agregar aberturas estimadas e cliques únicos por campanha e publicação sem armazenar IP ou user agent.
 - [x] Bloquear destinatários inativos ou suprimidos no instante do envio, mesmo após a audiência ter sido preparada.
 - [x] Implementar descadastro assinado com confirmação por GET e suporte a one-click por POST.
+- [x] Completar a portabilidade editorial com navegação e relações, mantendo importação atômica e sem sobrescrita.
+- [x] Expor uma API contextual de conteúdo e webhooks de publicação assinados, com retries, logs, retenção e proteção contra SSRF.
 - [ ] Adicionar auditoria de ações administrativas, histórico de configuração e retenção de dados.
 - [x] Registrar alterações de configuração, navegação e papéis da equipe na auditoria da publicação.
 - [x] Criar eventos de auditoria administrativa vinculados à publicação, ao ator e à ação executada.

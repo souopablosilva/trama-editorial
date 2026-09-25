@@ -414,6 +414,51 @@ export const publicationApiKeys = mysqlTable("publicationApiKeys", {
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
 }, (table) => [uniqueIndex("publication_api_keys_publication_prefix_unique").on(table.publicationId, table.keyPrefix), index("publication_api_keys_publication_status_created_idx").on(table.publicationId, table.status, table.createdAt), index("publication_api_keys_publication_creator_created_idx").on(table.publicationId, table.createdByUserId, table.createdAt)]);
 
+/** Outbound webhook destinations scoped to one publication. Secrets are derived from a server key and a rotatable salt. */
+export const publicationWebhookEndpoints = mysqlTable("publicationWebhookEndpoints", {
+  id: int("id").autoincrement().primaryKey(),
+  publicationId: int("publicationId").notNull(),
+  createdByUserId: int("createdByUserId").notNull(),
+  label: varchar("label", { length: 120 }).notNull(),
+  url: varchar("url", { length: 1200 }).notNull(),
+  subscribedEvents: longtext("subscribedEvents").notNull(),
+  secretSalt: varchar("secretSalt", { length: 64 }).notNull(),
+  status: mysqlEnum("status", ["active", "disabled"]).default("active").notNull(),
+  lastDeliveryAt: timestamp("lastDeliveryAt"),
+  lastFailureAt: timestamp("lastFailureAt"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, (table) => [index("publication_webhook_endpoints_publication_status_idx").on(table.publicationId, table.status), index("publication_webhook_endpoints_publication_created_idx").on(table.publicationId, table.createdAt)]);
+
+/** Immutable, publication-scoped integration events awaiting delivery to matching endpoints. */
+export const publicationWebhookEvents = mysqlTable("publicationWebhookEvents", {
+  id: int("id").autoincrement().primaryKey(),
+  publicationId: int("publicationId").notNull(),
+  eventUid: varchar("eventUid", { length: 36 }).notNull(),
+  eventType: varchar("eventType", { length: 100 }).notNull(),
+  payload: longtext("payload").notNull(),
+  occurredAt: timestamp("occurredAt").notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, (table) => [uniqueIndex("publication_webhook_events_uid_unique").on(table.eventUid), index("publication_webhook_events_publication_occurred_idx").on(table.publicationId, table.occurredAt), index("publication_webhook_events_type_occurred_idx").on(table.eventType, table.occurredAt)]);
+
+/** Retryable delivery state. A unique event/endpoint pair prevents duplicate fan-out. */
+export const publicationWebhookDeliveries = mysqlTable("publicationWebhookDeliveries", {
+  id: int("id").autoincrement().primaryKey(),
+  publicationId: int("publicationId").notNull(),
+  eventId: int("eventId").notNull(),
+  endpointId: int("endpointId").notNull(),
+  status: mysqlEnum("status", ["pending", "processing", "delivered", "failed", "skipped"]).default("pending").notNull(),
+  attemptCount: int("attemptCount").default(0).notNull(),
+  nextAttemptAt: timestamp("nextAttemptAt"),
+  leaseExpiresAt: timestamp("leaseExpiresAt"),
+  responseStatus: int("responseStatus"),
+  errorMessage: varchar("errorMessage", { length: 500 }),
+  lastAttemptAt: timestamp("lastAttemptAt"),
+  deliveredAt: timestamp("deliveredAt"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, (table) => [uniqueIndex("publication_webhook_deliveries_event_endpoint_unique").on(table.eventId, table.endpointId), index("publication_webhook_deliveries_status_next_idx").on(table.status, table.nextAttemptAt), index("publication_webhook_deliveries_publication_created_idx").on(table.publicationId, table.createdAt)]);
+
 /** Anonymous editorial interaction event; no personal profile or IP address is persisted. */
 export const contentEvents = mysqlTable("contentEvents", {
   id: int("id").autoincrement().primaryKey(),
@@ -436,6 +481,9 @@ export const readerLibraryItems = mysqlTable("readerLibraryItems", {
 }, (table) => [uniqueIndex("reader_library_publication_user_content_unique").on(table.publicationId, table.userId, table.contentItemId), index("reader_library_user_publication_idx").on(table.userId, table.publicationId)]);
 
 export type ReaderLibraryItem = typeof readerLibraryItems.$inferSelect;
+export type PublicationWebhookEndpoint = typeof publicationWebhookEndpoints.$inferSelect;
+export type PublicationWebhookEvent = typeof publicationWebhookEvents.$inferSelect;
+export type PublicationWebhookDelivery = typeof publicationWebhookDeliveries.$inferSelect;
 
 /** Immutable snapshots created whenever a publication member saves editorial content. */
 export const contentRevisions = mysqlTable("contentRevisions", {

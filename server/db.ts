@@ -34,6 +34,9 @@ import {
   publicationAuthorProfiles,
   publicationAccessOffers,
   publicationApiKeys,
+  publicationWebhookDeliveries,
+  publicationWebhookEndpoints,
+  publicationWebhookEvents,
   passwordResetTokens,
   publications,
   readerEntitlements,
@@ -45,6 +48,7 @@ import {
 } from "../drizzle/schema";
 import { DEFAULT_NAVIGATION_ITEMS, type NavigationItemKey } from "../shared/navigation";
 import { getPlanDefinition, type AccountPlan } from "../shared/plans";
+import { isPublicationWebhookEventType, type PublicationWebhookEventType } from "../shared/webhooks";
 import { ENV } from './_core/env';
 import { ensureOCafePublication, O_CAFE_NAVIGATION, O_CAFE_PUBLICATION } from "./ocafeBootstrap";
 
@@ -1360,6 +1364,191 @@ export async function revokePublicationApiKey(publicationId: number, keyId: numb
   return { success: true as const };
 }
 
+export async function validatePublicationApiKey(secret: string, now = new Date()) {
+  if (!secret.startsWith("trama_pk_") || secret.length < 32 || secret.length > 120) return null;
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const secretHash = createHash("sha256").update(secret).digest("hex");
+  const matches = await db.select({ id: publicationApiKeys.id, publicationId: publicationApiKeys.publicationId, expiresAt: publicationApiKeys.expiresAt }).from(publicationApiKeys).where(and(eq(publicationApiKeys.secretHash, secretHash), eq(publicationApiKeys.status, "active"))).limit(1);
+  const apiKey = matches[0];
+  if (!apiKey || (apiKey.expiresAt && apiKey.expiresAt.getTime() <= now.getTime())) return null;
+  await db.update(publicationApiKeys).set({ lastUsedAt: now }).where(and(eq(publicationApiKeys.id, apiKey.id), eq(publicationApiKeys.publicationId, apiKey.publicationId), eq(publicationApiKeys.status, "active")));
+  return { id: apiKey.id, publicationId: apiKey.publicationId };
+}
+
+function parseWebhookSubscriptions(value: string) {
+  try {
+    const parsed = JSON.parse(value);
+    return Array.isArray(parsed) ? parsed.filter((item): item is PublicationWebhookEventType => typeof item === "string" && isPublicationWebhookEventType(item)) : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function listPublicationWebhookEndpoints(publicationId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const endpoints = await db.select({
+    id: publicationWebhookEndpoints.id,
+    label: publicationWebhookEndpoints.label,
+    url: publicationWebhookEndpoints.url,
+    subscribedEvents: publicationWebhookEndpoints.subscribedEvents,
+    status: publicationWebhookEndpoints.status,
+    lastDeliveryAt: publicationWebhookEndpoints.lastDeliveryAt,
+    lastFailureAt: publicationWebhookEndpoints.lastFailureAt,
+    createdAt: publicationWebhookEndpoints.createdAt,
+  }).from(publicationWebhookEndpoints).where(eq(publicationWebhookEndpoints.publicationId, publicationId)).orderBy(desc(publicationWebhookEndpoints.createdAt));
+  return endpoints.map((endpoint) => ({ ...endpoint, subscribedEvents: parseWebhookSubscriptions(endpoint.subscribedEvents) }));
+}
+
+export async function createPublicationWebhookEndpoint(publicationId: number, createdByUserId: number, input: { label: string; url: string; subscribedEvents: PublicationWebhookEventType[] }) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const secretSalt = randomBytes(24).toString("base64url");
+  await db.insert(publicationWebhookEndpoints).values({ publicationId, createdByUserId, label: input.label, url: input.url, subscribedEvents: JSON.stringify(input.subscribedEvents), secretSalt });
+  const created = await db.select({ id: publicationWebhookEndpoints.id, label: publicationWebhookEndpoints.label, url: publicationWebhookEndpoints.url, status: publicationWebhookEndpoints.status, createdAt: publicationWebhookEndpoints.createdAt }).from(publicationWebhookEndpoints).where(and(eq(publicationWebhookEndpoints.publicationId, publicationId), eq(publicationWebhookEndpoints.secretSalt, secretSalt))).limit(1);
+  if (!created[0]) throw new Error("Não foi possível criar o endpoint de webhook.");
+  return { endpoint: created[0], secretSalt };
+}
+
+export async function rotatePublicationWebhookSecret(publicationId: number, endpointId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const secretSalt = randomBytes(24).toString("base64url");
+  const result = await db.update(publicationWebhookEndpoints).set({ secretSalt }).where(and(eq(publicationWebhookEndpoints.id, endpointId), eq(publicationWebhookEndpoints.publicationId, publicationId), eq(publicationWebhookEndpoints.status, "active")));
+  if (!result[0]?.affectedRows) throw new Error("O endpoint não existe nesta publicação ou está desativado.");
+  return { endpointId, secretSalt };
+}
+
+export async function disablePublicationWebhookEndpoint(publicationId: number, endpointId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  return db.transaction(async (tx) => {
+    const result = await tx.update(publicationWebhookEndpoints).set({ status: "disabled" }).where(and(eq(publicationWebhookEndpoints.id, endpointId), eq(publicationWebhookEndpoints.publicationId, publicationId), eq(publicationWebhookEndpoints.status, "active")));
+    if (!result[0]?.affectedRows) throw new Error("O endpoint não existe nesta publicação ou já está desativado.");
+    await tx.update(publicationWebhookDeliveries).set({ status: "skipped", errorMessage: "Endpoint desativado antes da entrega.", leaseExpiresAt: null }).where(and(eq(publicationWebhookDeliveries.endpointId, endpointId), eq(publicationWebhookDeliveries.publicationId, publicationId), inArray(publicationWebhookDeliveries.status, ["pending", "processing"])));
+    return { success: true as const };
+  });
+}
+
+export async function listPublicationWebhookDeliveries(publicationId: number, limit = 50) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  return db.select({
+    id: publicationWebhookDeliveries.id,
+    eventType: publicationWebhookEvents.eventType,
+    endpointLabel: publicationWebhookEndpoints.label,
+    status: publicationWebhookDeliveries.status,
+    attemptCount: publicationWebhookDeliveries.attemptCount,
+    responseStatus: publicationWebhookDeliveries.responseStatus,
+    errorMessage: publicationWebhookDeliveries.errorMessage,
+    lastAttemptAt: publicationWebhookDeliveries.lastAttemptAt,
+    deliveredAt: publicationWebhookDeliveries.deliveredAt,
+    createdAt: publicationWebhookDeliveries.createdAt,
+  }).from(publicationWebhookDeliveries)
+    .innerJoin(publicationWebhookEvents, eq(publicationWebhookEvents.id, publicationWebhookDeliveries.eventId))
+    .innerJoin(publicationWebhookEndpoints, eq(publicationWebhookEndpoints.id, publicationWebhookDeliveries.endpointId))
+    .where(eq(publicationWebhookDeliveries.publicationId, publicationId))
+    .orderBy(desc(publicationWebhookDeliveries.createdAt))
+    .limit(Math.min(100, Math.max(1, limit)));
+}
+
+export async function enqueuePublicationWebhookEvent(input: { publicationId: number; eventType: PublicationWebhookEventType; payload: Record<string, unknown>; occurredAt?: Date }) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const eventUid = randomBytes(18).toString("hex");
+  const occurredAt = input.occurredAt ?? new Date();
+  let deliveryCount = 0;
+  await db.transaction(async (tx) => {
+    const endpoints = await tx.select({ id: publicationWebhookEndpoints.id, subscribedEvents: publicationWebhookEndpoints.subscribedEvents }).from(publicationWebhookEndpoints).where(and(eq(publicationWebhookEndpoints.publicationId, input.publicationId), eq(publicationWebhookEndpoints.status, "active")));
+    const matchingEndpoints = endpoints.filter((endpoint) => parseWebhookSubscriptions(endpoint.subscribedEvents).includes(input.eventType));
+    await tx.insert(publicationWebhookEvents).values({ publicationId: input.publicationId, eventUid, eventType: input.eventType, payload: JSON.stringify(input.payload), occurredAt });
+    if (!matchingEndpoints.length) return;
+    const event = await tx.select({ id: publicationWebhookEvents.id }).from(publicationWebhookEvents).where(eq(publicationWebhookEvents.eventUid, eventUid)).limit(1);
+    if (!event[0]) throw new Error("Não foi possível registrar o evento de webhook.");
+    await tx.insert(publicationWebhookDeliveries).values(matchingEndpoints.map((endpoint) => ({ publicationId: input.publicationId, eventId: event[0].id, endpointId: endpoint.id, status: "pending" as const, nextAttemptAt: occurredAt })));
+    deliveryCount = matchingEndpoints.length;
+  });
+  return { eventUid, deliveryCount };
+}
+
+export type PublicationWebhookDeliveryCandidate = { id: number; publicationId: number; eventId: number; endpointId: number };
+
+export async function listDispatchablePublicationWebhookDeliveries(now = new Date(), limit = 20, maxAttempts = 5) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  return db.select({ id: publicationWebhookDeliveries.id, publicationId: publicationWebhookDeliveries.publicationId, eventId: publicationWebhookDeliveries.eventId, endpointId: publicationWebhookDeliveries.endpointId }).from(publicationWebhookDeliveries)
+    .innerJoin(publicationWebhookEndpoints, eq(publicationWebhookEndpoints.id, publicationWebhookDeliveries.endpointId))
+    .where(and(
+      eq(publicationWebhookEndpoints.status, "active"),
+      lt(publicationWebhookDeliveries.attemptCount, maxAttempts),
+      or(
+        and(eq(publicationWebhookDeliveries.status, "pending"), or(isNull(publicationWebhookDeliveries.nextAttemptAt), lte(publicationWebhookDeliveries.nextAttemptAt, now))),
+        and(eq(publicationWebhookDeliveries.status, "processing"), lte(publicationWebhookDeliveries.leaseExpiresAt, now)),
+      ),
+    )).orderBy(asc(publicationWebhookDeliveries.nextAttemptAt), asc(publicationWebhookDeliveries.id)).limit(limit);
+}
+
+export async function claimPublicationWebhookDelivery(candidate: PublicationWebhookDeliveryCandidate, now = new Date(), maxAttempts = 5, leaseMs = 120000) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const leaseExpiresAt = new Date(now.getTime() + leaseMs);
+  return db.transaction(async (tx) => {
+    const claimed = await tx.update(publicationWebhookDeliveries).set({ status: "processing", attemptCount: sql`${publicationWebhookDeliveries.attemptCount} + 1`, lastAttemptAt: now, leaseExpiresAt, errorMessage: null }).where(and(
+      eq(publicationWebhookDeliveries.id, candidate.id),
+      eq(publicationWebhookDeliveries.publicationId, candidate.publicationId),
+      lt(publicationWebhookDeliveries.attemptCount, maxAttempts),
+      or(
+        and(eq(publicationWebhookDeliveries.status, "pending"), or(isNull(publicationWebhookDeliveries.nextAttemptAt), lte(publicationWebhookDeliveries.nextAttemptAt, now))),
+        and(eq(publicationWebhookDeliveries.status, "processing"), lte(publicationWebhookDeliveries.leaseExpiresAt, now)),
+      ),
+    ));
+    if (!claimed[0]?.affectedRows) return null;
+    const delivery = await tx.select({
+      id: publicationWebhookDeliveries.id,
+      publicationId: publicationWebhookDeliveries.publicationId,
+      attemptCount: publicationWebhookDeliveries.attemptCount,
+      eventUid: publicationWebhookEvents.eventUid,
+      eventType: publicationWebhookEvents.eventType,
+      payload: publicationWebhookEvents.payload,
+      occurredAt: publicationWebhookEvents.occurredAt,
+      endpointId: publicationWebhookEndpoints.id,
+      endpointUrl: publicationWebhookEndpoints.url,
+      secretSalt: publicationWebhookEndpoints.secretSalt,
+      endpointStatus: publicationWebhookEndpoints.status,
+    }).from(publicationWebhookDeliveries)
+      .innerJoin(publicationWebhookEvents, eq(publicationWebhookEvents.id, publicationWebhookDeliveries.eventId))
+      .innerJoin(publicationWebhookEndpoints, eq(publicationWebhookEndpoints.id, publicationWebhookDeliveries.endpointId))
+      .where(and(eq(publicationWebhookDeliveries.id, candidate.id), eq(publicationWebhookEvents.publicationId, candidate.publicationId), eq(publicationWebhookEndpoints.publicationId, candidate.publicationId))).limit(1);
+    return delivery[0] ?? null;
+  });
+}
+
+export async function completePublicationWebhookDelivery(input: { deliveryId: number; publicationId: number; endpointId: number; delivered: boolean; retry: boolean; responseStatus?: number | null; errorMessage?: string | null; nextAttemptAt?: Date | null; now?: Date }) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const now = input.now ?? new Date();
+  const status = input.delivered ? "delivered" : input.retry ? "pending" : "failed";
+  await db.transaction(async (tx) => {
+    await tx.update(publicationWebhookDeliveries).set({ status, responseStatus: input.responseStatus ?? null, errorMessage: input.errorMessage?.slice(0, 500) ?? null, nextAttemptAt: input.retry ? input.nextAttemptAt ?? now : null, leaseExpiresAt: null, deliveredAt: input.delivered ? now : null }).where(and(eq(publicationWebhookDeliveries.id, input.deliveryId), eq(publicationWebhookDeliveries.publicationId, input.publicationId), eq(publicationWebhookDeliveries.status, "processing")));
+    await tx.update(publicationWebhookEndpoints).set(input.delivered ? { lastDeliveryAt: now } : { lastFailureAt: now }).where(and(eq(publicationWebhookEndpoints.id, input.endpointId), eq(publicationWebhookEndpoints.publicationId, input.publicationId)));
+  });
+  return { status };
+}
+
+export async function deleteExpiredPublicationWebhookEvents(cutoff = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000)) {
+  const db = await getDb();
+  if (!db) return 0;
+  const expired = await db.select({ id: publicationWebhookEvents.id }).from(publicationWebhookEvents).where(lt(publicationWebhookEvents.occurredAt, cutoff)).limit(1000);
+  if (!expired.length) return 0;
+  const ids = expired.map((event) => event.id);
+  await db.transaction(async (tx) => {
+    await tx.delete(publicationWebhookDeliveries).where(inArray(publicationWebhookDeliveries.eventId, ids));
+    await tx.delete(publicationWebhookEvents).where(inArray(publicationWebhookEvents.id, ids));
+  });
+  return ids.length;
+}
+
 export async function listPublicationReaderEntitlements(publicationId: number) {
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível no momento.");
@@ -1752,6 +1941,16 @@ export async function listPublicationContentForAdmin(publicationId: number) {
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível no momento.");
   return db.select({ id: contentItems.id, type: contentItems.type, status: contentItems.status, title: contentItems.title, slug: contentItems.slug, summary: contentItems.summary, scheduledFor: contentItems.scheduledFor, updatedAt: contentItems.updatedAt }).from(contentItems).where(eq(contentItems.publicationId, publicationId)).orderBy(desc(contentItems.updatedAt));
+}
+
+export async function getPublicationContentForIntegration(publicationId: number, slug: string) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const result = await db.select().from(contentItems).where(and(eq(contentItems.publicationId, publicationId), eq(contentItems.slug, slug))).limit(1);
+  const content = result[0];
+  if (!content) return null;
+  const { scheduleCronTaskUid: _taskUid, authorUserId: _authorUserId, ...portableContent } = content;
+  return portableContent;
 }
 
 export async function createPublicationContentItem(publicationId: number, authorUserId: number, input: ContentInput) {

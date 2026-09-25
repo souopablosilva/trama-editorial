@@ -12,6 +12,7 @@ import { ENV } from "./env";
 import { hashPassword } from "../localAuth";
 import { resendWebhookHandler } from "../resendWebhook";
 import { newsletterUnsubscribeAction, newsletterUnsubscribePage } from "../newsletterUnsubscribe";
+import { publicationContentApiHandler, publicationContentDetailApiHandler } from "../publicationApi";
 
 function isPortAvailable(port: number): Promise<boolean> {
   return new Promise(resolve => {
@@ -88,6 +89,8 @@ async function startServer() {
   app.use(express.urlencoded({ limit: "50mb", extended: true }));
   registerStorageProxy(app);
   app.get("/health", (_req, res) => res.status(200).json({ ok: true }));
+  app.get("/api/v1/publications/:publicationSlug/content", publicationContentApiHandler);
+  app.get("/api/v1/publications/:publicationSlug/content/:contentSlug", publicationContentDetailApiHandler);
   app.get("/unsubscribe", newsletterUnsubscribePage);
   app.get("/p/:publicationSlug/sitemap.xml", async (req, res) => {
     const publication = await getPublicationBySlug(req.params.publicationSlug);

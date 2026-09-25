@@ -3,6 +3,7 @@ import { COOKIE_NAME } from "@shared/const";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { ACCOUNT_PLANS } from "../shared/plans";
+import { PUBLICATION_WEBHOOK_EVENT_TYPES, type PublicationWebhookEventType } from "../shared/webhooks";
 import {
   archiveContentItem,
   archiveLearningPath,
@@ -140,6 +141,12 @@ import {
   listPublicationApiKeys,
   createPublicationApiKey,
   revokePublicationApiKey,
+  listPublicationWebhookEndpoints,
+  listPublicationWebhookDeliveries,
+  createPublicationWebhookEndpoint,
+  rotatePublicationWebhookSecret,
+  disablePublicationWebhookEndpoint,
+  enqueuePublicationWebhookEvent,
   createPasswordResetToken,
   getPasswordResetByToken,
   markPasswordResetDelivered,
@@ -160,6 +167,7 @@ import { isNewsletterDeliveryConfigured } from "./newsletterDelivery";
 import { assertVerifiedForExternalDelivery, assertVerifiedForPublishing, getPublicationPlanAccess, requireAccountCapability, requirePublicationCapability } from "./planAccess";
 import { storagePut } from "./storage";
 import { verifyTurnstileRequest } from "./turnstile";
+import { assertSafePublicationWebhookUrl, derivePublicationWebhookSecret, publicationWebhooksConfigured } from "./publicationWebhooks";
 
 const emailSchema = z.string().trim().toLowerCase().email("Informe um e-mail válido.");
 const publicationSlugSchema = z.string().trim().min(1).max(120);
@@ -179,6 +187,14 @@ const sessionDurationMs = 14 * 24 * 60 * 60 * 1000;
 
 async function canDispatchTransactionalEmail(req: Parameters<typeof getRequestIp>[0], action: TransactionalEmailAction, recipientEmail: string) {
   return consumeTransactionalEmailQuota({ action, recipientEmail, requestIp: getRequestIp(req) });
+}
+
+async function emitPublicationWebhook(publicationId: number, eventType: PublicationWebhookEventType, payload: Record<string, unknown>) {
+  try {
+    await enqueuePublicationWebhookEvent({ publicationId, eventType, payload });
+  } catch (error) {
+    console.error("[publication-webhook] Não foi possível persistir o evento", { publicationId, eventType, error });
+  }
 }
 
 function tooManyEmailRequests(): never {
@@ -867,6 +883,7 @@ export const appRouter = router({
       if (!publication) throw new Error("Publicação não encontrada.");
       const member = await assignPublicationMemberRole(publication.id, input.email, input.role);
       await createPublicationAdminAuditEvent({ publicationId: publication.id, actorUserId: ctx.user.id, action: "publication_member.role_assign", entityType: "publication_member", entityId: member.user.id, summary: `Papel ${input.role} atribuído a ${member.user.email}.` });
+      await emitPublicationWebhook(publication.id, "team.member.updated", { userId: member.user.id, role: input.role });
       return member;
     }),
     authorProfiles: protectedProcedure.input(z.object({ publicationSlug: publicationSlugSchema })).query(async ({ ctx, input }) => {
@@ -906,6 +923,7 @@ export const appRouter = router({
       }
       const updated = await updatePublication(publication.id, { ...input.publication, slug: publication.slug });
       await createPublicationAdminAuditEvent({ publicationId: publication.id, actorUserId: ctx.user.id, action: "publication.update", entityType: "publication", entityId: publication.id, summary: `Configurações atualizadas para ${updated.name}.` });
+      await emitPublicationWebhook(publication.id, "publication.updated", { id: updated.id, name: updated.name, slug: updated.slug, customDomain: updated.customDomain, theme: updated.theme });
       return updated;
     }),
     adminContent: protectedProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(120) })).query(async ({ ctx, input }) => {
@@ -1014,6 +1032,55 @@ export const appRouter = router({
       await createPublicationAdminAuditEvent({ publicationId: publication.id, actorUserId: ctx.user.id, action: "api_key.revoke", entityType: "api_key", entityId: input.keyId, summary: "Chave de integração revogada." });
       return result;
     }),
+    webhookEndpoints: protectedProcedure.input(z.object({ publicationSlug: publicationSlugSchema })).query(async ({ ctx, input }) => {
+      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner"]);
+      await requirePublicationCapability(input.publicationSlug, "integrations");
+      const publication = await getPublicationBySlug(input.publicationSlug);
+      return publication ? listPublicationWebhookEndpoints(publication.id) : [];
+    }),
+    webhookDeliveries: protectedProcedure.input(z.object({ publicationSlug: publicationSlugSchema, limit: z.number().int().min(1).max(100).optional() })).query(async ({ ctx, input }) => {
+      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner"]);
+      await requirePublicationCapability(input.publicationSlug, "integrations");
+      const publication = await getPublicationBySlug(input.publicationSlug);
+      return publication ? listPublicationWebhookDeliveries(publication.id, input.limit) : [];
+    }),
+    createWebhookEndpoint: protectedProcedure.input(z.object({
+      publicationSlug: publicationSlugSchema,
+      label: z.string().trim().min(2).max(120),
+      url: z.string().trim().url().max(1200),
+      subscribedEvents: z.array(z.enum(PUBLICATION_WEBHOOK_EVENT_TYPES)).min(1).max(PUBLICATION_WEBHOOK_EVENT_TYPES.length),
+    })).mutation(async ({ ctx, input }) => {
+      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner"]);
+      await requirePublicationCapability(input.publicationSlug, "integrations");
+      if (!publicationWebhooksConfigured()) throw new Error("A assinatura de webhooks não está configurada neste ambiente.");
+      const publication = await getPublicationBySlug(input.publicationSlug);
+      if (!publication) throw new Error("Publicação não encontrada.");
+      const url = await assertSafePublicationWebhookUrl(input.url);
+      const result = await createPublicationWebhookEndpoint(publication.id, ctx.user.id, { label: input.label, url, subscribedEvents: input.subscribedEvents });
+      const secret = derivePublicationWebhookSecret(result.endpoint.id, result.secretSalt);
+      await createPublicationAdminAuditEvent({ publicationId: publication.id, actorUserId: ctx.user.id, action: "webhook_endpoint.create", entityType: "webhook_endpoint", entityId: result.endpoint.id, summary: `Endpoint de webhook criado: ${input.label}.` });
+      return { endpoint: result.endpoint, secret };
+    }),
+    rotateWebhookSecret: protectedProcedure.input(z.object({ publicationSlug: publicationSlugSchema, endpointId: z.number().int().positive() })).mutation(async ({ ctx, input }) => {
+      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner"]);
+      await requirePublicationCapability(input.publicationSlug, "integrations");
+      if (!publicationWebhooksConfigured()) throw new Error("A assinatura de webhooks não está configurada neste ambiente.");
+      const publication = await getPublicationBySlug(input.publicationSlug);
+      if (!publication) throw new Error("Publicação não encontrada.");
+      const result = await rotatePublicationWebhookSecret(publication.id, input.endpointId);
+      const secret = derivePublicationWebhookSecret(result.endpointId, result.secretSalt);
+      await createPublicationAdminAuditEvent({ publicationId: publication.id, actorUserId: ctx.user.id, action: "webhook_endpoint.rotate", entityType: "webhook_endpoint", entityId: input.endpointId, summary: "Segredo do endpoint de webhook rotacionado." });
+      return { endpointId: input.endpointId, secret };
+    }),
+    disableWebhookEndpoint: protectedProcedure.input(z.object({ publicationSlug: publicationSlugSchema, endpointId: z.number().int().positive() })).mutation(async ({ ctx, input }) => {
+      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner"]);
+      await requirePublicationCapability(input.publicationSlug, "integrations");
+      const publication = await getPublicationBySlug(input.publicationSlug);
+      if (!publication) throw new Error("Publicação não encontrada.");
+      const result = await disablePublicationWebhookEndpoint(publication.id, input.endpointId);
+      await createPublicationAdminAuditEvent({ publicationId: publication.id, actorUserId: ctx.user.id, action: "webhook_endpoint.disable", entityType: "webhook_endpoint", entityId: input.endpointId, summary: "Endpoint de webhook desativado." });
+      return result;
+    }),
     auditTrail: protectedProcedure.input(z.object({ publicationSlug: publicationSlugSchema, limit: z.number().int().min(1).max(200).optional() })).query(async ({ ctx, input }) => {
       await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor"]);
       await requirePublicationCapability(input.publicationSlug, "advancedOperations");
@@ -1103,6 +1170,7 @@ export const appRouter = router({
       if (!publication) throw new Error("Publicação não encontrada.");
       const result = await queuePublicationNewsletterCampaign(publication.id, input.campaignId);
       await createPublicationAdminAuditEvent({ publicationId: publication.id, actorUserId: ctx.user.id, action: "newsletter_campaign.queue", entityType: "newsletter_campaign", entityId: input.campaignId, summary: "Campanha confirmada e liberada para envio pelo worker." });
+      await emitPublicationWebhook(publication.id, "newsletter.campaign.queued", { campaignId: input.campaignId, queuedAt: result.queuedAt.toISOString() });
       return result;
     }),
     resetNewsletterCampaignPreparation: protectedProcedure.input(z.object({ publicationSlug: publicationSlugSchema, campaignId: z.number().int().positive() })).mutation(async ({ ctx, input }) => {
@@ -1142,6 +1210,7 @@ export const appRouter = router({
       const snapshot = await getPublicationContentForAdmin(publication.id, content.id);
       if (snapshot) await createContentRevision({ publicationId: publication.id, contentItemId: content.id, snapshot: JSON.stringify(snapshot), authorUserId: ctx.user.id, changeNote: "Criação editorial" });
       await createPublicationAdminAuditEvent({ publicationId: publication.id, actorUserId: ctx.user.id, action: "content.create", entityType: "content", entityId: content.id, summary: `Conteúdo “${input.content.title}” criado como ${input.content.status}.` });
+      await emitPublicationWebhook(publication.id, "content.created", { id: content.id, slug: input.content.slug, title: input.content.title, type: input.content.type, status: input.content.status });
       return content;
     }),
     duplicateContent: protectedProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(120), contentId: z.number().int().positive() })).mutation(async ({ ctx, input }) => {
@@ -1176,6 +1245,7 @@ export const appRouter = router({
       });
       const snapshot = await getPublicationContentForAdmin(publication.id, content.id);
       if (snapshot) await createContentRevision({ publicationId: publication.id, contentItemId: content.id, snapshot: JSON.stringify(snapshot), authorUserId: ctx.user.id, changeNote: "Duplicação editorial" });
+      await emitPublicationWebhook(publication.id, "content.created", { id: content.id, slug: snapshot?.slug, title, type: source.type, status: "draft" });
       return content;
     }),
     contentForAdmin: protectedProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(120), contentId: z.number().int().positive() })).query(async ({ ctx, input }) => {
@@ -1197,6 +1267,7 @@ export const appRouter = router({
       const snapshot = await getPublicationContentForAdmin(publication.id, input.contentId);
       if (snapshot) await createContentRevision({ publicationId: publication.id, contentItemId: input.contentId, snapshot: JSON.stringify(snapshot), authorUserId: ctx.user.id, changeNote: "Atualização editorial" });
       await createPublicationAdminAuditEvent({ publicationId: publication.id, actorUserId: ctx.user.id, action: "content.update", entityType: "content", entityId: input.contentId, summary: `Conteúdo “${input.content.title}” atualizado como ${input.content.status}.` });
+      await emitPublicationWebhook(publication.id, "content.updated", { id: input.contentId, slug: input.content.slug, title: input.content.title, type: input.content.type, status: input.content.status });
       return updated;
     }),
     archiveContent: protectedProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(120), contentId: z.number().int().positive() })).mutation(async ({ ctx, input }) => {
@@ -1209,6 +1280,7 @@ export const appRouter = router({
       if (schedule?.scheduleCronTaskUid) await cancelPublicationSchedule(input.contentId, schedule.scheduleCronTaskUid, ctx.req.headers.cookie);
       const result = await archivePublicationContentItem(publication.id, input.contentId);
       await createPublicationAdminAuditEvent({ publicationId: publication.id, actorUserId: ctx.user.id, action: "content.archive", entityType: "content", entityId: input.contentId, summary: `Conteúdo “${existing.title}” arquivado.` });
+      await emitPublicationWebhook(publication.id, "content.archived", { id: input.contentId, slug: existing.slug, title: existing.title, type: existing.type, status: "archived" });
       return result;
     }),
     revisions: protectedProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(120), contentId: z.number().int().positive() })).query(async ({ ctx, input }) => {
