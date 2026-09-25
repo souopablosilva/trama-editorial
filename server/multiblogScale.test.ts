@@ -17,6 +17,7 @@ const dbMocks = vi.hoisted(() => ({
   getPublicationContentForAdmin: vi.fn(),
   createContentRevision: vi.fn(),
   createPublicationAdminAuditEvent: vi.fn(),
+  enqueuePublicationWebhookEvent: vi.fn(),
   serializePublicationCatalogTags: vi.fn(),
   listPublicationContent: vi.fn(),
   listPublicationContentForAdmin: vi.fn(),

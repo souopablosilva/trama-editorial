@@ -28,7 +28,7 @@ import PublicationTeam from "./PublicationTeam";
 describe("PublicationTeam", () => {
   beforeEach(() => {
     mocks.auth = { user: { role: "admin" }, loading: false, isAuthenticated: true };
-    window.history.pushState({}, "", "/p/o-cafe-que-te-dei/admin/equipe");
+    window.history.pushState({}, "", "/account/o-cafe-que-te-dei/admin/team");
   });
 
   it("mostra apenas a equipe da publicação selecionada", () => {

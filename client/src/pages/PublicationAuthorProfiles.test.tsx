@@ -27,7 +27,7 @@ import PublicationAuthorProfiles from "./PublicationAuthorProfiles";
 describe("PublicationAuthorProfiles", () => {
   beforeEach(() => {
     mocks.save.mutate.mockReset();
-    window.history.pushState({}, "", "/p/o-cafe-que-te-dei/admin/autoras");
+    window.history.pushState({}, "", "/account/o-cafe-que-te-dei/admin/authors");
   });
 
   it("edita o perfil do contexto selecionado", () => {

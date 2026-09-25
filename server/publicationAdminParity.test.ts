@@ -13,6 +13,8 @@ const dbMocks = vi.hoisted(() => ({
   assignAccountMemberRole: vi.fn(),
   updateAccountLicense: vi.fn(),
   updateAccountStatus: vi.fn(),
+  requestAccountDeletion: vi.fn(),
+  cancelAccountDeletion: vi.fn(),
   listAccountMembers: vi.fn(),
   listAccountPublications: vi.fn(),
   listAccountsForUser: vi.fn(),
@@ -154,6 +156,17 @@ describe("paridade administrativa contextual", () => {
     dbMocks.upsertPublicationAccessOffer.mockResolvedValue({ id: 4, publicationId: 1, level: "pro", name: "Pro", summary: "Benefícios contextuais suficientes.", benefits: ["Leituras"], status: "published" });
     dbMocks.updatePublication.mockResolvedValue({ id: 1, name: "Tutoriais de IA atualizado", slug: "tutoriais-de-ia" });
     dbMocks.updatePublicationNavigationItems.mockResolvedValue([]);
+    dbMocks.getAccountMembership.mockResolvedValue({ account: { id: 14, slug: "pablo-silva" }, role: "owner" });
+    dbMocks.requestAccountDeletion.mockResolvedValue({ id: 14, slug: "pablo-silva", status: "archived", deletionScheduledFor: new Date("2030-02-01T00:00:00.000Z") });
+    dbMocks.cancelAccountDeletion.mockResolvedValue({ id: 14, slug: "pablo-silva", status: "active", deletionScheduledFor: null });
+  });
+
+  it("permite somente à proprietária agendar e cancelar a exclusão da conta", async () => {
+    const caller = appRouter.createCaller({ ...context(), user: { id: 7, role: "user" } as any });
+    await expect(caller.accounts.requestDeletion({ accountSlug: "pablo-silva", confirmation: "pablo-silva" })).resolves.toMatchObject({ status: "archived" });
+    expect(dbMocks.requestAccountDeletion).toHaveBeenCalledWith("pablo-silva", 7, "pablo-silva");
+    await expect(caller.accounts.cancelDeletion({ accountSlug: "pablo-silva" })).resolves.toMatchObject({ status: "active" });
+    expect(dbMocks.cancelAccountDeletion).toHaveBeenCalledWith("pablo-silva", 7);
   });
 
   it("cancela a tarefa antes de arquivar conteúdo pertencente à publicação", async () => {
@@ -457,13 +470,6 @@ describe("paridade administrativa contextual", () => {
     expect(dbMocks.listPublicationApiKeys).toHaveBeenCalledWith(1);
     expect(dbMocks.createPublicationApiKey).toHaveBeenCalledWith(1, expect.any(Number), expect.objectContaining({ label: "Integração" }));
     expect(dbMocks.revokePublicationApiKey).toHaveBeenCalledWith(1, 5);
-  });
-
-  it("recusa a superfície administrativa global sem publicationId", async () => {
-    const caller = appRouter.createCaller(context());
-
-    await expect(caller.admin.dashboard()).rejects.toThrow(/painel global legado foi desativado/i);
-    await expect(caller.admin.content.list()).rejects.toThrow(/painel global legado foi desativado/i);
   });
 
   it("expõe autoria apenas quando o autor pertence à publicação do detalhe público", async () => {

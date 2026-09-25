@@ -17,7 +17,7 @@ export const O_CAFE_PUBLICATION = {
 export const O_CAFE_NAVIGATION = [
   { key: "guides", label: "Cafeterias", href: "/cafeterias", targetType: "route" as const, status: "published" as const, sortOrder: 10 },
   { key: "workflows", label: "Cafés", href: "/cafes", targetType: "route" as const, status: "published" as const, sortOrder: 20 },
-  { key: "paths", label: "Da terra", href: "/trilhas", targetType: "route" as const, status: "published" as const, sortOrder: 30 },
+  { key: "paths", label: "Da terra", href: "/paths", targetType: "route" as const, status: "published" as const, sortOrder: 30 },
   { key: "news", label: "Caderno", href: "/caderno", targetType: "route" as const, status: "published" as const, sortOrder: 40 },
   { key: "pro", label: "Como eu anoto", href: "/como-eu-anoto", targetType: "route" as const, status: "published" as const, sortOrder: 50 },
   { key: "teams", label: "Bilhete com café", href: "/bilhete", targetType: "route" as const, status: "published" as const, sortOrder: 60 },

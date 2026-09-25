@@ -8,13 +8,13 @@ vi.mock("@/lib/trpc", () => ({ trpc: { publications: { getBySlug: { useQuery: ()
 import PublicationArchive from "./PublicationArchive";
 
 describe("PublicationArchive", () => {
-  beforeEach(() => { mocks.contentInput.mockReset(); window.history.pushState({}, "", "/p/o-cafe-que-te-dei/arquivo"); });
+  beforeEach(() => { mocks.contentInput.mockReset(); window.history.pushState({}, "", "/account/o-cafe-que-te-dei/archive"); });
 
   it("lista e filtra apenas o acervo da publicação selecionada", () => {
     render(<PublicationArchive />);
     expect(screen.getByText("O café que te dei")).toBeInTheDocument();
     expect(screen.getByText("Guia do café")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Guia do café/ })).toHaveAttribute("href", "/p/o-cafe-que-te-dei/conteudo/guia-do-cafe");
+    expect(screen.getByRole("link", { name: /Guia do café/ })).toHaveAttribute("href", "/account/o-cafe-que-te-dei/content/guia-do-cafe");
     expect(mocks.contentInput).toHaveBeenCalledWith(expect.objectContaining({ publicationSlug: "o-cafe-que-te-dei" }));
     fireEvent.click(screen.getByRole("button", { name: "Guias" }));
     expect(mocks.contentInput).toHaveBeenLastCalledWith(expect.objectContaining({ publicationSlug: "o-cafe-que-te-dei", type: "guide" }));

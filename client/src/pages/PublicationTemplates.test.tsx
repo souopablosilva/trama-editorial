@@ -14,7 +14,7 @@ vi.mock("@/lib/trpc", () => ({
 import PublicationTemplates from "./PublicationTemplates";
 
 describe("PublicationTemplates", () => {
-  beforeEach(() => window.history.pushState({}, "", "/p/o-cafe-que-te-dei/admin/templates"));
+  beforeEach(() => window.history.pushState({}, "", "/account/o-cafe-que-te-dei/admin/templates"));
 
   it("exibe apenas os templates da publicação contextual", () => {
     render(<PublicationTemplates />);

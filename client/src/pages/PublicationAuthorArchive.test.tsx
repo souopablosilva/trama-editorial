@@ -8,12 +8,12 @@ vi.mock("@/lib/trpc", () => ({ trpc: { publications: { authorArchive: { useQuery
 import PublicationAuthorArchive from "./PublicationAuthorArchive";
 
 describe("PublicationAuthorArchive", () => {
-  beforeEach(() => { mocks.archiveInput.mockReset(); window.history.pushState({}, "", "/p/o-cafe-que-te-dei/autora/9"); });
+  beforeEach(() => { mocks.archiveInput.mockReset(); window.history.pushState({}, "", "/account/o-cafe-que-te-dei/author/9"); });
   it("exibe somente a autoria e os conteúdos da publicação atual", () => {
     render(<PublicationAuthorArchive />);
     expect(screen.getByText("Autora do café")).toBeInTheDocument();
     expect(screen.getByText("Crônica do café")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Crônica do café/ })).toHaveAttribute("href", "/p/o-cafe-que-te-dei/conteudo/cronica-do-cafe");
+    expect(screen.getByRole("link", { name: /Crônica do café/ })).toHaveAttribute("href", "/account/o-cafe-que-te-dei/content/cronica-do-cafe");
     expect(mocks.archiveInput).toHaveBeenCalledWith({ publicationSlug: "o-cafe-que-te-dei", authorUserId: 9 });
   });
 });

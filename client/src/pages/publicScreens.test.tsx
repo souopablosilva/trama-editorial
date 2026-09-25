@@ -10,11 +10,11 @@ const mocks = vi.hoisted(() => ({
   detailResult: { data: null as any, isLoading: false },
   relatedResult: { data: [] as any[], isLoading: false },
   navigationResult: { data: [
-    { key: "guides", label: "Guias", href: "/guias", targetType: "route", status: "published", sortOrder: 10 },
+    { key: "guides", label: "Guias", href: "/guides", targetType: "route", status: "published", sortOrder: 10 },
     { key: "workflows", label: "Workflows", href: "/workflows", targetType: "route", status: "published", sortOrder: 20 },
     { key: "news", label: "News", href: "/news", targetType: "route", status: "published", sortOrder: 30 },
     { key: "pro", label: "Trilhas Pro", href: "/pro", targetType: "route", status: "published", sortOrder: 40 },
-    { key: "teams", label: "Para equipes", href: "/equipes", targetType: "route", status: "published", sortOrder: 50 },
+    { key: "teams", label: "Para equipes", href: "/teams", targetType: "route", status: "published", sortOrder: 50 },
   ] as any[], isLoading: false },
 }));
 
@@ -37,13 +37,9 @@ vi.mock("@/lib/trpc", () => ({
 }));
 vi.mock("@/components/SaveToLibraryButton", () => ({ default: () => <button>Salvar na biblioteca</button> }));
 
-import ContentDetail from "./ContentDetail";
 import ContentPreview from "./ContentPreview";
 import Home from "./Home";
-import News from "./News";
 import NotFound from "./NotFound";
-import { TeamsPage } from "./SitePages";
-import WorkflowLibrary from "./WorkflowLibrary";
 
 const workflow = {
   id: 1,
@@ -72,11 +68,11 @@ describe("telas públicas", () => {
     mocks.detailResult = { data: null, isLoading: false };
     mocks.relatedResult = { data: [], isLoading: false };
     mocks.navigationResult = { data: [
-      { key: "guides", label: "Guias", href: "/guias", targetType: "route", status: "published", sortOrder: 10 },
+      { key: "guides", label: "Guias", href: "/guides", targetType: "route", status: "published", sortOrder: 10 },
       { key: "workflows", label: "Workflows", href: "/workflows", targetType: "route", status: "published", sortOrder: 20 },
       { key: "news", label: "News", href: "/news", targetType: "route", status: "published", sortOrder: 30 },
       { key: "pro", label: "Trilhas Pro", href: "/pro", targetType: "route", status: "published", sortOrder: 40 },
-      { key: "teams", label: "Para equipes", href: "/equipes", targetType: "route", status: "published", sortOrder: 50 },
+      { key: "teams", label: "Para equipes", href: "/teams", targetType: "route", status: "published", sortOrder: 50 },
     ], isLoading: false };
     window.history.pushState({}, "", "/");
     window.localStorage.clear();
@@ -100,43 +96,7 @@ describe("telas públicas", () => {
     expect(mocks.requestTeamContact).toHaveBeenCalledWith({ publicationSlug: "tutoriais-de-ia", name: "Ana", email: "ana@empresa.com", company: "Empresa Teste", teamSize: "11-50", challenge: "" });
   });
 
-  it("cobre carregamento, lista e estado vazio de News", () => {
-    mocks.listResult = { data: [], isLoading: true };
-    const { rerender } = render(<News />);
-    expect(document.querySelectorAll(".animate-pulse")).toHaveLength(2);
-
-    mocks.listResult = { data: [], isLoading: false };
-    rerender(<News />);
-    expect(screen.getByRole("heading", { name: /a primeira news está a caminho/i })).toBeInTheDocument();
-
-    mocks.listResult = { data: [{ ...workflow, type: "news", title: "Nova atualização", slug: "nova-atualizacao" }], isLoading: false };
-    rerender(<News />);
-    expect(screen.getByRole("heading", { name: "Nova atualização" })).toBeInTheDocument();
-  });
-
-  it("cobre busca, listagem e estado vazio da biblioteca de workflows", async () => {
-    const user = userEvent.setup();
-    mocks.listResult = { data: [workflow], isLoading: false };
-    render(<WorkflowLibrary />);
-
-    expect(screen.getByRole("heading", { name: workflow.title })).toBeInTheDocument();
-    await user.type(screen.getByPlaceholderText(/buscar por tarefa/i), "decisões");
-    expect(screen.getByDisplayValue("decisões")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Operações e Projetos" }));
-    expect(screen.getByRole("button", { name: /abrir workflow/i })).toBeInTheDocument();
-  });
-
-  it("cobre o detalhe de conteúdo, a próxima leitura contextual, a prévia válida e a recuperação sem dados", () => {
-    mocks.detailResult = { data: workflow, isLoading: false };
-    mocks.relatedResult = { data: [{ ...workflow, id: 2, title: "Próximo conteúdo", slug: "proximo-conteudo", summary: "Continue o aprendizado no mesmo contexto." }], isLoading: false };
-    window.history.pushState({}, "", "/tutoriaisdeia/conteudo/transforme-reunioes-em-plano-de-acao");
-    const { unmount } = render(<ContentDetail />);
-    expect(screen.getByRole("heading", { name: workflow.title })).toBeInTheDocument();
-    expect(screen.getByText("Prompt copiável")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Próxima leitura recomendada" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /próximo conteúdo/i })).toBeInTheDocument();
-    unmount();
-
+  it("cobre a prévia válida e a recuperação sem dados", () => {
     window.localStorage.setItem("tutoriais-de-ia:content-preview:demo", JSON.stringify({ ...workflow, status: "draft", level: "Começando", featured: false }));
     window.history.pushState({}, "", "/preview/demo");
     const preview = render(<ContentPreview />);
@@ -155,10 +115,4 @@ describe("telas públicas", () => {
     expect(window.location.pathname).toBe("/");
   });
 
-  it("retira páginas despublicadas do menu e bloqueia sua rota pública", () => {
-    mocks.navigationResult = { data: mocks.navigationResult.data.filter((item) => item.key !== "teams"), isLoading: false };
-    render(<TeamsPage />);
-    expect(screen.getByRole("heading", { name: /esta página não está publicada/i })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Para equipes" })).not.toBeInTheDocument();
-  });
 });

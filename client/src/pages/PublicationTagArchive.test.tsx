@@ -9,11 +9,11 @@ import PublicationTagArchive from "./PublicationTagArchive";
 
 describe("PublicationTagArchive", () => {
   it("lista e abre somente conteúdos da tag e publicação selecionadas", () => {
-    window.history.pushState({}, "", "/p/o-cafe-que-te-dei/tags/ia-aplicada");
+    window.history.pushState({}, "", "/account/o-cafe-que-te-dei/tags/ia-aplicada");
     render(<PublicationTagArchive />);
     expect(screen.getByText("IA aplicada")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /rss desta tag/i })).toHaveAttribute("href", "/p/o-cafe-que-te-dei/tags/ia-aplicada/feed.xml");
+    expect(screen.getByRole("link", { name: /rss desta tag/i })).toHaveAttribute("href", "/account/o-cafe-que-te-dei/tags/ia-aplicada/feed.xml");
     fireEvent.click(screen.getByRole("button", { name: /aplicações de ia/i }));
-    expect(window.location.pathname).toBe("/p/o-cafe-que-te-dei/conteudo/aplicacoes");
+    expect(window.location.pathname).toBe("/account/o-cafe-que-te-dei/content/aplicacoes");
   });
 });

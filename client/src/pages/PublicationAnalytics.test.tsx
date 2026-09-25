@@ -14,7 +14,7 @@ vi.mock("@/_core/hooks/useAuth", () => ({ useAuth: () => mocks.auth }));
 import PublicationAnalytics from "./PublicationAnalytics";
 
 describe("PublicationAnalytics", () => {
-  beforeEach(() => { mocks.auth = { user: { role: "admin" }, loading: false, isAuthenticated: true }; window.history.pushState({}, "", "/p/o-cafe-que-te-dei/admin/analytics"); });
+  beforeEach(() => { mocks.auth = { user: { role: "admin" }, loading: false, isAuthenticated: true }; window.history.pushState({}, "", "/account/o-cafe-que-te-dei/admin/analytics"); });
   afterEach(cleanup);
 
   it("exibe somente o resumo e os conteúdos da publicação contextual", () => {

@@ -23,7 +23,7 @@ vi.mock("@/lib/trpc", () => ({ trpc: { publications: {
 import ReaderAccount from "./ReaderAccount";
 
 describe("ReaderAccount", () => {
-  beforeEach(() => { mocks.login.mockReset(); mocks.auth = { isAuthenticated: true, loading: false }; window.history.pushState({}, "", "/p/o-cafe-que-te-dei/conta"); });
+  beforeEach(() => { mocks.login.mockReset(); mocks.auth = { isAuthenticated: true, loading: false }; window.history.pushState({}, "", "/account/o-cafe-que-te-dei/account"); });
   afterEach(cleanup);
 
   it("reúne somente os dados privados da publicação resolvida pela rota", () => {
@@ -33,13 +33,13 @@ describe("ReaderAccount", () => {
     expect(screen.getByText("Acesso Pro ativo")).toBeInTheDocument();
     expect(screen.getByText(/1 interesse configurado/i)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /abrir biblioteca/i }));
-    expect(window.location.pathname).toBe("/p/o-cafe-que-te-dei/biblioteca");
+    expect(window.location.pathname).toBe("/account/o-cafe-que-te-dei/library");
   });
 
   it("pede login e retorna à conta da publicação correta", () => {
     mocks.auth = { isAuthenticated: false, loading: false };
     render(<ReaderAccount />);
     fireEvent.click(screen.getByRole("button", { name: "Entrar" }));
-    expect(mocks.login).toHaveBeenCalledWith("/p/o-cafe-que-te-dei/conta");
+    expect(mocks.login).toHaveBeenCalledWith("/account/o-cafe-que-te-dei/account");
   });
 });

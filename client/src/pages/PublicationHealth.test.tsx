@@ -9,7 +9,7 @@ vi.mock("@/lib/trpc", () => ({ trpc: { publications: { getBySlug: { useQuery: ()
 import PublicationHealth from "./PublicationHealth";
 
 describe("PublicationHealth", () => {
-  beforeEach(() => { mocks.auth = { user: { role: "admin" }, loading: false, isAuthenticated: true }; window.history.pushState({}, "", "/p/o-cafe-que-te-dei/admin/saude"); });
+  beforeEach(() => { mocks.auth = { user: { role: "admin" }, loading: false, isAuthenticated: true }; window.history.pushState({}, "", "/account/o-cafe-que-te-dei/admin/health"); });
 
   it("renderiza apenas os sinais operacionais da publicação selecionada", () => {
     render(<PublicationHealth />);

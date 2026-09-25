@@ -31,7 +31,7 @@ import PublicationContentManager from "./PublicationContentManager";
 describe("PublicationContentManager", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    window.history.pushState({}, "", "/p/o-cafe-que-te-dei/admin/conteudo");
+    window.history.pushState({}, "", "/account/o-cafe-que-te-dei/admin/content");
   });
 
   it("filtra e arquiva apenas o acervo contextual selecionado", async () => {

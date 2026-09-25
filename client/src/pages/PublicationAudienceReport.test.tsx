@@ -9,7 +9,7 @@ vi.mock("@/lib/trpc", () => ({ trpc: { publications: { getBySlug: { useQuery: ()
 import PublicationAudienceReport from "./PublicationAudienceReport";
 
 describe("PublicationAudienceReport", () => {
-  beforeEach(() => { mocks.auth = { user: { role: "admin" }, loading: false, isAuthenticated: true }; window.history.pushState({}, "", "/p/o-cafe-que-te-dei/admin/audiencia/relatorio"); });
+  beforeEach(() => { mocks.auth = { user: { role: "admin" }, loading: false, isAuthenticated: true }; window.history.pushState({}, "", "/account/o-cafe-que-te-dei/admin/audience/report"); });
 
   it("renderiza somente os indicadores da publicação selecionada", () => {
     render(<PublicationAudienceReport />);

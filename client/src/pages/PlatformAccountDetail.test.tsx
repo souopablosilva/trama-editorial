@@ -36,7 +36,7 @@ import PlatformAccountDetail from "./PlatformAccountDetail";
 describe("PlatformAccountDetail", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    window.history.pushState({}, "", "/admin/contas/pablo-silva");
+    window.history.pushState({}, "", "/admin/accounts/pablo-silva");
   });
 
   it("separa o detalhe administrativo da experiência da proprietária", async () => {

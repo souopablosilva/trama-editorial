@@ -39,7 +39,7 @@ import PublicationEditor from "./PublicationEditor";
 describe("PublicationEditor", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    window.history.pushState({}, "", "/p/tutoriais-de-ia/admin/editor");
+    window.history.pushState({}, "", "/account/tutoriais-de-ia/admin/editor");
     window.localStorage.clear();
     mocks.templates = { data: [] };
     mocks.planAccess = { data: { plan: "studio", emailVerified: true, capabilities: { scheduling: true, team: true, templates: true, newsletter: true, customDomain: true, customTheme: true, advancedAnalytics: true, proAccess: true, integrations: true, portability: true, advancedOperations: true, editorialGovernance: true } } };
@@ -143,7 +143,7 @@ describe("PublicationEditor", () => {
 
   it("aplica apenas o template listado para a publicação contextual", async () => {
     mocks.templates = { data: [{ id: 14, snapshot: JSON.stringify({ type: "workflow", title: "Modelo operacional", slug: "modelo-operacional", summary: "Resumo de template para um workflow operacional.", body: "Corpo inicial do template.", richContent: "", category: "Operações", tools: "", tags: "", level: "Intermediário", duration: "20 min", artifact: "Checklist", promptContent: "Prompt", skillContent: "# Skill", toolOptions: "", qaChecklist: "", featured: true, noIndex: false }) }] };
-    window.history.pushState({}, "", "/p/tutoriais-de-ia/admin/editor?templateId=14");
+    window.history.pushState({}, "", "/account/tutoriais-de-ia/admin/editor?templateId=14");
     render(<PublicationEditor />);
 
     expect(await screen.findByDisplayValue("Modelo operacional")).toBeInTheDocument();

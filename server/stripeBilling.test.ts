@@ -6,8 +6,9 @@ const stripeMocks = vi.hoisted(() => ({
   portalCreate: vi.fn(),
   constructEvent: vi.fn(),
   retrieveSubscription: vi.fn(),
+  cancelSubscription: vi.fn(),
 }));
-vi.mock("stripe", () => ({ default: vi.fn(() => ({ checkout: { sessions: { create: stripeMocks.checkoutCreate } }, billingPortal: { sessions: { create: stripeMocks.portalCreate } }, webhooks: { constructEvent: stripeMocks.constructEvent }, subscriptions: { retrieve: stripeMocks.retrieveSubscription } })) }));
+vi.mock("stripe", () => ({ default: vi.fn(() => ({ checkout: { sessions: { create: stripeMocks.checkoutCreate } }, billingPortal: { sessions: { create: stripeMocks.portalCreate } }, webhooks: { constructEvent: stripeMocks.constructEvent }, subscriptions: { retrieve: stripeMocks.retrieveSubscription, cancel: stripeMocks.cancelSubscription } })) }));
 
 const dbMocks = vi.hoisted(() => ({
   getPublicationBySlug: vi.fn(),
@@ -21,7 +22,7 @@ const dbMocks = vi.hoisted(() => ({
 }));
 vi.mock("./db", () => dbMocks);
 
-import { createStripeCheckoutSession, stripeWebhookHandler } from "./stripeBilling";
+import { cancelStripeSubscriptions, createStripeCheckoutSession, stripeWebhookHandler } from "./stripeBilling";
 
 function response() {
   const res: any = { statusCode: 200, body: null };
@@ -41,10 +42,11 @@ describe("Stripe billing", () => {
     dbMocks.getUserById.mockResolvedValue({ id: 11, email: "reader@example.com", emailVerifiedAt: new Date() });
     dbMocks.getPublicationPaymentSubscription.mockResolvedValue(null);
     stripeMocks.checkoutCreate.mockResolvedValue({ url: "https://checkout.stripe.test/session" });
+    stripeMocks.cancelSubscription.mockResolvedValue({ status: "canceled" });
   });
 
   it("cria Checkout hospedado somente para oferta publicada e leitora verificada", async () => {
-    const result = await createStripeCheckoutSession({ publicationSlug: "o-cafe", offerId: 7, userId: 11, returnPath: "/conta/o-cafe/pro" });
+    const result = await createStripeCheckoutSession({ publicationSlug: "o-cafe", offerId: 7, userId: 11, returnPath: "/account/o-cafe/pro" });
     expect(result).toEqual({ url: "https://checkout.stripe.test/session", mode: "test" });
     expect(stripeMocks.checkoutCreate).toHaveBeenCalledWith(expect.objectContaining({ mode: "subscription", line_items: [{ price: "price_test", quantity: 1 }], customer_email: "reader@example.com", subscription_data: { metadata: expect.objectContaining({ publicationId: "30", userId: "11", accessOfferId: "7", level: "pro" }) } }), expect.objectContaining({ idempotencyKey: expect.stringContaining("trama-checkout-30-11-7") }));
   });
@@ -93,5 +95,11 @@ describe("Stripe billing", () => {
     await stripeWebhookHandler({ body: Buffer.from("{}"), header: vi.fn(() => "signature") } as any, res);
     expect(res.body).toEqual({ received: true, duplicate: true });
     expect(dbMocks.applyStripeSubscriptionState).not.toHaveBeenCalled();
+  });
+
+  it("deduplica e cancela assinaturas antes de apagar uma conta", async () => {
+    await expect(cancelStripeSubscriptions(["sub_1", "sub_1", "sub_2"])).resolves.toEqual({ inspected: 2, canceled: 2, missing: 0 });
+    expect(stripeMocks.cancelSubscription).toHaveBeenNthCalledWith(1, "sub_1", { prorate: false });
+    expect(stripeMocks.cancelSubscription).toHaveBeenNthCalledWith(2, "sub_2", { prorate: false });
   });
 });

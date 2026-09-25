@@ -51,7 +51,7 @@ describe("AccountPortfolio", () => {
     expect(cafeCard).not.toBeNull();
 
     await user.click(within(cafeCard as HTMLElement).getByRole("button", { name: /administrar publicação/i }));
-    expect(window.location.pathname).toBe("/p/o-cafe-que-te-dei/admin");
+    expect(window.location.pathname).toBe("/pablo-silva/o-cafe-que-te-dei/admin");
   });
 
   it("não consulta nem expõe o portfólio sem sessão", () => {

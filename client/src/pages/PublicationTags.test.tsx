@@ -27,7 +27,7 @@ describe("PublicationTags", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.tags.data = [{ id: 1, name: "Caderno", slug: "caderno", group: "Formato" }];
-    window.history.pushState({}, "", "/p/o-cafe-que-te-dei/admin/tags");
+    window.history.pushState({}, "", "/account/o-cafe-que-te-dei/admin/tags");
   });
 
   it("lista e cria tags somente no contexto da publicação selecionada", async () => {

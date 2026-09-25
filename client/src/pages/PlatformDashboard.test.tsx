@@ -37,6 +37,6 @@ describe("PlatformDashboard", () => {
     expect(screen.getByText("Café Editorial")).toBeInTheDocument();
     expect(screen.getByText("atrasadas")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /ver agenda e ocorrências/i }));
-    expect(window.location.pathname).toBe("/admin/agenda");
+    expect(window.location.pathname).toBe("/admin/schedule");
   });
 });

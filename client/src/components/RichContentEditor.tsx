@@ -60,17 +60,12 @@ function ToolButton({ title, active, onClick, children }: { title: string; activ
   return <button type="button" title={title} aria-label={title} aria-pressed={active} onClick={onClick} className={`inline-flex h-9 w-9 items-center justify-center rounded-lg transition ${active ? "bg-[#CBE7E4] text-[#006D77]" : "text-[#536168] hover:bg-[#F2E9D8] hover:text-[#172126]"}`}>{children}</button>;
 }
 
-export default function RichContentEditor({ value, fallback, onChange }: { value: string; fallback: string; onChange: (richContent: string, plainText: string) => void }) {
+export default function RichContentEditor({ value, fallback, publicationSlug, onChange }: { value: string; fallback: string; publicationSlug: string; onChange: (richContent: string, plainText: string) => void }) {
   const [dialog, setDialog] = useState<EditorDialog>(null);
   const [mediaUrl, setMediaUrl] = useState("");
   const [mediaAlt, setMediaAlt] = useState("");
   const [galleryImages, setGalleryImages] = useState<GalleryImage[]>([]);
-  const publicationSlug = typeof window === "undefined" ? null : window.location.pathname.match(/^\/p\/([^/]+)\/admin\//)?.[1] ?? null;
-  const legacyUpload = trpc.admin.media.upload.useMutation({ onError: (error) => toast.error(error.message) });
-  const publicationApi = (trpc as any).publications;
-  const hasPublicationUpload = Boolean(publicationApi?.uploadMedia);
-  const publicationUpload = publicationApi?.uploadMedia?.useMutation?.({ onError: (error: Error) => toast.error(error.message) }) ?? legacyUpload;
-  const upload = publicationSlug && hasPublicationUpload ? publicationUpload : legacyUpload;
+  const upload = trpc.publications.uploadMedia.useMutation({ onError: (error) => toast.error(error.message) });
   const initialDocument = useMemo(() => richDocumentForEditor(value, fallback), []);
   const editor = useEditor({
     extensions: [
@@ -143,7 +138,7 @@ export default function RichContentEditor({ value, fallback, onChange }: { value
       reader.readAsDataURL(file);
     });
     const mediaInput = { fileName: file.name, mimeType: file.type as (typeof acceptedMimeTypes)[number], dataBase64: base64 };
-    const result = publicationSlug && hasPublicationUpload ? await publicationUpload.mutateAsync({ publicationSlug, ...mediaInput }) : await legacyUpload.mutateAsync(mediaInput);
+    const result = await upload.mutateAsync({ publicationSlug, ...mediaInput });
     if (dialog === "gallery") { setGalleryImages(current => [...current, { src: result.url, alt: mediaAlt.trim(), caption: mediaAlt.trim() }]); toast.success(t("Imagem adicionada à galeria.")); return; }
     editor.chain().focus().setImage({ src: result.url, alt: mediaAlt.trim(), title: mediaAlt.trim() }).run();
     setDialog(null); setMediaAlt("");

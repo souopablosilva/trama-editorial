@@ -618,6 +618,7 @@ export type PublicationInput = {
 export type AccountInput = { name: string; slug: string; plan?: AccountPlan; publicationLimit?: number; seatLimit?: number };
 export type AccountLicenseInput = { plan: AccountPlan; status: "trial" | "active" | "past_due" | "suspended" | "canceled"; publicationLimit: number; seatLimit: number; currentPeriodEndsAt?: Date | null };
 export type AccountStatus = "active" | "suspended" | "archived";
+export const ACCOUNT_DELETION_GRACE_DAYS = 30;
 
 function assertRootSlugIsAvailable(slug: string) {
   if (RESERVED_ROOT_SLUGS.has(slug.toLowerCase())) throw new Error("Este endereço é reservado pela plataforma.");
@@ -666,11 +667,140 @@ export async function updateAccountStatus(accountId: number, status: AccountStat
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível no momento.");
   return db.transaction(async tx => {
-    await tx.update(accounts).set({ status }).where(eq(accounts.id, accountId));
+    await tx.update(accounts).set({ status, deletionRequestedAt: null, deletionScheduledFor: null, deletionRequestedByUserId: null }).where(eq(accounts.id, accountId));
     const updated = await tx.select().from(accounts).where(eq(accounts.id, accountId)).limit(1);
     if (!updated[0]) throw new Error("Conta não encontrada.");
     await tx.insert(accountAuditEvents).values({ accountId, actorUserId, action: "account.status_update", entityType: "account", entityId: accountId, summary: `Status da conta alterado para ${status}.` });
     return updated[0];
+  });
+}
+
+export async function requestAccountDeletion(accountSlug: string, actorUserId: number, confirmation: string, now = new Date()) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  if (confirmation.trim() !== accountSlug) throw new Error("Digite o endereço exato da conta para confirmar o encerramento.");
+  if (accountSlug === "trama-inicial") throw new Error("A conta editorial de demonstração não pode ser encerrada por este fluxo.");
+  return db.transaction(async tx => {
+    const rows = await tx.select({ account: accounts, role: accountMembers.role })
+      .from(accounts)
+      .innerJoin(accountMembers, and(eq(accountMembers.accountId, accounts.id), eq(accountMembers.userId, actorUserId)))
+      .where(eq(accounts.slug, accountSlug))
+      .limit(1)
+      .for("update");
+    const resolved = rows[0];
+    if (!resolved || resolved.role !== "owner") throw new Error("Somente uma proprietária pode encerrar esta conta.");
+    if (resolved.account.deletionScheduledFor) return resolved.account;
+    if (resolved.account.status !== "active") throw new Error("A conta precisa estar ativa para iniciar o encerramento.");
+    const deletionScheduledFor = new Date(now.getTime() + ACCOUNT_DELETION_GRACE_DAYS * 24 * 60 * 60 * 1000);
+    await tx.update(accounts).set({ status: "archived", deletionRequestedAt: now, deletionScheduledFor, deletionRequestedByUserId: actorUserId }).where(eq(accounts.id, resolved.account.id));
+    await tx.insert(accountAuditEvents).values({ accountId: resolved.account.id, actorUserId, action: "account.deletion_requested", entityType: "account", entityId: resolved.account.id, summary: `Exclusão definitiva agendada para ${deletionScheduledFor.toISOString()}.` });
+    const updated = await tx.select().from(accounts).where(eq(accounts.id, resolved.account.id)).limit(1);
+    if (!updated[0]) throw new Error("Conta não encontrada.");
+    return updated[0];
+  });
+}
+
+export async function cancelAccountDeletion(accountSlug: string, actorUserId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  return db.transaction(async tx => {
+    const rows = await tx.select({ account: accounts, role: accountMembers.role })
+      .from(accounts)
+      .innerJoin(accountMembers, and(eq(accountMembers.accountId, accounts.id), eq(accountMembers.userId, actorUserId)))
+      .where(eq(accounts.slug, accountSlug))
+      .limit(1)
+      .for("update");
+    const resolved = rows[0];
+    if (!resolved || resolved.role !== "owner") throw new Error("Somente uma proprietária pode cancelar o encerramento desta conta.");
+    if (!resolved.account.deletionScheduledFor) throw new Error("Esta conta não possui exclusão agendada.");
+    await tx.update(accounts).set({ status: "active", deletionRequestedAt: null, deletionScheduledFor: null, deletionRequestedByUserId: null }).where(eq(accounts.id, resolved.account.id));
+    await tx.insert(accountAuditEvents).values({ accountId: resolved.account.id, actorUserId, action: "account.deletion_canceled", entityType: "account", entityId: resolved.account.id, summary: "Exclusão definitiva cancelada durante a janela de recuperação." });
+    const updated = await tx.select().from(accounts).where(eq(accounts.id, resolved.account.id)).limit(1);
+    if (!updated[0]) throw new Error("Conta não encontrada.");
+    return updated[0];
+  });
+}
+
+export async function listAccountsDueForDeletion(now = new Date(), limit = 20) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  return db.select({ id: accounts.id, slug: accounts.slug, deletionScheduledFor: accounts.deletionScheduledFor })
+    .from(accounts)
+    .where(and(eq(accounts.status, "archived"), isNotNull(accounts.deletionScheduledFor), lte(accounts.deletionScheduledFor, now)))
+    .orderBy(asc(accounts.deletionScheduledFor), asc(accounts.id))
+    .limit(Math.max(1, Math.min(100, limit)));
+}
+
+export async function listAccountStripeSubscriptionsForCancellation(accountId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  return db.select({ providerSubscriptionId: publicationPaymentSubscriptions.providerSubscriptionId })
+    .from(publicationPaymentSubscriptions)
+    .innerJoin(publications, eq(publications.id, publicationPaymentSubscriptions.publicationId))
+    .where(and(eq(publications.accountId, accountId), inArray(publicationPaymentSubscriptions.status, ["incomplete", "trialing", "active", "past_due", "unpaid", "paused"])));
+}
+
+export async function purgeAccountData(accountId: number, now = new Date()) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  return db.transaction(async tx => {
+    const due = await tx.select({ id: accounts.id, slug: accounts.slug, deletionScheduledFor: accounts.deletionScheduledFor })
+      .from(accounts)
+      .where(and(eq(accounts.id, accountId), eq(accounts.status, "archived"), isNotNull(accounts.deletionScheduledFor), lte(accounts.deletionScheduledFor, now)))
+      .limit(1)
+      .for("update");
+    if (!due[0]) return { purged: false as const, reason: "not_due" as const };
+    if (due[0].slug === "trama-inicial") throw new Error("A conta editorial de demonstração não pode ser removida.");
+
+    const publicationRows = await tx.select({ id: publications.id }).from(publications).where(eq(publications.accountId, accountId));
+    const publicationIds = publicationRows.map(row => row.id);
+    if (publicationIds.length) {
+      const [pathRows, contentRows] = await Promise.all([
+        tx.select({ id: learningPaths.id }).from(learningPaths).where(inArray(learningPaths.publicationId, publicationIds)),
+        tx.select({ id: contentItems.id }).from(contentItems).where(inArray(contentItems.publicationId, publicationIds)),
+      ]);
+      const pathIds = pathRows.map(row => row.id);
+      const contentIds = contentRows.map(row => row.id);
+      if (pathIds.length) await tx.delete(learningPathItems).where(inArray(learningPathItems.learningPathId, pathIds));
+      if (contentIds.length) await tx.delete(contentRelations).where(or(inArray(contentRelations.sourceContentId, contentIds), inArray(contentRelations.targetContentId, contentIds)));
+
+      await tx.delete(publicationWebhookDeliveries).where(inArray(publicationWebhookDeliveries.publicationId, publicationIds));
+      await tx.delete(publicationWebhookEvents).where(inArray(publicationWebhookEvents.publicationId, publicationIds));
+      await tx.delete(publicationWebhookEndpoints).where(inArray(publicationWebhookEndpoints.publicationId, publicationIds));
+      await tx.delete(publicationApiKeys).where(inArray(publicationApiKeys.publicationId, publicationIds));
+      await tx.delete(newsletterCampaignDeliveries).where(inArray(newsletterCampaignDeliveries.publicationId, publicationIds));
+      await tx.delete(newsletterCampaigns).where(inArray(newsletterCampaigns.publicationId, publicationIds));
+      await tx.delete(audienceSegmentMembers).where(inArray(audienceSegmentMembers.publicationId, publicationIds));
+      await tx.delete(audienceSegments).where(inArray(audienceSegments.publicationId, publicationIds));
+      await tx.delete(newsletterSubscriberPreferences).where(inArray(newsletterSubscriberPreferences.publicationId, publicationIds));
+      await tx.delete(newsletterSubscribers).where(inArray(newsletterSubscribers.publicationId, publicationIds));
+      await tx.delete(teamInterestLeads).where(inArray(teamInterestLeads.publicationId, publicationIds));
+      await tx.delete(readerLibraryItems).where(inArray(readerLibraryItems.publicationId, publicationIds));
+      await tx.delete(readerEntitlements).where(inArray(readerEntitlements.publicationId, publicationIds));
+      await tx.delete(publicationPaymentSubscriptions).where(inArray(publicationPaymentSubscriptions.publicationId, publicationIds));
+      await tx.delete(publicationAccessOffers).where(inArray(publicationAccessOffers.publicationId, publicationIds));
+      await tx.delete(contentEvents).where(inArray(contentEvents.publicationId, publicationIds));
+      await tx.delete(contentRevisions).where(inArray(contentRevisions.publicationId, publicationIds));
+      await tx.delete(editorialNotes).where(inArray(editorialNotes.publicationId, publicationIds));
+      await tx.delete(editorialReviews).where(inArray(editorialReviews.publicationId, publicationIds));
+      await tx.delete(contentTemplates).where(inArray(contentTemplates.publicationId, publicationIds));
+      await tx.delete(learningPaths).where(inArray(learningPaths.publicationId, publicationIds));
+      await tx.delete(contentTags).where(inArray(contentTags.publicationId, publicationIds));
+      await tx.delete(siteNavigationItems).where(inArray(siteNavigationItems.publicationId, publicationIds));
+      await tx.delete(adminAuditEvents).where(inArray(adminAuditEvents.publicationId, publicationIds));
+      await tx.delete(publicationAuthorProfiles).where(inArray(publicationAuthorProfiles.publicationId, publicationIds));
+      await tx.delete(publicationMembers).where(inArray(publicationMembers.publicationId, publicationIds));
+      await tx.delete(contentItems).where(inArray(contentItems.publicationId, publicationIds));
+      await tx.delete(routeSlugs).where(inArray(routeSlugs.publicationId, publicationIds));
+      await tx.delete(publications).where(inArray(publications.id, publicationIds));
+    }
+    await tx.delete(accountInvitations).where(eq(accountInvitations.accountId, accountId));
+    await tx.delete(accountLicenses).where(eq(accountLicenses.accountId, accountId));
+    await tx.delete(accountAuditEvents).where(eq(accountAuditEvents.accountId, accountId));
+    await tx.delete(accountMembers).where(eq(accountMembers.accountId, accountId));
+    await tx.delete(routeSlugs).where(eq(routeSlugs.accountId, accountId));
+    await tx.delete(accounts).where(eq(accounts.id, accountId));
+    return { purged: true as const, accountId, publicationCount: publicationIds.length };
   });
 }
 
@@ -912,11 +1042,11 @@ export async function getPublicationBySlug(slug: string) {
   if (!db) throw new Error("Banco de dados indisponível no momento.");
   const routed = await db.select({ publicationId: routeSlugs.publicationId }).from(routeSlugs).where(and(eq(routeSlugs.slug, slug), eq(routeSlugs.kind, "publication"))).limit(1);
   if (routed[0]?.publicationId) {
-    const publication = await db.select().from(publications).where(eq(publications.id, routed[0].publicationId)).limit(1);
-    return publication[0];
+    const publication = await db.select({ publication: publications }).from(publications).innerJoin(accounts, eq(accounts.id, publications.accountId)).where(and(eq(publications.id, routed[0].publicationId), eq(accounts.status, "active"))).limit(1);
+    return publication[0]?.publication;
   }
-  const result = await db.select().from(publications).where(eq(publications.slug, slug)).limit(2);
-  return result.length === 1 ? result[0] : undefined;
+  const result = await db.select({ publication: publications }).from(publications).innerJoin(accounts, eq(accounts.id, publications.accountId)).where(and(eq(publications.slug, slug), eq(accounts.status, "active"))).limit(2);
+  return result.length === 1 ? result[0].publication : undefined;
 }
 
 export function publicationRouteSlug(accountSlug: string, publicationSlug: string) {
@@ -926,15 +1056,15 @@ export function publicationRouteSlug(accountSlug: string, publicationSlug: strin
 export async function getPublicationByAccountAndSlug(accountSlug: string, publicationSlug: string) {
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível no momento.");
-  const result = await db.select({ publication: publications, account: accounts }).from(publications).innerJoin(accounts, eq(publications.accountId, accounts.id)).where(and(eq(accounts.slug, accountSlug), eq(publications.slug, publicationSlug))).limit(1);
+  const result = await db.select({ publication: publications, account: accounts }).from(publications).innerJoin(accounts, eq(publications.accountId, accounts.id)).where(and(eq(accounts.slug, accountSlug), eq(accounts.status, "active"), eq(publications.slug, publicationSlug))).limit(1);
   return result[0];
 }
 
 export async function getPublicationByCustomDomain(domain: string) {
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível no momento.");
-  const result = await db.select().from(publications).where(eq(publications.customDomain, domain)).limit(1);
-  return result[0];
+  const result = await db.select({ publication: publications }).from(publications).innerJoin(accounts, eq(accounts.id, publications.accountId)).where(and(eq(publications.customDomain, domain), eq(accounts.status, "active"))).limit(1);
+  return result[0]?.publication;
 }
 
 export async function listPublicationsForUser(userId: number) {
@@ -1483,7 +1613,10 @@ export async function listDispatchablePublicationWebhookDeliveries(now = new Dat
   if (!db) throw new Error("Banco de dados indisponível no momento.");
   return db.select({ id: publicationWebhookDeliveries.id, publicationId: publicationWebhookDeliveries.publicationId, eventId: publicationWebhookDeliveries.eventId, endpointId: publicationWebhookDeliveries.endpointId }).from(publicationWebhookDeliveries)
     .innerJoin(publicationWebhookEndpoints, eq(publicationWebhookEndpoints.id, publicationWebhookDeliveries.endpointId))
+    .innerJoin(publications, eq(publications.id, publicationWebhookDeliveries.publicationId))
+    .innerJoin(accounts, eq(accounts.id, publications.accountId))
     .where(and(
+      eq(accounts.status, "active"),
       eq(publicationWebhookEndpoints.status, "active"),
       lt(publicationWebhookDeliveries.attemptCount, maxAttempts),
       or(
@@ -1498,6 +1631,8 @@ export async function claimPublicationWebhookDelivery(candidate: PublicationWebh
   if (!db) throw new Error("Banco de dados indisponível no momento.");
   const leaseExpiresAt = new Date(now.getTime() + leaseMs);
   return db.transaction(async (tx) => {
+    const account = await tx.select({ status: accounts.status }).from(publications).innerJoin(accounts, eq(accounts.id, publications.accountId)).where(eq(publications.id, candidate.publicationId)).limit(1);
+    if (account[0]?.status !== "active") return null;
     const claimed = await tx.update(publicationWebhookDeliveries).set({ status: "processing", attemptCount: sql`${publicationWebhookDeliveries.attemptCount} + 1`, lastAttemptAt: now, leaseExpiresAt, errorMessage: null }).where(and(
       eq(publicationWebhookDeliveries.id, candidate.id),
       eq(publicationWebhookDeliveries.publicationId, candidate.publicationId),
@@ -2604,7 +2739,9 @@ export async function listDueScheduledContent(now = new Date(), limit = 100) {
   return db
     .select({ id: contentItems.id, taskUid: contentItems.scheduleCronTaskUid, scheduledFor: contentItems.scheduledFor })
     .from(contentItems)
-    .where(and(eq(contentItems.status, "scheduled"), lte(contentItems.scheduledFor, now), isNotNull(contentItems.scheduleCronTaskUid)))
+    .innerJoin(publications, eq(publications.id, contentItems.publicationId))
+    .innerJoin(accounts, eq(accounts.id, publications.accountId))
+    .where(and(eq(accounts.status, "active"), eq(contentItems.status, "scheduled"), lte(contentItems.scheduledFor, now), isNotNull(contentItems.scheduleCronTaskUid)))
     .orderBy(asc(contentItems.scheduledFor), asc(contentItems.id))
     .limit(limit);
 }
@@ -2980,7 +3117,10 @@ export async function listDispatchableNewsletterDeliveries(now = new Date(), lim
       eq(newsletterCampaigns.id, newsletterCampaignDeliveries.campaignId),
       eq(newsletterCampaigns.publicationId, newsletterCampaignDeliveries.publicationId),
     ))
+    .innerJoin(publications, eq(publications.id, newsletterCampaignDeliveries.publicationId))
+    .innerJoin(accounts, eq(accounts.id, publications.accountId))
     .where(and(
+      eq(accounts.status, "active"),
       inArray(newsletterCampaigns.status, ["queued", "sending"]),
       or(
         and(eq(newsletterCampaignDeliveries.status, "pending"), lt(newsletterCampaignDeliveries.attemptCount, maxAttempts)),
@@ -2996,6 +3136,8 @@ export async function claimNewsletterDelivery(candidate: NewsletterDeliveryCandi
   if (!db) throw new Error("Banco de dados indisponível no momento.");
   const staleBefore = new Date(now.getTime() - leaseMs);
   return db.transaction(async tx => {
+    const account = await tx.select({ status: accounts.status }).from(publications).innerJoin(accounts, eq(accounts.id, publications.accountId)).where(eq(publications.id, candidate.publicationId)).limit(1);
+    if (account[0]?.status !== "active") return null;
     const claimed = await tx.update(newsletterCampaignDeliveries).set({
       status: "processing",
       attemptCount: sql`case when ${newsletterCampaignDeliveries.status} = 'pending' then ${newsletterCampaignDeliveries.attemptCount} + 1 else ${newsletterCampaignDeliveries.attemptCount} end`,

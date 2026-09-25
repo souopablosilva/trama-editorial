@@ -105,63 +105,68 @@ async function startServer() {
   app.get("/api/v1/publications/:publicationSlug/content", publicationContentApiHandler);
   app.get("/api/v1/publications/:publicationSlug/content/:contentSlug", publicationContentDetailApiHandler);
   app.get("/unsubscribe", newsletterUnsubscribePage);
-  app.get("/p/:publicationSlug/sitemap.xml", async (req, res) => {
-    const publication = await getPublicationBySlug(req.params.publicationSlug);
+  app.get("/:accountSlug/:publicationSlug/sitemap.xml", async (req, res) => {
+    const accountSlug = req.params.accountSlug;
+    const publication = await getPublicationBySlug(`${accountSlug}--${req.params.publicationSlug}`);
     if (!publication) return res.status(404).type("text/plain").send("Publicação não encontrada.");
     const origin = originForRequest(req);
     const items = await listPublicationDiscoverableContent(publication.id);
-    const urls = [`<url><loc>${escapeXml(`${origin}/p/${publication.slug}`)}</loc></url>`, `<url><loc>${escapeXml(`${origin}/p/${publication.slug}/arquivo`)}</loc></url>`, ...items.map(item => `<url><loc>${escapeXml(`${origin}/p/${publication.slug}/conteudo/${item.slug}`)}</loc>${item.updatedAt ? `<lastmod>${item.updatedAt.toISOString()}</lastmod>` : ""}</url>`)];
+    const urls = [`<url><loc>${escapeXml(`${origin}/${accountSlug}/${publication.slug}`)}</loc></url>`, `<url><loc>${escapeXml(`${origin}/${accountSlug}/${publication.slug}/archive`)}</loc></url>`, ...items.map(item => `<url><loc>${escapeXml(`${origin}/${accountSlug}/${publication.slug}/content/${item.slug}`)}</loc>${item.updatedAt ? `<lastmod>${item.updatedAt.toISOString()}</lastmod>` : ""}</url>`)];
     return res.type("application/xml").send(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.join("")}</urlset>`);
   });
-  app.get("/p/:publicationSlug/feed.xml", async (req, res) => {
-    const publication = await getPublicationBySlug(req.params.publicationSlug);
+  app.get("/:accountSlug/:publicationSlug/feed.xml", async (req, res) => {
+    const accountSlug = req.params.accountSlug;
+    const publication = await getPublicationBySlug(`${accountSlug}--${req.params.publicationSlug}`);
     if (!publication) return res.status(404).type("text/plain").send("Publicação não encontrada.");
     const origin = originForRequest(req);
-    const channelUrl = `${origin}/p/${publication.slug}`;
+    const channelUrl = `${origin}/${accountSlug}/${publication.slug}`;
     const items = await listPublicationDiscoverableContent(publication.id);
     const entries = items.map(item => {
-      const link = `${channelUrl}/conteudo/${item.slug}`;
+      const link = `${channelUrl}/content/${item.slug}`;
       return `<item><title>${escapeXml(item.seoTitle || item.title)}</title><link>${escapeXml(link)}</link><guid isPermaLink="true">${escapeXml(link)}</guid><description>${escapeXml(item.seoDescription || item.summary)}</description>${item.publishedAt ? `<pubDate>${item.publishedAt.toUTCString()}</pubDate>` : ""}</item>`;
     });
     return res.type("application/rss+xml").send(`<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>${escapeXml(publication.name)}</title><link>${escapeXml(channelUrl)}</link><description>${escapeXml(publication.description)}</description><lastBuildDate>${new Date().toUTCString()}</lastBuildDate>${entries.join("")}</channel></rss>`);
   });
-  app.get("/p/:publicationSlug/tags/:tagSlug/feed.xml", async (req, res) => {
-    const publication = await getPublicationBySlug(req.params.publicationSlug);
+  app.get("/:accountSlug/:publicationSlug/tags/:tagSlug/feed.xml", async (req, res) => {
+    const accountSlug = req.params.accountSlug;
+    const publication = await getPublicationBySlug(`${accountSlug}--${req.params.publicationSlug}`);
     if (!publication) return res.status(404).type("text/plain").send("Publicação não encontrada.");
     const archive = await getPublicationTagArchive(publication.id, req.params.tagSlug);
     if (!archive) return res.status(404).type("text/plain").send("Tag não encontrada.");
     const origin = originForRequest(req);
-    const channelUrl = `${origin}/p/${publication.slug}/tags/${archive.tag.slug}`;
+    const channelUrl = `${origin}/${accountSlug}/${publication.slug}/tags/${archive.tag.slug}`;
     const entries = archive.content.map(item => {
-      const link = `${origin}/p/${publication.slug}/conteudo/${item.slug}`;
+      const link = `${origin}/${accountSlug}/${publication.slug}/content/${item.slug}`;
       return `<item><title>${escapeXml(item.seoTitle || item.title)}</title><link>${escapeXml(link)}</link><guid isPermaLink="true">${escapeXml(link)}</guid><description>${escapeXml(item.seoDescription || item.summary)}</description>${item.publishedAt ? `<pubDate>${item.publishedAt.toUTCString()}</pubDate>` : ""}</item>`;
     });
     return res.type("application/rss+xml").send(`<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>${escapeXml(`${publication.name} · ${archive.tag.name}`)}</title><link>${escapeXml(channelUrl)}</link><description>${escapeXml(`Conteúdos de ${archive.tag.name} em ${publication.name}.`)}</description><lastBuildDate>${new Date().toUTCString()}</lastBuildDate>${entries.join("")}</channel></rss>`);
   });
-  app.get("/p/:publicationSlug/atom.xml", async (req, res) => {
-    const publication = await getPublicationBySlug(req.params.publicationSlug);
+  app.get("/:accountSlug/:publicationSlug/atom.xml", async (req, res) => {
+    const accountSlug = req.params.accountSlug;
+    const publication = await getPublicationBySlug(`${accountSlug}--${req.params.publicationSlug}`);
     if (!publication) return res.status(404).type("text/plain").send("Publicação não encontrada.");
     const origin = originForRequest(req);
-    const feedUrl = `${origin}/p/${publication.slug}/atom.xml`;
-    const channelUrl = `${origin}/p/${publication.slug}`;
+    const feedUrl = `${origin}/${accountSlug}/${publication.slug}/atom.xml`;
+    const channelUrl = `${origin}/${accountSlug}/${publication.slug}`;
     const items = await listPublicationDiscoverableContent(publication.id);
     const entries = items.map(item => {
-      const link = `${channelUrl}/conteudo/${item.slug}`;
+      const link = `${channelUrl}/content/${item.slug}`;
       const updated = (item.updatedAt || item.publishedAt || item.createdAt).toISOString();
       return `<entry><title>${escapeXml(item.seoTitle || item.title)}</title><id>${escapeXml(link)}</id><link href="${escapeXml(link)}"/><updated>${updated}</updated><summary>${escapeXml(item.seoDescription || item.summary)}</summary></entry>`;
     });
     return res.type("application/atom+xml").send(`<?xml version="1.0" encoding="UTF-8"?><feed xmlns="http://www.w3.org/2005/Atom"><title>${escapeXml(publication.name)}</title><id>${escapeXml(channelUrl)}</id><link href="${escapeXml(feedUrl)}" rel="self"/><link href="${escapeXml(channelUrl)}"/><updated>${(items[0]?.updatedAt || publication.updatedAt).toISOString()}</updated><subtitle>${escapeXml(publication.description)}</subtitle>${entries.join("")}</feed>`);
   });
-  app.get("/p/:publicationSlug/tags/:tagSlug/atom.xml", async (req, res) => {
-    const publication = await getPublicationBySlug(req.params.publicationSlug);
+  app.get("/:accountSlug/:publicationSlug/tags/:tagSlug/atom.xml", async (req, res) => {
+    const accountSlug = req.params.accountSlug;
+    const publication = await getPublicationBySlug(`${accountSlug}--${req.params.publicationSlug}`);
     if (!publication) return res.status(404).type("text/plain").send("Publicação não encontrada.");
     const archive = await getPublicationTagArchive(publication.id, req.params.tagSlug);
     if (!archive) return res.status(404).type("text/plain").send("Tag não encontrada.");
     const origin = originForRequest(req);
-    const channelUrl = `${origin}/p/${publication.slug}/tags/${archive.tag.slug}`;
+    const channelUrl = `${origin}/${accountSlug}/${publication.slug}/tags/${archive.tag.slug}`;
     const feedUrl = `${channelUrl}/atom.xml`;
     const entries = archive.content.map(item => {
-      const link = `${origin}/p/${publication.slug}/conteudo/${item.slug}`;
+      const link = `${origin}/${accountSlug}/${publication.slug}/content/${item.slug}`;
       const updated = (item.updatedAt || item.publishedAt || item.createdAt).toISOString();
       return `<entry><title>${escapeXml(item.seoTitle || item.title)}</title><id>${escapeXml(link)}</id><link href="${escapeXml(link)}"/><updated>${updated}</updated><summary>${escapeXml(item.seoDescription || item.summary)}</summary></entry>`;
     });

@@ -19,7 +19,7 @@ vi.mock("@/lib/trpc", () => ({ trpc: { useUtils: () => ({ publications: { reader
 import PublicationAccess from "./PublicationAccess";
 
 describe("PublicationAccess", () => {
-  beforeEach(() => { mocks.grant.mockReset(); mocks.saveOffer.mockReset(); window.history.pushState({}, "", "/p/o-cafe-que-te-dei/admin/acesso"); });
+  beforeEach(() => { mocks.grant.mockReset(); mocks.saveOffer.mockReset(); window.history.pushState({}, "", "/account/o-cafe-que-te-dei/admin/access"); });
 
   it("lista e concede entitlements somente com o slug contextual", () => {
     render(<PublicationAccess />);

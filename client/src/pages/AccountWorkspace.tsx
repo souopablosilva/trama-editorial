@@ -3,6 +3,7 @@ import { useAuth } from "@/_core/hooks/useAuth";
 import { startLogin } from "@/const";
 import { trpc } from "@/lib/trpc";
 import { AccountGovernance } from "@/components/AccountGovernance";
+import { AccountClosurePanel, AccountClosurePending } from "@/components/AccountClosurePanel";
 import {
   ArrowLeft,
   ArrowRight,
@@ -133,6 +134,8 @@ export default function AccountWorkspace({ accountSlug }: { accountSlug: string 
     if (canCreate) create.mutate({ accountSlug, publication: draft });
   };
 
+  if (account.deletionScheduledFor && role === "owner") return <AccountClosurePending account={account} />;
+
   if (!isOperational) {
     return (
       <AccountUnavailable
@@ -256,6 +259,7 @@ export default function AccountWorkspace({ accountSlug }: { accountSlug: string 
           canManageMembers={canManage}
           canManageLicense={user?.role === "admin"}
         />
+        {role === "owner" && account.slug !== "trama-inicial" ? <AccountClosurePanel account={account} /> : null}
       </main>
     </div>
   );

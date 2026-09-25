@@ -25,6 +25,13 @@ test.describe("navegação pública em português brasileiro", () => {
     await page.locator("#signup-confirm-password").fill("outra-senha-segura");
     await expect(page.getByRole("alert")).toBeVisible();
   });
+
+  test("não redireciona aliases removidos para a hierarquia canônica", async ({ page }) => {
+    await page.goto("/p/publicacao-antiga");
+    await expect(page).toHaveURL(/\/p\/publicacao-antiga$/);
+    await page.goto("/tutoriaisdeia");
+    await expect(page).toHaveURL(/\/tutoriaisdeia$/);
+  });
 });
 
 test.describe("fallback em inglês americano", () => {

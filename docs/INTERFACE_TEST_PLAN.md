@@ -11,7 +11,7 @@ Garantir que alterações de interface preservem as jornadas essenciais do porta
 | `/` | Navegação principal, chamadas para guias e workflows, formulário de contato de equipes, confirmação e validação de campos. |
 | `/news` | Carregamento, listagem de News, estado vazio, navegação para o conteúdo e falha de consulta. |
 | `/workflows` | Carregamento, busca, filtros de categoria, listagem filtrada, estado sem resultados e navegação para o detalhe. |
-| `/conteudo/:slug` | Carregamento, conteúdo não encontrado, detalhes de News/guia e módulos completos de workflow. |
+| `/content/:slug` | Carregamento, conteúdo não encontrado, detalhes de News/guia e módulos completos de workflow. |
 | `/preview/:previewId` | Prévia válida a partir do armazenamento local e recuperação quando os dados da prévia não existirem ou forem inválidos. |
 | `/admin` | Carregamento, acesso não autenticado, acesso negado, biblioteca editorial, editor, contatos e ações de cancelamento. |
 | Editor de conteúdo | Seleção de tipo/status, atualização do slug, ferramentas, tags, criação de valores personalizados, remoção de itens e acionamento de prévia. |

@@ -14,8 +14,9 @@ import { useLocation, useRoute } from "wouter";
 type IdentityForm = { name: string; description: string; logoUrl: string; coverImageUrl: string; customDomain: string; theme: string };
 
 export default function PublicationSettings() {
-  const [, params] = useRoute("/p/:publicationSlug/admin/configuracoes");
+  const [, params] = useRoute("/:accountSlug/:publicationSlug/admin/settings");
   const [, setLocation] = useLocation();
+  const accountSlug = params?.accountSlug ?? "";
   const publicationSlug = params?.publicationSlug ?? "";
   const publication = trpc.publications.getBySlug.useQuery({ slug: publicationSlug }, { enabled: Boolean(publicationSlug) });
   const planAccess = trpc.publications.planAccess.useQuery({ publicationSlug }, { enabled: Boolean(publicationSlug), retry: false });
@@ -69,7 +70,7 @@ export default function PublicationSettings() {
   return <div className="min-h-screen bg-[#F3F5F7] text-[#152133]"><div className="flex"><WorkspaceSidebar publication={publication.data} active="Configurações" /><div className="min-w-0 flex-1">
     <header className="flex min-h-[76px] items-center justify-between border-b border-[#172126]/10 bg-white px-5 sm:px-8">
       <div><div className="font-mono-brand text-[10px] uppercase tracking-[.13em] text-[#006D77]">{t("Configuração contextual")}</div><h1 className="font-display text-xl font-bold">{t("Identidade do blog")}</h1></div>
-      <button onClick={() => setLocation(`/p/${publicationSlug}/admin`)} className="inline-flex items-center gap-2 rounded-full border border-[#172126]/15 px-4 py-2 text-sm font-semibold"><ArrowLeft size={15} /> Workspace</button>
+      <button onClick={() => setLocation(`/${accountSlug}/${publicationSlug}/admin`)} className="inline-flex items-center gap-2 rounded-full border border-[#172126]/15 px-4 py-2 text-sm font-semibold"><ArrowLeft size={15} /> Workspace</button>
     </header>
     <main className="mx-auto max-w-3xl p-5 sm:p-10">
       <form onSubmit={save} className="rounded-[28px] border border-[#172126]/10 bg-white p-6 sm:p-8">

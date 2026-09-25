@@ -18,9 +18,9 @@ export function PlatformSidebar({ active }: PlatformSidebarProps) {
       <div className="mt-8 px-3 font-mono-brand text-[9px] uppercase tracking-[.15em] text-[#718494]">Plataforma</div>
       <nav className="mt-2 space-y-1" aria-label={t("Navegação da plataforma")}>
         <button onClick={() => setLocation("/admin")} className={itemClass("Analytics")}><BarChart3 size={17} /> Analytics</button>
-        <button onClick={() => setLocation("/admin/saude")} className={itemClass("Saúde")}><Activity size={17} /> {t("Saúde")}</button>
-        <button onClick={() => setLocation("/admin/agenda")} className={itemClass("Agenda")}><CalendarClock size={17} /> Agenda</button>
-        <button onClick={() => setLocation("/admin/contas")} className={itemClass("Contas")}><Building2 size={17} /> Contas</button>
+        <button onClick={() => setLocation("/admin/health")} className={itemClass("Saúde")}><Activity size={17} /> {t("Saúde")}</button>
+        <button onClick={() => setLocation("/admin/schedule")} className={itemClass("Agenda")}><CalendarClock size={17} /> Agenda</button>
+        <button onClick={() => setLocation("/admin/accounts")} className={itemClass("Contas")}><Building2 size={17} /> Contas</button>
       </nav>
     </aside>
   );

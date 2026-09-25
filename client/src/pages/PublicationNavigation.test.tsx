@@ -24,13 +24,13 @@ vi.mock("@/lib/trpc", () => ({
 import PublicationNavigation from "./PublicationNavigation";
 
 describe("PublicationNavigation", () => {
-  beforeEach(() => { vi.clearAllMocks(); window.history.pushState({}, "", "/p/o-cafe-que-te-dei/admin/navegacao"); });
+  beforeEach(() => { vi.clearAllMocks(); window.history.pushState({}, "", "/account/o-cafe-que-te-dei/admin/navigation"); });
 
   it("resolve o slug da rota contextual e retorna ao workspace sem fallback legado", () => {
     render(<PublicationNavigation />);
 
     expect(mocks.query).toHaveBeenCalledWith({ publicationSlug: "o-cafe-que-te-dei" });
     fireEvent.click(screen.getAllByRole("button", { name: "Visão geral" }).at(-1)!);
-    expect(window.location.pathname).toBe("/p/o-cafe-que-te-dei/admin");
+    expect(window.location.pathname).toBe("/account/o-cafe-que-te-dei/admin");
   });
 });

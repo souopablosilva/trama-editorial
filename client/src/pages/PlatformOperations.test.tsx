@@ -28,7 +28,7 @@ describe("PlatformOperations", () => {
     expect(screen.getAllByText("Pablo Silva").length).toBeGreaterThan(0);
     expect(screen.getByText(/studio · em avaliação/i)).toBeInTheDocument();
     await user.click(screen.getAllByRole("button", { name: /ver detalhes/i })[0]);
-    expect(window.location.pathname).toBe("/admin/contas/pablo-silva");
+    expect(window.location.pathname).toBe("/admin/accounts/pablo-silva");
   });
 
   it("bloqueia a visão global para uma pessoa sem papel de plataforma", () => {
@@ -75,7 +75,7 @@ describe("PlatformOperations", () => {
     expect(screen.getByText("Licença atualizada.")).toBeInTheDocument();
     expect(screen.getAllByText("Pablo Silva").length).toBeGreaterThan(1);
     await user.click(screen.getAllByRole("button", { name: "Pablo Silva" }).at(-1)!);
-    expect(window.location.pathname).toBe("/admin/contas/pablo-silva");
+    expect(window.location.pathname).toBe("/admin/accounts/pablo-silva");
   });
 
   it("mostra entregas, problemas e supressões recebidos da Resend", () => {

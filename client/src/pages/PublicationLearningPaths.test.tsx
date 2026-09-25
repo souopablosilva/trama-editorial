@@ -19,7 +19,7 @@ vi.mock("@/lib/trpc", () => ({ trpc: { publications: {
 import PublicationLearningPaths from "./PublicationLearningPaths";
 
 describe("PublicationLearningPaths", () => {
-  beforeEach(() => { mocks.auth = { isAuthenticated: true }; window.history.pushState({}, "", "/p/o-cafe-que-te-dei/trilhas"); });
+  beforeEach(() => { mocks.auth = { isAuthenticated: true }; window.history.pushState({}, "", "/account/o-cafe-que-te-dei/paths"); });
   afterEach(cleanup);
 
   it("exibe somente o progresso da trilha no slug da publicação atual", () => {

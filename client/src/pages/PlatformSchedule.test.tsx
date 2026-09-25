@@ -15,7 +15,7 @@ vi.mock("@/lib/trpc", () => ({ trpc: { platform: { operationsSnapshot: { useQuer
 import PlatformSchedule from "./PlatformSchedule";
 
 describe("PlatformSchedule", () => {
-  beforeEach(() => { window.history.pushState({}, "", "/admin/agenda"); });
+  beforeEach(() => { window.history.pushState({}, "", "/admin/schedule"); });
   it("mostra falhas de agenda no contexto da conta e abre o detalhe administrativo", async () => {
     const user = userEvent.setup();
     render(<PlatformSchedule />);
@@ -23,6 +23,6 @@ describe("PlatformSchedule", () => {
     expect(screen.getByText("Guia com falha")).toBeInTheDocument();
     expect(screen.getByText("Falha de banco")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /ver conta/i }));
-    expect(window.location.pathname).toBe("/admin/contas/conta-um");
+    expect(window.location.pathname).toBe("/admin/accounts/conta-um");
   });
 });

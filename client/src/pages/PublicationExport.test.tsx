@@ -16,7 +16,7 @@ vi.mock("@/lib/trpc", () => ({ trpc: { publications: { getBySlug: { useQuery: ()
 import PublicationExport from "./PublicationExport";
 
 describe("PublicationExport", () => {
-  beforeEach(() => { mocks.auth = { user: { role: "admin" }, loading: false, isAuthenticated: true }; mocks.exportInput.mockReset(); mocks.exportQuery.refetch.mockReset(); mocks.preview.mutate.mockReset(); mocks.preview.data = undefined; mocks.apply.mutate.mockReset(); window.history.pushState({}, "", "/p/o-cafe-que-te-dei/admin/exportar"); });
+  beforeEach(() => { mocks.auth = { user: { role: "admin" }, loading: false, isAuthenticated: true }; mocks.exportInput.mockReset(); mocks.exportQuery.refetch.mockReset(); mocks.preview.mutate.mockReset(); mocks.preview.data = undefined; mocks.apply.mutate.mockReset(); window.history.pushState({}, "", "/account/o-cafe-que-te-dei/admin/export"); });
 
   it("prepara exportação somente com o slug da publicação selecionada e explica os limites de privacidade", () => {
     render(<PublicationExport />);

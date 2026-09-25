@@ -15,10 +15,10 @@ A página raiz do Trama deve apresentar o CMS como uma plataforma editorial mult
 | Caminho | Papel |
 | --- | --- |
 | `/` | Página institucional do Trama CMS. |
-| `/tutoriaisdeia` | Home pública atual do Tutoriais de IA. |
-| `/p/:publicationSlug` | Fallback técnico para publicações multiblog e compatibilidade. |
-| `/p/:publicationSlug/admin` | Backoffice contextual e técnico de cada publicação. |
+| `/trama-inicial/tutoriais-de-ia` | Exemplo canônico da home pública do Tutoriais de IA. |
+| `/:accountSlug/:publicationSlug` | Hierarquia pública única de todas as publicações multiblog. |
+| `/:accountSlug/:publicationSlug/admin` | Backoffice contextual e técnico de cada publicação. |
 
-> A rota com `/p/` é o identificador técnico de isolamento multiblog. Ela continuará como fallback e não será apresentada como entrada principal do Tutoriais de IA.
+> Não existem aliases públicos ou redirects de compatibilidade no produto pré-lançamento. Conta e publicação fazem parte de toda URL contextual.
 
-As listas, os detalhes de conteúdo, os guias, os workflows, as trilhas e os tópicos sob `/tutoriaisdeia` usam contratos públicos com `publicationSlug: "tutoriais-de-ia"`, impedindo que o acervo de outra publicação apareça no portal.
+As listas, os detalhes de conteúdo, os guias, os workflows, as trilhas e os tópicos sob `/trama-inicial/tutoriais-de-ia` resolvem o par conta/publicação antes de consultar dados, impedindo que o acervo de outra publicação apareça no portal.

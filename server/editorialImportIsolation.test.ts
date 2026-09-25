@@ -105,7 +105,7 @@ describe("importação editorial de templates por publicationId", () => {
       templates: [],
       tags: [],
       navigation: [
-        { key: "guides", label: "Guias", href: "/guias", targetType: "route", status: "published", sortOrder: 10 },
+        { key: "guides", label: "Guias", href: "/guides", targetType: "route", status: "published", sortOrder: 10 },
         { key: "about", label: "Sobre", href: "/sobre", targetType: "route", status: "published", sortOrder: 20 },
       ],
       relations: [{ sourceContentSlug: "origem", targets: [{ relationType: "deepens", targetContentSlug: "destino" }] }],

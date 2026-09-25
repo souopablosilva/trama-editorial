@@ -19,7 +19,7 @@ vi.mock("@/_core/hooks/useAuth", () => ({ useAuth: () => mocks.auth }));
 import ReaderNewsletterPreferences from "./ReaderNewsletterPreferences";
 
 describe("ReaderNewsletterPreferences", () => {
-  beforeEach(() => { mocks.auth = { user: { id: 7, email: "leitora@cafe.example" }, loading: false, isAuthenticated: true }; window.history.pushState({}, "", "/p/o-cafe-que-te-dei/preferences"); });
+  beforeEach(() => { mocks.auth = { user: { id: 7, email: "leitora@cafe.example" }, loading: false, isAuthenticated: true }; window.history.pushState({}, "", "/account/o-cafe-que-te-dei/preferences"); });
   afterEach(cleanup);
 
   it("salva interesses somente no slug da publicação atual", () => {

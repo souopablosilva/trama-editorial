@@ -23,7 +23,7 @@ vi.mock("@/lib/trpc", () => ({ trpc: { publications: {
 import PublicationOffers from "./PublicationOffers";
 
 describe("PublicationOffers", () => {
-  beforeEach(() => { mocks.checkout.mockReset(); mocks.portal.mockReset(); mocks.subscription = { data: null, isLoading: false }; window.history.pushState({}, "", "/p/o-cafe-que-te-dei/pro"); });
+  beforeEach(() => { mocks.checkout.mockReset(); mocks.portal.mockReset(); mocks.subscription = { data: null, isLoading: false }; window.history.pushState({}, "", "/account/o-cafe-que-te-dei/pro"); });
 
   it("exibe os benefícios e inicia o Checkout contextual", () => {
     render(<PublicationOffers />);
@@ -31,13 +31,13 @@ describe("PublicationOffers", () => {
     expect(screen.getByText("Ensaios exclusivos")).toBeInTheDocument();
     expect(screen.getByText("Modo de teste")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /assinar/i }));
-    expect(mocks.checkout).toHaveBeenCalledWith({ publicationSlug: "o-cafe-que-te-dei", offerId: 5, returnPath: "/p/o-cafe-que-te-dei/pro" });
+    expect(mocks.checkout).toHaveBeenCalledWith({ publicationSlug: "o-cafe-que-te-dei", offerId: 5, returnPath: "/account/o-cafe-que-te-dei/pro" });
   });
 
   it("abre o portal para uma assinatura existente", () => {
     mocks.subscription = { data: { id: 9, status: "active" }, isLoading: false };
     render(<PublicationOffers />);
     fireEvent.click(screen.getByRole("button", { name: /gerenciar assinatura/i }));
-    expect(mocks.portal).toHaveBeenCalledWith({ publicationSlug: "o-cafe-que-te-dei", returnPath: "/p/o-cafe-que-te-dei/pro" });
+    expect(mocks.portal).toHaveBeenCalledWith({ publicationSlug: "o-cafe-que-te-dei", returnPath: "/account/o-cafe-que-te-dei/pro" });
   });
 });

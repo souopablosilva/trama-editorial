@@ -91,7 +91,7 @@ export default function OCafePublicationHome({ publication, content, navigation,
         <nav aria-label={t("Navegação principal")} className="hidden items-center gap-7 lg:flex">
           {navigation.map((item) => <button key={item.key} className="ocafe-nav-link" onClick={() => scrollToSection(sectionForNavigation(item.key))}>{item.label}</button>)}
         </nav>
-        <div className="flex items-center gap-3"><button onClick={() => setLocation(`${publicBase ?? `/p/${publication.slug}`}/conta`)} className="hidden text-xs font-extrabold uppercase tracking-[0.14em] text-[#2e241d] transition-colors hover:text-[#b8472e] sm:inline-flex">{t("Minha conta")}</button><button onClick={() => scrollToSection("bilhete")} className="inline-flex items-center gap-2 text-xs font-extrabold uppercase tracking-[0.14em] text-[#2e241d] transition-colors hover:text-[#b8472e]"><span className="hidden sm:inline">{t("Receba o bilhete")}</span><Mail className="size-4" strokeWidth={1.8} /></button></div>
+        <div className="flex items-center gap-3"><button onClick={() => setLocation(publicBase ? `${publicBase}/account` : "/")} className="hidden text-xs font-extrabold uppercase tracking-[0.14em] text-[#2e241d] transition-colors hover:text-[#b8472e] sm:inline-flex">{t("Minha conta")}</button><button onClick={() => scrollToSection("bilhete")} className="inline-flex items-center gap-2 text-xs font-extrabold uppercase tracking-[0.14em] text-[#2e241d] transition-colors hover:text-[#b8472e]"><span className="hidden sm:inline">{t("Receba o bilhete")}</span><Mail className="size-4" strokeWidth={1.8} /></button></div>
       </div>
     </header>
 

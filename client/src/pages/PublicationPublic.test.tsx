@@ -20,13 +20,13 @@ vi.mock("@/lib/trpc", () => ({
 import PublicationPublic from "./PublicationPublic";
 
 describe("PublicationPublic", () => {
-  beforeEach(() => { window.history.pushState({}, "", "/p/o-cafe-que-te-dei"); getBySlugQuery.mockClear(); });
+  beforeEach(() => { window.history.pushState({}, "", "/account/o-cafe-que-te-dei"); getBySlugQuery.mockClear(); });
 
   it("abre a administração pela rota contextual direta da publicação", () => {
     render(<PublicationPublic />);
 
     fireEvent.click(screen.getByRole("button", { name: "Administração" }));
-    expect(window.location.pathname).toBe("/p/o-cafe-que-te-dei/admin");
+    expect(window.location.pathname).toBe("/account/o-cafe-que-te-dei/admin");
   });
 
   it("mantém conta e publicação na rota e na consulta contextual", () => {

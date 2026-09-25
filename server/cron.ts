@@ -3,6 +3,7 @@ import { deleteExpiredAuthenticationArtifacts, deleteExpiredEmailDeliveryEvents,
 import { runNewsletterDeliveryCron } from "./newsletterDeliveryCron";
 import { notifyOperationalAlert } from "./operationalAlerts";
 import { runPublicationWebhookCron } from "./publicationWebhookCron";
+import { runAccountDeletionCron } from "./accountDeletionCron";
 
 async function main() {
   let expiredEmailRateLimitBuckets = 0;
@@ -15,6 +16,12 @@ async function main() {
   try { expiredPublicationWebhookEvents = await deleteExpiredPublicationWebhookEvents(); } catch (error) { console.warn("[scheduled-cron] Não foi possível limpar eventos antigos de webhook", error); }
   try { expiredPaymentWebhookEvents = await deleteOldPaymentWebhookEvents(new Date(Date.now() - 365 * 24 * 60 * 60 * 1000)); } catch (error) { console.warn("[scheduled-cron] Não foi possível limpar eventos antigos de cobrança", error); }
   try { expiredAuthenticationArtifacts = await deleteExpiredAuthenticationArtifacts(); } catch (error) { console.warn("[scheduled-cron] Não foi possível limpar artefatos expirados de autenticação", error); }
+
+  let accountDeletions: Awaited<ReturnType<typeof runAccountDeletionCron>>;
+  try { accountDeletions = await runAccountDeletionCron(); } catch (error) {
+    console.error("[scheduled-cron] Falha estrutural ao processar exclusões de conta", error);
+    accountDeletions = { inspected: 0, purged: 0, canceledSubscriptions: 0, missingSubscriptions: 0, failed: 1 };
+  }
 
   let publications: Awaited<ReturnType<typeof runScheduledPublicationCron>>;
   try { publications = await runScheduledPublicationCron(); } catch (error) {
@@ -36,9 +43,10 @@ async function main() {
     notifyOperationalAlert({ alertType: "scheduled_publications_failed", firing: publications.failed > 0, severity: "critical", summary: "Falha no agendamento editorial", description: `${publications.failed} publicação(ões) agendada(s) falharam neste ciclo.`, context: { failed: publications.failed, inspected: publications.inspected } }),
     notifyOperationalAlert({ alertType: "newsletter_delivery_failed", firing: newsletters.failed > 0, severity: "critical", summary: "Falha na entrega de newsletter", description: `${newsletters.failed} entrega(s) de newsletter falharam neste ciclo.`, context: { failed: newsletters.failed, retried: newsletters.retried, inspected: newsletters.inspected } }),
     notifyOperationalAlert({ alertType: "publication_webhook_delivery_failed", firing: webhooks.failed > 0, severity: "warning", summary: "Falha em webhook de publicação", description: `${webhooks.failed} entrega(s) de webhook falharam neste ciclo.`, context: { failed: webhooks.failed, retried: webhooks.retried, inspected: webhooks.inspected } }),
+    notifyOperationalAlert({ alertType: "account_deletion_failed", firing: accountDeletions.failed > 0, severity: "critical", summary: "Falha na exclusão agendada de conta", description: `${accountDeletions.failed} conta(s) não puderam concluir a exclusão definitiva neste ciclo.`, context: { failed: accountDeletions.failed, inspected: accountDeletions.inspected, purged: accountDeletions.purged } }),
   ]);
-  console.info("[scheduled-cron] Rotinas editoriais processadas", { publications, newsletters, webhooks, expiredEmailRateLimitBuckets, expiredEmailDeliveryEvents, expiredPublicationWebhookEvents, expiredPaymentWebhookEvents, expiredAuthenticationArtifacts });
-  process.exit(publications.failed || newsletters.failed || webhooks.failed ? 1 : 0);
+  console.info("[scheduled-cron] Rotinas editoriais processadas", { publications, newsletters, webhooks, accountDeletions, expiredEmailRateLimitBuckets, expiredEmailDeliveryEvents, expiredPublicationWebhookEvents, expiredPaymentWebhookEvents, expiredAuthenticationArtifacts });
+  process.exit(publications.failed || newsletters.failed || webhooks.failed || accountDeletions.failed ? 1 : 0);
 }
 
 main().catch(async error => {

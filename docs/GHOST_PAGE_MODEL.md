@@ -16,7 +16,7 @@ O Ghost distingue **posts** de **páginas**. Posts entram nos fluxos editoriais 
 
 O campo independente de `visible` deixará de ser a fonte de verdade. O painel passará a administrar o **status de publicação da página**. Ao despublicar “Workflows”, por exemplo, a página `/workflows` deixa de aparecer no menu e sua rota retorna uma experiência de página indisponível; os posts individuais permanecem editoriais e não são destruídos.
 
-As páginas serão identificadas por chaves estáveis e rotas próprias: `guides` (`/guias`), `workflows` (`/workflows`), `news` (`/news`), `pro` (`/pro`) e `teams` (`/equipes`). A Home continua sendo a porta de entrada da publicação, não uma página que pode ser despublicada neste estágio.
+As páginas serão identificadas por chaves estáveis e rotas próprias: `guides` (`/guides`), `workflows` (`/workflows`), `news` (`/news`), `pro` (`/pro`) e `teams` (`/teams`). A Home continua sendo a porta de entrada da publicação, não uma página que pode ser despublicada neste estágio.
 
 ## Referências
 

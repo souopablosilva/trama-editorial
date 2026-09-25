@@ -4,9 +4,9 @@ import { describe, expect, it } from "vitest";
 const indexCss = readFileSync(new URL("../index.css", import.meta.url), "utf8");
 const paletteFiles = [
   new URL("../pages/Home.tsx", import.meta.url),
-  new URL("../pages/News.tsx", import.meta.url),
-  new URL("../pages/WorkflowLibrary.tsx", import.meta.url),
-  new URL("../pages/ContentDetail.tsx", import.meta.url),
+  new URL("../pages/PublicationPublic.tsx", import.meta.url),
+  new URL("../pages/PublicationArchive.tsx", import.meta.url),
+  new URL("../pages/PublicationContentDetail.tsx", import.meta.url),
   new URL("../pages/ContentPreview.tsx", import.meta.url),
   new URL("../pages/NotFound.tsx", import.meta.url),
   new URL("../components/ContentPresentation.tsx", import.meta.url),

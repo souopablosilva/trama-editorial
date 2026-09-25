@@ -127,7 +127,7 @@ const proBenefits = [
   "Atualizações quando ferramentas mudam",
 ];
 
-export default function Home({ publication = defaultPublication, publicBase = "/tutoriaisdeia", publicationQuerySlug, onOpenAdmin }: TutoriaisHomeProps) {
+export default function Home({ publication = defaultPublication, publicBase = "/trama-inicial/tutoriais-de-ia", publicationQuerySlug, onOpenAdmin }: TutoriaisHomeProps) {
   const [, setLocation] = useLocation();
   const resolvedPublicationSlug = publicationQuerySlug ?? publication.slug;
   const [activeCategory, setActiveCategory] = useState("Todos");
@@ -163,10 +163,10 @@ export default function Home({ publication = defaultPublication, publicBase = "/
 
   return (
     <div className="min-h-screen overflow-x-hidden bg-[#FFF9ED] text-[#172126]">
-      <PublicHeader onAnchor={scrollTo} onNavigation={(key) => { const section = { guides: "guias", workflows: "workflows", paths: "workflows", news: "news", pro: "pro", teams: "equipes" }[key]; if (!section) return false; scrollTo(section); return true; }} showActions publicationSlug={resolvedPublicationSlug} basePath={publicBase} accountPath={`${publicBase}/conta`} />
+      <PublicHeader onAnchor={scrollTo} onNavigation={(key) => { const section = { guides: "guides", workflows: "workflows", paths: "workflows", news: "news", pro: "pro", teams: "teams" }[key]; if (!section) return false; scrollTo(section); return true; }} showActions publicationSlug={resolvedPublicationSlug} basePath={publicBase} accountPath={`${publicBase}/account`} />
 
       <main>
-        <section id="inicio" className="relative overflow-hidden bg-[#172126] pb-16 pt-16 text-white sm:pb-22 sm:pt-24">
+        <section id="home" className="relative overflow-hidden bg-[#172126] pb-16 pt-16 text-white sm:pb-22 sm:pt-24">
           <div className="grid-noise absolute inset-0 opacity-70" />
           <div className="absolute -right-28 top-6 h-80 w-80 rounded-full bg-[#C64C31]/25 blur-3xl" />
           <div className="absolute -left-16 bottom-0 h-72 w-72 rounded-full bg-[#006D77]/20 blur-3xl" />
@@ -274,7 +274,7 @@ export default function Home({ publication = defaultPublication, publicBase = "/
           </div>
         </section>
 
-        <section id="workflows" className="bg-[#E7F1EF] py-20 lg:py-28">
+        <section id="guides" className="bg-[#FFF9ED] py-20 sm:py-28">
           <div className="mx-auto max-w-[1280px] px-5 lg:px-8">
             <div className="grid gap-10 lg:grid-cols-[.82fr_1.18fr] lg:items-end">
               <div>
@@ -350,7 +350,7 @@ export default function Home({ publication = defaultPublication, publicBase = "/
           </div>
         </section>
 
-        <section id="news" className="bg-[#172126] py-20 text-white lg:py-24">
+        <section id="teams" className="bg-[#006D77] py-20 text-white sm:py-28">
           <div className="mx-auto grid max-w-[1280px] gap-8 px-5 lg:grid-cols-[1fr_.82fr] lg:items-center lg:px-8">
             <div><div className="font-mono-brand text-[11px] uppercase tracking-[0.14em] text-[#D7F052]">{t("News do Tutoriais de IA")}</div><h2 className="font-display mt-3 max-w-2xl text-4xl font-bold leading-[0.98] tracking-[-0.065em] sm:text-5xl">{t("O que muda, para você aplicar melhor.")}</h2><p className="mt-5 max-w-xl text-lg leading-7 text-[#C9DDDA]">{t("Atualizações curtas e úteis sobre IA, sempre conectadas a uma decisão, guia ou workflow que faça sentido no trabalho.")}</p></div>
             <div className="rounded-[24px] border border-white/15 bg-white/[0.06] p-5 sm:p-6"><span className="font-display text-xl font-bold tracking-[-0.04em]">{t("Acompanhe a publicação diretamente no portal")}</span><p className="mt-2 text-sm leading-6 text-[#C9DDDA]">{t("A News é o ponto de partida editorial. Sem uma newsletter obrigatória neste primeiro momento.")}</p><button onClick={() => scrollTo("news")} className="mt-5 inline-flex items-center justify-center gap-2 rounded-full bg-[#D7F052] px-5 py-3.5 text-sm font-bold text-[#172126] transition-transform hover:-translate-y-0.5">{t("Abrir News")}<ArrowRight size={16} /></button></div>
@@ -362,7 +362,7 @@ export default function Home({ publication = defaultPublication, publicBase = "/
         <div className="mx-auto flex max-w-[1280px] flex-col gap-5 px-5 text-sm sm:flex-row sm:items-center sm:justify-between lg:px-8">
           <div className="flex items-center gap-2"><span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#D7F052] text-[10px] font-bold text-[#172126]">IA</span><span className="font-display font-bold text-white">{t("Tutoriais de IA")}</span></div>
           <p>{t("Construído para validar o que torna IA útil no trabalho.")}</p>
-          <div className="flex items-center gap-5"><button onClick={onOpenAdmin ?? (() => setLocation(`${publicBase}/admin`))} className="font-semibold text-[#B7CCCA] hover:text-[#D7F052]">Backoffice</button><button onClick={() => scrollTo("inicio")} className="font-semibold text-white hover:text-[#D7F052]">{t("Voltar ao topo ↑")}</button></div>
+          <div className="flex items-center gap-5"><button onClick={onOpenAdmin ?? (() => setLocation(`${publicBase}/admin`))} className="font-semibold text-[#B7CCCA] hover:text-[#D7F052]">Backoffice</button><button onClick={() => scrollTo("home")} className="font-semibold text-white hover:text-[#D7F052]">{t("Voltar ao topo ↑")}</button></div>
         </div>
       </footer>
     </div>

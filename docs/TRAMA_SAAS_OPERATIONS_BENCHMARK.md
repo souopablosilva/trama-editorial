@@ -20,11 +20,11 @@ O Trama precisa diferenciar três níveis que hoje ainda estão parcialmente sob
 | Camada | Responsável | Objetivo | URL canônica |
 | --- | --- | --- | --- |
 | Operação do Trama | Administradora da plataforma | Acompanhar contas, licenças, publicações, uso, saúde e suporte. | `/admin` |
-| Conta cliente | Proprietária ou equipe da conta | Administrar o portfólio de blogs, pessoas, licença e configurações de conta. | `/:conta` |
-| Publicação pública | Leitora ou leitor | Acessar o blog e seu conteúdo público. | `/:blog` |
-| Workspace editorial | Pessoas autorizadas da conta | Criar e operar conteúdo de uma publicação específica. | `/:conta/:blog/admin` |
+| Conta cliente | Proprietária ou equipe da conta | Administrar o portfólio de blogs, pessoas, licença e configurações de conta. | `/:accountSlug` |
+| Publicação pública | Leitora ou leitor | Acessar o blog e seu conteúdo público. | `/:accountSlug/:publicationSlug` |
+| Workspace editorial | Pessoas autorizadas da conta | Criar e operar conteúdo de uma publicação específica. | `/:accountSlug/:publicationSlug/admin` |
 
-As rotas de conteúdo público continuarão como extensões da publicação, por exemplo `/:blog/conteudo/:slug` e `/:blog/trilhas/:slug`. Isso substitui somente os padrões legados de plataforma e contexto (`/p/:slug`, `/tutoriaisdeia` e `/admin/publicacoes/...`); não elimina recursos públicos ou editoriais necessários.
+As rotas de conteúdo público são extensões da publicação, por exemplo `/:accountSlug/:publicationSlug/content/:slug` e `/:accountSlug/:publicationSlug/paths`. O produto pré-lançamento mantém apenas esse contrato canônico, sem aliases ou redirects de formatos anteriores.
 
 ## O que a central de operação SaaS deve mostrar
 
@@ -65,7 +65,7 @@ Esta etapa cria a estrutura de conta e licença administrativa. Ela **não cobra
 
 Em 26 de agosto de 2026, foram verificadas as telas de operação em desktop: `/admin` apresenta a central global com indicadores de contas, publicações, pessoas e uma tabela de clientes; `/:conta` apresenta o portfólio isolado da cliente, suas publicações e a criação contextual de um novo blog. A publicação pública continua visualmente independente do backoffice. A visualização autenticada confirmou os dados migrados da conta **Pablo Silva**, com duas publicações e uma licença administrativa de avaliação.
 
-A rota canônica `/:conta/:blog/admin` foi validada no workspace de Tutoriais de IA, assim como `/:conta/:blog/admin/trilhas`. Ambas preservaram a estrutura lateral do Trama e os controles contextuais de curadoria. Uma URL de conteúdo inexistente retornou o estado público de não-encontrado, sem cruzar o acervo da publicação.
+A rota canônica `/:conta/:blog/admin` foi validada no workspace de Tutoriais de IA, assim como `/:conta/:blog/admin/paths`. Ambas preservaram a estrutura lateral do Trama e os controles contextuais de curadoria. Uma URL de conteúdo inexistente retornou o estado público de não-encontrado, sem cruzar o acervo da publicação.
 
 A inspeção móvel confirmou a hierarquia das três entradas: a central da plataforma conserva indicadores e contas legíveis; o portfólio adapta os cards e o formulário de publicação a uma coluna; e o workspace mantém ações e módulos operáveis sem a barra lateral fixa.
 

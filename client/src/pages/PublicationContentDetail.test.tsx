@@ -16,7 +16,7 @@ vi.mock("@/lib/trpc", () => ({ trpc: { publications: {
 import PublicationContentDetail from "./PublicationContentDetail";
 
 describe("PublicationContentDetail", () => {
-  beforeEach(() => { mocks.track.mockReset(); mocks.login.mockReset(); mocks.content = { data: { id: 9, title: "O gesto de coar", slug: "o-gesto-de-coar", type: "news", category: "Cafés", summary: "Uma leitura.", duration: "5 min", body: "Conteúdo", richContent: "", tags: "IA aplicada", author: { id: 17, name: "Helena Café", role: "author" } }, isLoading: false, isSuccess: true }; mocks.preview = { data: undefined, isLoading: false }; window.history.pushState({}, "", "/p/o-cafe-que-te-dei/conteudo/o-gesto-de-coar"); });
+  beforeEach(() => { mocks.track.mockReset(); mocks.login.mockReset(); mocks.content = { data: { id: 9, title: "O gesto de coar", slug: "o-gesto-de-coar", type: "news", category: "Cafés", summary: "Uma leitura.", duration: "5 min", body: "Conteúdo", richContent: "", tags: "IA aplicada", author: { id: 17, name: "Helena Café", role: "author" } }, isLoading: false, isSuccess: true }; mocks.preview = { data: undefined, isLoading: false }; window.history.pushState({}, "", "/account/o-cafe-que-te-dei/content/o-gesto-de-coar"); });
 
   it("registra leitura e abertura de recomendação com o slug da publicação", () => {
     render(<PublicationContentDetail />);
@@ -25,26 +25,26 @@ describe("PublicationContentDetail", () => {
     fireEvent.click(screen.getByRole("button", { name: /a pausa/i }));
     expect(mocks.track).toHaveBeenCalledWith(expect.objectContaining({ publicationSlug: "o-cafe-que-te-dei", contentId: 11, eventType: "related_open" }));
     fireEvent.click(screen.getByRole("button", { name: "Ver arquivo de Helena Café" }));
-    expect(window.location.pathname).toBe("/p/o-cafe-que-te-dei/autora/17");
+    expect(window.location.pathname).toBe("/account/o-cafe-que-te-dei/author/17");
   });
 
   it("direciona as tags para o arquivo da mesma publicação", () => {
     render(<PublicationContentDetail />);
     fireEvent.click(screen.getByRole("button", { name: "#IA aplicada" }));
-    expect(window.location.pathname).toBe("/p/o-cafe-que-te-dei/tags/ia-aplicada");
+    expect(window.location.pathname).toBe("/account/o-cafe-que-te-dei/tags/ia-aplicada");
   });
 
   it("mostra gate contextual de conteúdo Pro sem renderizar o corpo restrito", () => {
     mocks.content = { data: undefined, isLoading: false, isSuccess: true } as unknown as typeof mocks.content;
     mocks.preview = { data: { title: "Caderno reservado", slug: "caderno-reservado", summary: "Uma leitura para assinantes.", accessLevel: "pro" }, isLoading: false } as unknown as typeof mocks.preview;
-    window.history.pushState({}, "", "/p/o-cafe-que-te-dei/conteudo/caderno-reservado");
+    window.history.pushState({}, "", "/account/o-cafe-que-te-dei/content/caderno-reservado");
     render(<PublicationContentDetail />);
     expect(screen.getByText("Conteúdo Pro")).toBeInTheDocument();
     expect(screen.getByText("Caderno reservado")).toBeInTheDocument();
     expect(screen.queryByText("Conteúdo")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /entrar para acessar/i }));
-    expect(mocks.login).toHaveBeenCalledWith("/p/o-cafe-que-te-dei/conteudo/caderno-reservado");
+    expect(mocks.login).toHaveBeenCalledWith("/account/o-cafe-que-te-dei/content/caderno-reservado");
     fireEvent.click(screen.getByRole("button", { name: /ver benefícios/i }));
-    expect(window.location.pathname).toBe("/p/o-cafe-que-te-dei/pro");
+    expect(window.location.pathname).toBe("/account/o-cafe-que-te-dei/pro");
   });
 });

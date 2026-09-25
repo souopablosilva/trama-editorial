@@ -35,9 +35,12 @@ export const accounts = mysqlTable("accounts", {
   slug: varchar("slug", { length: 120 }).notNull().unique(),
   status: mysqlEnum("status", ["active", "suspended", "archived"]).default("active").notNull(),
   ownerUserId: int("ownerUserId"),
+  deletionRequestedAt: timestamp("deletionRequestedAt"),
+  deletionScheduledFor: timestamp("deletionScheduledFor"),
+  deletionRequestedByUserId: int("deletionRequestedByUserId"),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
-});
+}, (table) => [index("accounts_deletion_scheduled_idx").on(table.deletionScheduledFor)]);
 
 /** Account roles govern a customer's portfolio, license and team, separately from editorial publication roles. */
 export const accountMembers = mysqlTable("accountMembers", {
@@ -159,7 +162,7 @@ export const accountAuditEvents = mysqlTable("accountAuditEvents", {
 /** Global route reservation makes account and publication slugs unambiguous at the site root. */
 export const routeSlugs = mysqlTable("routeSlugs", {
   id: int("id").autoincrement().primaryKey(),
-  slug: varchar("slug", { length: 120 }).notNull().unique(),
+  slug: varchar("slug", { length: 255 }).notNull().unique(),
   kind: mysqlEnum("kind", ["account", "publication"]).notNull(),
   accountId: int("accountId"),
   publicationId: int("publicationId"),

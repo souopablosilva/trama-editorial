@@ -24,7 +24,7 @@ vi.mock("@/lib/trpc", () => ({
 import PublicationSettings from "./PublicationSettings";
 
 describe("PublicationSettings", () => {
-  beforeEach(() => { vi.clearAllMocks(); mocks.capabilities = { customDomain: true, customTheme: true }; window.history.pushState({}, "", "/p/tutoriais-de-ia/admin/configuracoes"); });
+  beforeEach(() => { vi.clearAllMocks(); mocks.capabilities = { customDomain: true, customTheme: true }; window.history.pushState({}, "", "/account/tutoriais-de-ia/admin/settings"); });
 
   it("exibe o domínio personalizado persistido somente na configuração da publicação", () => {
     render(<PublicationSettings />);

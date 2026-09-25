@@ -24,7 +24,7 @@ vi.mock("@/lib/trpc", () => ({
 import PublicationSchedule from "./PublicationSchedule";
 
 describe("PublicationSchedule", () => {
-  beforeEach(() => { window.history.pushState({}, "", "/p/tutoriais-de-ia/admin/agenda"); });
+  beforeEach(() => { window.history.pushState({}, "", "/account/tutoriais-de-ia/admin/schedule"); });
 
   it("exibe somente conteúdos programados no escopo da publicação", () => {
     render(<PublicationSchedule />);

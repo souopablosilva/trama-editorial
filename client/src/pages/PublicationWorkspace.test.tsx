@@ -30,7 +30,7 @@ describe("PublicationWorkspace", () => {
     auth.loading = false;
     auth.isAuthenticated = true;
     auth.user = { role: "admin" };
-    window.history.pushState({}, "", "/p/tutoriais-de-ia/admin");
+    window.history.pushState({}, "", "/account/tutoriais-de-ia/admin");
   });
 
   it("resolve a rota-base da publicação e exibe somente seus contadores", () => {
@@ -57,19 +57,19 @@ describe("PublicationWorkspace", () => {
     const user = userEvent.setup();
     render(<WorkspaceSidebar publication={publication} />);
     const expectedRoutes = [
-      ["Novo conteúdo", "/p/tutoriais-de-ia/admin/editor"],
-      ["Visão geral", "/p/tutoriais-de-ia/admin"],
-      ["Conteúdo", "/p/tutoriais-de-ia/admin/conteudo"],
-      ["Agenda", "/p/tutoriais-de-ia/admin/agenda"],
-      ["Trilhas", "/p/tutoriais-de-ia/admin/trilhas"],
-      ["Templates", "/p/tutoriais-de-ia/admin/templates"],
-      ["Analytics", "/p/tutoriais-de-ia/admin/analytics"],
-      ["Audiência", "/p/tutoriais-de-ia/admin/audiencia"],
-      ["Saúde", "/p/tutoriais-de-ia/admin/saude"],
-      ["Equipe", "/p/tutoriais-de-ia/admin/equipe"],
-      ["Acesso Pro", "/p/tutoriais-de-ia/admin/acesso"],
-      ["Integrações", "/p/tutoriais-de-ia/admin/integracoes"],
-      ["Configurações", "/p/tutoriais-de-ia/admin/configuracoes"],
+      ["Novo conteúdo", "/account/tutoriais-de-ia/admin/editor"],
+      ["Visão geral", "/account/tutoriais-de-ia/admin"],
+      ["Conteúdo", "/account/tutoriais-de-ia/admin/content"],
+      ["Agenda", "/account/tutoriais-de-ia/admin/schedule"],
+      ["Trilhas", "/account/tutoriais-de-ia/admin/paths"],
+      ["Templates", "/account/tutoriais-de-ia/admin/templates"],
+      ["Analytics", "/account/tutoriais-de-ia/admin/analytics"],
+      ["Audiência", "/account/tutoriais-de-ia/admin/audience"],
+      ["Saúde", "/account/tutoriais-de-ia/admin/health"],
+      ["Equipe", "/account/tutoriais-de-ia/admin/team"],
+      ["Acesso Pro", "/account/tutoriais-de-ia/admin/access"],
+      ["Integrações", "/account/tutoriais-de-ia/admin/integrations"],
+      ["Configurações", "/account/tutoriais-de-ia/admin/settings"],
     ];
 
     for (const [label, destination] of expectedRoutes) {

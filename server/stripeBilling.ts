@@ -31,6 +31,27 @@ export function stripeBillingStatus() {
   };
 }
 
+export async function cancelStripeSubscriptions(providerSubscriptionIds: string[]) {
+  const uniqueIds = Array.from(new Set(providerSubscriptionIds.filter(Boolean)));
+  if (!uniqueIds.length) return { inspected: 0, canceled: 0, missing: 0 };
+  const stripe = stripeClient();
+  let canceled = 0;
+  let missing = 0;
+  for (const subscriptionId of uniqueIds) {
+    try {
+      await stripe.subscriptions.cancel(subscriptionId, { prorate: false });
+      canceled += 1;
+    } catch (error) {
+      if (error instanceof Stripe.errors.StripeInvalidRequestError && error.code === "resource_missing") {
+        missing += 1;
+        continue;
+      }
+      throw error;
+    }
+  }
+  return { inspected: uniqueIds.length, canceled, missing };
+}
+
 function safeReturnPath(path: string) {
   if (!path.startsWith("/") || path.startsWith("//") || path.includes("\\") || path.length > 500) return "/";
   try {

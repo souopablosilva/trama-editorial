@@ -5,18 +5,17 @@ import { trpc } from "@/lib/trpc";
 import { ArrowLeft, ArrowRight, Bookmark, CheckCircle2, LibraryBig } from "lucide-react";
 import { useLocation, useRoute } from "wouter";
 
-const fallbackPublicationSlug = "tutoriais-de-ia";
 const statusLabel = { saved: "Salvo", reading: "Em leitura", completed: "Concluído" } as const;
 
 export default function ReaderLibrary() {
-  const [, params] = useRoute("/p/:publicationSlug/biblioteca");
+  const [, params] = useRoute("/:accountSlug/:publicationSlug/library");
   const [, setLocation] = useLocation();
-  const publicationSlug = params?.publicationSlug ?? fallbackPublicationSlug;
-  const genericRoute = Boolean(params?.publicationSlug);
-  const homeHref = genericRoute ? `/p/${publicationSlug}` : "/tutoriaisdeia";
-  const contentHref = (slug: string) => genericRoute ? `/p/${publicationSlug}/conteudo/${slug}` : `/tutoriaisdeia/conteudo/${slug}`;
-  const discoveryHref = genericRoute ? `/p/${publicationSlug}/arquivo` : "/tutoriaisdeia/news";
-  const currentPath = genericRoute ? `/p/${publicationSlug}/biblioteca` : "/tutoriaisdeia/biblioteca";
+  const accountSlug = params?.accountSlug ?? "";
+  const publicationSlug = params?.publicationSlug ?? "";
+  const homeHref = `/${accountSlug}/${publicationSlug}`;
+  const contentHref = (slug: string) => `/${accountSlug}/${publicationSlug}/content/${slug}`;
+  const discoveryHref = `/${accountSlug}/${publicationSlug}/archive`;
+  const currentPath = `/${accountSlug}/${publicationSlug}/library`;
   const { isAuthenticated, loading } = useAuth();
   const publication = trpc.publications.getBySlug.useQuery({ slug: publicationSlug }, { enabled: Boolean(publicationSlug) });
   const library = trpc.publications.library.useQuery({ publicationSlug }, { enabled: isAuthenticated });

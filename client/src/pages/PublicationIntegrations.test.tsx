@@ -40,7 +40,7 @@ describe("PublicationIntegrations", () => {
     mocks.createWebhook.mockReset();
     mocks.rotateWebhook.mockReset();
     mocks.disableWebhook.mockReset();
-    window.history.pushState({}, "", "/p/o-cafe-que-te-dei/admin/integracoes");
+    window.history.pushState({}, "", "/account/o-cafe-que-te-dei/admin/integrations");
   });
 
   it("cria e revoga chaves somente com o slug da publicação selecionada", () => {

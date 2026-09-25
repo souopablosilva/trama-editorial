@@ -49,8 +49,9 @@ const slugify = (value: string) => value
   .replace(/^-|-$/g, "");
 
 export default function PublicationPathsAdmin() {
-  const [, params] = useRoute("/p/:publicationSlug/admin/trilhas");
+  const [, params] = useRoute("/:accountSlug/:publicationSlug/admin/paths");
   const [, setLocation] = useLocation();
+  const accountSlug = params?.accountSlug ?? "";
   const publicationSlug = params?.publicationSlug ?? "";
   const { loading, isAuthenticated } = useAuth();
   const canManage = Boolean(isAuthenticated);
@@ -162,7 +163,7 @@ export default function PublicationPathsAdmin() {
     return <PathsGate
       title={t("Entre para cuidar das trilhas.")}
       description={t("A curadoria editorial permanece separada em cada publicação.")}
-      onLogin={() => startLogin(`/p/${publicationSlug}/admin/trilhas`)}
+      onLogin={() => startLogin(`/${accountSlug}/${publicationSlug}/admin/paths`)}
     />;
   }
   if (publication.isLoading) return <div className="min-h-screen bg-[#F3F5F7]" />;
@@ -170,7 +171,7 @@ export default function PublicationPathsAdmin() {
     return <div className="grid min-h-screen place-items-center bg-[#F3F5F7] p-6 text-[#152133]"><div className="rounded-[28px] bg-white p-8 text-center shadow-sm"><h1 className="font-display text-3xl font-bold">{t("Publicação não encontrada")}</h1><button onClick={() => setLocation("/admin")} className="mt-5 rounded-xl bg-[#277E76] px-5 py-3 font-semibold text-white">{t("Voltar às publicações")}</button></div></div>;
   }
 
-  return <div className="min-h-screen bg-[#F3F5F7] text-[#152133]"><div className="flex"><WorkspaceSidebar publication={publication.data} active="Trilhas" /><div className="min-w-0 flex-1"><PathsHeader publicationName={publication.data.name} onBack={() => setLocation(`/p/${publicationSlug}/admin`)} /><main className="mx-auto max-w-7xl p-5 sm:p-8"><section className="rounded-[30px] bg-[#152133] p-7 text-white sm:p-9"><div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end"><div className="max-w-3xl"><div className="flex items-center gap-2 font-mono-brand text-[10px] uppercase tracking-[.15em] text-[#9FE7D7]"><Workflow size={16} /> {t("Curadoria editorial")}</div><h2 className="font-display mt-4 text-4xl font-bold tracking-[-.065em] sm:text-5xl">{t("Jornadas que levam da descoberta à aplicação.")}</h2><p className="mt-4 max-w-2xl text-sm leading-7 text-[#C9DDDA]">{t("Monte trilhas com conteúdos exclusivos desta publicação, ordene cada etapa e ofereça o próximo passo certo para cada pessoa leitora.")}</p></div><div className="grid grid-cols-2 gap-3"><HeroMetric label="Trilhas" value={paths.data?.length ?? 0} /><HeroMetric label="Publicadas" value={(paths.data ?? []).filter(path => path.status === "published").length} /></div></div></section>
+  return <div className="min-h-screen bg-[#F3F5F7] text-[#152133]"><div className="flex"><WorkspaceSidebar publication={publication.data} active="Trilhas" /><div className="min-w-0 flex-1"><PathsHeader publicationName={publication.data.name} onBack={() => setLocation(`/${accountSlug}/${publicationSlug}/admin`)} /><main className="mx-auto max-w-7xl p-5 sm:p-8"><section className="rounded-[30px] bg-[#152133] p-7 text-white sm:p-9"><div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end"><div className="max-w-3xl"><div className="flex items-center gap-2 font-mono-brand text-[10px] uppercase tracking-[.15em] text-[#9FE7D7]"><Workflow size={16} /> {t("Curadoria editorial")}</div><h2 className="font-display mt-4 text-4xl font-bold tracking-[-.065em] sm:text-5xl">{t("Jornadas que levam da descoberta à aplicação.")}</h2><p className="mt-4 max-w-2xl text-sm leading-7 text-[#C9DDDA]">{t("Monte trilhas com conteúdos exclusivos desta publicação, ordene cada etapa e ofereça o próximo passo certo para cada pessoa leitora.")}</p></div><div className="grid grid-cols-2 gap-3"><HeroMetric label="Trilhas" value={paths.data?.length ?? 0} /><HeroMetric label="Publicadas" value={(paths.data ?? []).filter(path => path.status === "published").length} /></div></div></section>
 
   <div className="mt-6 grid gap-6 xl:grid-cols-[0.82fr_1.35fr]"><PathList paths={paths.data ?? []} loading={paths.isLoading} editingId={editingId} onNew={reset} onEdit={openEdit} onDuplicate={id => duplicate.mutate({ publicationSlug, id })} onArchive={id => archive.mutate({ publicationSlug, id })} duplicatePending={duplicate.isPending} archivePending={archive.isPending} /><PathEditor draft={draft} editingId={editingId} allContent={allContent} isPending={create.isPending || update.isPending} onCancel={reset} onSubmit={submit} onDraftChange={setDraft} onMoveItem={moveItem} /></div>
 

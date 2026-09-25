@@ -19,7 +19,7 @@ describe("TramaHome", () => {
     expect(screen.queryByText(/Muitas publicações\. Nenhuma mistura\./i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Dossiês de publicação/i)).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /ver o sistema em uma publicação/i }));
-    expect(window.location.pathname).toBe("/tutoriaisdeia");
+    expect(window.location.pathname).toBe("/trama-inicial/tutoriais-de-ia");
   });
 
   it("prioriza entrar e encaminha o cadastro para o fluxo de convite", async () => {

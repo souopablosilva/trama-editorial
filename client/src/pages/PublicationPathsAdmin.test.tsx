@@ -46,7 +46,7 @@ describe("PublicationPathsAdmin", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.paths.data = [];
-    window.history.pushState({}, "", "/p/o-cafe-que-te-dei/admin/trilhas");
+    window.history.pushState({}, "", "/account/o-cafe-que-te-dei/admin/paths");
   });
 
   it("cria uma trilha apenas com conteúdo da publicação contextual", async () => {

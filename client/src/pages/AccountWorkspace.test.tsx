@@ -5,21 +5,23 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
   auth: { loading: false, isAuthenticated: true, user: { role: "user" } as { role: string } | null },
-  portfolio: { data: { account: { id: 1, slug: "pablo-silva", name: "Pablo Silva", status: "active" }, role: "owner", isOperational: true, license: { plan: "studio", status: "trial", publicationLimit: 10, seatLimit: 3 }, members: [{ member: { id: 1, role: "owner" }, user: { id: 7, name: "Pablo Silva", email: "pablo@example.com" } }], auditEvents: [{ event: { id: 1, action: "account.create", summary: "Conta criada.", createdAt: new Date("2030-01-02T12:00:00.000Z") }, actor: { id: 7, name: "Pablo Silva", email: "pablo@example.com" } }], publications: [{ id: 1, slug: "tutoriais-de-ia", name: "Tutoriais de IA", description: "IA que vira trabalho feito." }] }, isLoading: false },
+  portfolio: { data: { account: { id: 1, slug: "pablo-silva", name: "Pablo Silva", status: "active", deletionRequestedAt: null as Date | null, deletionScheduledFor: null as Date | null, deletionRequestedByUserId: null as number | null }, role: "owner", isOperational: true, license: { plan: "studio", status: "trial", publicationLimit: 10, seatLimit: 3 }, members: [{ member: { id: 1, role: "owner" }, user: { id: 7, name: "Pablo Silva", email: "pablo@example.com" } }], auditEvents: [{ event: { id: 1, action: "account.create", summary: "Conta criada.", createdAt: new Date("2030-01-02T12:00:00.000Z") }, actor: { id: 7, name: "Pablo Silva", email: "pablo@example.com" } }], publications: [{ id: 1, slug: "tutoriais-de-ia", name: "Tutoriais de IA", description: "IA que vira trabalho feito." }] }, isLoading: false },
   create: vi.fn(),
   updateLicense: vi.fn(),
   assignMember: vi.fn(),
+  requestDeletion: vi.fn(),
+  cancelDeletion: vi.fn(),
   invalidate: vi.fn(),
 }));
 
 vi.mock("@/_core/hooks/useAuth", () => ({ useAuth: () => state.auth }));
 vi.mock("@/const", () => ({ startLogin: vi.fn() }));
-vi.mock("@/lib/trpc", () => ({ trpc: { useUtils: () => ({ accounts: { getBySlug: { invalidate: state.invalidate } } }), accounts: { getBySlug: { useQuery: () => state.portfolio }, updateLicense: { useMutation: () => ({ mutate: state.updateLicense, isPending: false }) }, assignMemberRole: { useMutation: () => ({ mutate: state.assignMember, isPending: false }) } }, publications: { create: { useMutation: () => ({ mutate: state.create, isPending: false }) } } } }));
+vi.mock("@/lib/trpc", () => ({ trpc: { useUtils: () => ({ accounts: { getBySlug: { invalidate: state.invalidate } } }), accounts: { getBySlug: { useQuery: () => state.portfolio }, updateLicense: { useMutation: () => ({ mutate: state.updateLicense, isPending: false }) }, assignMemberRole: { useMutation: () => ({ mutate: state.assignMember, isPending: false }) }, requestDeletion: { useMutation: () => ({ mutate: state.requestDeletion, isPending: false }) }, cancelDeletion: { useMutation: () => ({ mutate: state.cancelDeletion, isPending: false }) } }, publications: { create: { useMutation: () => ({ mutate: state.create, isPending: false }) } } } }));
 
 import AccountWorkspace from "./AccountWorkspace";
 
 describe("AccountWorkspace", () => {
-  beforeEach(() => { vi.clearAllMocks(); state.auth.isAuthenticated = true; state.auth.user = { role: "user" }; state.portfolio.data.account.status = "active"; state.portfolio.data.license.status = "trial"; state.portfolio.data.license.publicationLimit = 10; state.portfolio.data.license.seatLimit = 3; state.portfolio.data.isOperational = true; (state.portfolio.data as any).operationalBlock = null; window.history.pushState({}, "", "/pablo-silva"); });
+  beforeEach(() => { vi.clearAllMocks(); state.auth.isAuthenticated = true; state.auth.user = { role: "user" }; state.portfolio.data.account.status = "active"; state.portfolio.data.account.deletionRequestedAt = null; state.portfolio.data.account.deletionScheduledFor = null; state.portfolio.data.account.deletionRequestedByUserId = null; state.portfolio.data.license.status = "trial"; state.portfolio.data.license.publicationLimit = 10; state.portfolio.data.license.seatLimit = 3; state.portfolio.data.isOperational = true; (state.portfolio.data as any).operationalBlock = null; window.history.pushState({}, "", "/pablo-silva"); });
 
   it("abre o workspace canônico da publicação escolhida", async () => {
     const user = userEvent.setup();
@@ -97,5 +99,27 @@ describe("AccountWorkspace", () => {
     expect(screen.getByText("1 / 1 assento(s)")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /limite atingido/i })).toBeDisabled();
     expect(screen.getByPlaceholderText("pessoa@empresa.com")).toBeDisabled();
+  });
+
+  it("exige o slug exato antes de agendar a exclusão definitiva", async () => {
+    const user = userEvent.setup();
+    render(<AccountWorkspace accountSlug="pablo-silva" />);
+    const button = screen.getByRole("button", { name: "Agendar exclusão definitiva" });
+    expect(button).toBeDisabled();
+    await user.type(screen.getByLabelText(/digite o endereço da conta/i), "pablo-silva");
+    expect(button).toBeEnabled();
+    await user.click(button);
+    expect(state.requestDeletion).toHaveBeenCalledWith({ accountSlug: "pablo-silva", confirmation: "pablo-silva" });
+  });
+
+  it("oferece recuperação quando a exclusão está agendada", async () => {
+    const user = userEvent.setup();
+    state.portfolio.data.account.status = "archived";
+    state.portfolio.data.account.deletionRequestedAt = new Date("2030-01-01T00:00:00.000Z");
+    state.portfolio.data.account.deletionScheduledFor = new Date("2030-01-31T00:00:00.000Z");
+    state.portfolio.data.isOperational = false;
+    render(<AccountWorkspace accountSlug="pablo-silva" />);
+    await user.click(screen.getByRole("button", { name: "Cancelar encerramento" }));
+    expect(state.cancelDeletion).toHaveBeenCalledWith({ accountSlug: "pablo-silva" });
   });
 });
