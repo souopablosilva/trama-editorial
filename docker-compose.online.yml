@@ -39,7 +39,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.runtime
-    command: node dist/index.js
+    command: node dist/_core/index.js
     env_file:
       - .env
     environment:

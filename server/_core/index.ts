@@ -5,7 +5,7 @@ import net from "net";
 import { createExpressMiddleware } from "@trpc/server/adapters/express";
 import { registerStorageProxy } from "./storageProxy";
 import { appRouter } from "../routers";
-import { ensureLocalSuperAdmin, ensureOCafePublicationForConfiguredOwner, getPublicationBySlug, getPublicationTagArchive, listPublicationDiscoverableContent } from "../db";
+import { checkDatabaseHealth, ensureLocalSuperAdmin, ensureOCafePublicationForConfiguredOwner, getPublicationBySlug, getPublicationTagArchive, listPublicationDiscoverableContent } from "../db";
 import { createContext } from "./context";
 import { serveStatic, setupVite } from "./vite";
 import { ENV } from "./env";
@@ -13,6 +13,7 @@ import { hashPassword } from "../localAuth";
 import { resendWebhookHandler } from "../resendWebhook";
 import { newsletterUnsubscribeAction, newsletterUnsubscribePage } from "../newsletterUnsubscribe";
 import { publicationContentApiHandler, publicationContentDetailApiHandler } from "../publicationApi";
+import { stripeWebhookHandler } from "../stripeBilling";
 
 function isPortAvailable(port: number): Promise<boolean> {
   return new Promise(resolve => {
@@ -56,6 +57,12 @@ function warnIncompleteSecurityConfiguration() {
   if (ENV.resendApiKey && ENV.newsletterUnsubscribeSecret.length < 32) {
     console.warn("[newsletter] NEWSLETTER_UNSUBSCRIBE_SECRET deve ter pelo menos 32 caracteres; o worker de campanhas permanecerá desabilitado.");
   }
+  if (Boolean(ENV.stripeSecretKey) !== Boolean(ENV.stripeWebhookSecret)) {
+    console.warn("[billing] STRIPE_SECRET_KEY e STRIPE_WEBHOOK_SECRET devem ser configuradas juntas antes de testar assinaturas completas.");
+  }
+  if (Boolean(ENV.operationalAlertWebhookUrl) !== Boolean(ENV.operationalAlertWebhookSecret)) {
+    console.warn("[monitoring] OPERATIONAL_ALERT_WEBHOOK_URL e OPERATIONAL_ALERT_WEBHOOK_SECRET devem ser configuradas juntas.");
+  }
 }
 
 function escapeXml(value: string | null | undefined) {
@@ -83,12 +90,18 @@ async function startServer() {
   });
   const server = createServer(app);
   app.post("/api/webhooks/resend", express.raw({ type: "application/json", limit: "256kb" }), resendWebhookHandler);
+  app.post("/api/webhooks/stripe", express.raw({ type: "application/json", limit: "512kb" }), stripeWebhookHandler);
   app.post("/unsubscribe", express.urlencoded({ extended: false, limit: "8kb" }), newsletterUnsubscribeAction);
   // Configure body parser with larger size limit for file uploads
   app.use(express.json({ limit: "50mb" }));
   app.use(express.urlencoded({ limit: "50mb", extended: true }));
   registerStorageProxy(app);
-  app.get("/health", (_req, res) => res.status(200).json({ ok: true }));
+  app.get("/health/live", (_req, res) => res.status(200).json({ ok: true }));
+  app.get("/health", async (_req, res) => {
+    const database = await checkDatabaseHealth();
+    const ok = database.ok;
+    return res.status(ok ? 200 : 503).json({ ok, database: ok ? "ready" : "unavailable", checkedAt: new Date().toISOString() });
+  });
   app.get("/api/v1/publications/:publicationSlug/content", publicationContentApiHandler);
   app.get("/api/v1/publications/:publicationSlug/content/:contentSlug", publicationContentDetailApiHandler);
   app.get("/unsubscribe", newsletterUnsubscribePage);

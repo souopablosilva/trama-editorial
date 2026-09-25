@@ -211,11 +211,12 @@
 - [x] Implementar descadastro assinado com confirmação por GET e suporte a one-click por POST.
 - [x] Completar a portabilidade editorial com navegação e relações, mantendo importação atômica e sem sobrescrita.
 - [x] Expor uma API contextual de conteúdo e webhooks de publicação assinados, com retries, logs, retenção e proteção contra SSRF.
-- [ ] Adicionar auditoria de ações administrativas, histórico de configuração e retenção de dados.
+- [x] Integrar Checkout e Portal Stripe em modo de teste, com webhook assinado, idempotência e sincronização de entitlements por publicação.
+- [x] Adicionar auditoria de ações administrativas, histórico de configuração e retenção de dados.
 - [x] Registrar alterações de configuração, navegação e papéis da equipe na auditoria da publicação.
 - [x] Criar eventos de auditoria administrativa vinculados à publicação, ao ator e à ação executada.
 - [x] Permitir exportar o histórico administrativo filtrado pela publicação selecionada.
-- [ ] Adicionar central de status, saúde da publicação e alertas operacionais.
+- [x] Adicionar central de status, saúde da publicação e alertas operacionais.
 - [x] Criar um resumo contextual de saúde para conteúdo, agenda, audiência e auditoria da publicação.
 - [ ] Cobrir as vinte capacidades com testes e sincronizar cada incremento concluído ao GitHub.
 - [x] Validar a publicação o-cafe-que-te-dei, seu workspace e o isolamento administrativo e público em relação ao Tutoriais de IA.

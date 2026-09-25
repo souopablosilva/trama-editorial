@@ -30,15 +30,18 @@ import {
   newsletterCampaigns,
   newsletterSubscribers,
   newsletterSubscriberPreferences,
+  operationalAlertStates,
   publicationMembers,
   publicationAuthorProfiles,
   publicationAccessOffers,
   publicationApiKeys,
+  publicationPaymentSubscriptions,
   publicationWebhookDeliveries,
   publicationWebhookEndpoints,
   publicationWebhookEvents,
   passwordResetTokens,
   publications,
+  paymentWebhookEvents,
   readerEntitlements,
   readerLibraryItems,
   routeSlugs,
@@ -154,6 +157,7 @@ export async function isNewsletterSubscriberActive(publicationId: number, subscr
       eq(newsletterSubscribers.publicationId, publicationId),
       eq(newsletterSubscribers.email, normalizeStoredEmail(email)),
       eq(newsletterSubscribers.status, "active"),
+      isNotNull(newsletterSubscribers.consentedAt),
     ))
     .limit(1);
   return Boolean(subscriber[0]);
@@ -601,7 +605,7 @@ export async function recordLocalSignIn(userId: number) {
 
 export type PublicationRole = "owner" | "editor" | "author";
 export type AccountRole = "owner" | "admin" | "member";
-const RESERVED_ROOT_SLUGS = new Set(["admin", "api", "login", "logout", "create-account", "accept-invitation", "verify-email", "reset-password", "unsubscribe", "health", "404", "preview", "p", "assets", "favicon.ico"]);
+const RESERVED_ROOT_SLUGS = new Set(["admin", "api", "billing", "login", "logout", "create-account", "accept-invitation", "verify-email", "reset-password", "unsubscribe", "health", "404", "preview", "p", "assets", "favicon.ico"]);
 export type PublicationInput = {
   name: string;
   slug: string;
@@ -1541,7 +1545,11 @@ export async function deleteExpiredPublicationWebhookEvents(cutoff = new Date(Da
   if (!db) return 0;
   const expired = await db.select({ id: publicationWebhookEvents.id }).from(publicationWebhookEvents).where(lt(publicationWebhookEvents.occurredAt, cutoff)).limit(1000);
   if (!expired.length) return 0;
-  const ids = expired.map((event) => event.id);
+  const candidateIds = expired.map((event) => event.id);
+  const unfinished = await db.select({ eventId: publicationWebhookDeliveries.eventId }).from(publicationWebhookDeliveries).where(and(inArray(publicationWebhookDeliveries.eventId, candidateIds), inArray(publicationWebhookDeliveries.status, ["pending", "processing"])));
+  const unfinishedIds = new Set(unfinished.map((delivery) => delivery.eventId));
+  const ids = candidateIds.filter((id) => !unfinishedIds.has(id));
+  if (!ids.length) return 0;
   await db.transaction(async (tx) => {
     await tx.delete(publicationWebhookDeliveries).where(inArray(publicationWebhookDeliveries.eventId, ids));
     await tx.delete(publicationWebhookEvents).where(inArray(publicationWebhookEvents.id, ids));
@@ -1558,8 +1566,10 @@ export async function listPublicationReaderEntitlements(publicationId: number) {
 export async function getReaderPublicationEntitlement(publicationId: number, userId: number) {
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível no momento.");
-  const result = await db.select({ level: readerEntitlements.level, status: readerEntitlements.status, source: readerEntitlements.source, expiresAt: readerEntitlements.expiresAt, updatedAt: readerEntitlements.updatedAt }).from(readerEntitlements).where(and(eq(readerEntitlements.publicationId, publicationId), eq(readerEntitlements.userId, userId))).limit(1);
-  return result[0] ?? null;
+  const result = await db.select({ level: readerEntitlements.level, status: readerEntitlements.status, source: readerEntitlements.source, expiresAt: readerEntitlements.expiresAt, updatedAt: readerEntitlements.updatedAt }).from(readerEntitlements).where(and(eq(readerEntitlements.publicationId, publicationId), eq(readerEntitlements.userId, userId))).orderBy(desc(readerEntitlements.updatedAt));
+  const now = Date.now();
+  const active = result.filter((entitlement) => entitlement.status === "active" && (!entitlement.expiresAt || entitlement.expiresAt.getTime() > now));
+  return active.find((entitlement) => entitlement.level === "pro") ?? active[0] ?? result[0] ?? null;
 }
 
 export async function setPublicationReaderEntitlement(publicationId: number, userId: number, input: { level: "member" | "pro"; status: "active" | "revoked"; source: "manual" | "beta"; expiresAt?: Date | null }) {
@@ -1568,12 +1578,12 @@ export async function setPublicationReaderEntitlement(publicationId: number, use
   const user = await db.select({ id: users.id }).from(users).where(eq(users.id, userId)).limit(1);
   if (!user[0]) throw new Error("Leitor não encontrado.");
   await db.insert(readerEntitlements).values({ publicationId, userId, level: input.level, status: input.status, source: input.source, expiresAt: input.expiresAt ?? null }).onDuplicateKeyUpdate({ set: { level: input.level, status: input.status, source: input.source, expiresAt: input.expiresAt ?? null } });
-  const entitlement = await db.select().from(readerEntitlements).where(and(eq(readerEntitlements.publicationId, publicationId), eq(readerEntitlements.userId, userId))).limit(1);
+  const entitlement = await db.select().from(readerEntitlements).where(and(eq(readerEntitlements.publicationId, publicationId), eq(readerEntitlements.userId, userId), eq(readerEntitlements.source, input.source))).limit(1);
   if (!entitlement[0]) throw new Error("Não foi possível salvar o acesso do leitor.");
   return entitlement[0];
 }
 
-export type PublicationAccessOfferInput = { level: "member" | "pro"; name: string; summary: string; priceLabel?: string; benefits: string[]; status: "draft" | "published" };
+export type PublicationAccessOfferInput = { level: "member" | "pro"; name: string; summary: string; priceLabel?: string; currency?: string; unitAmount?: number | null; billingPeriod?: "monthly" | "yearly" | null; stripePriceId?: string | null; benefits: string[]; status: "draft" | "published" };
 
 function parseAccessOfferBenefits(raw: string) {
   try {
@@ -1601,10 +1611,169 @@ export async function upsertPublicationAccessOffer(publicationId: number, create
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível no momento.");
   const benefits = Array.from(new Set(input.benefits.map((benefit) => benefit.trim()).filter(Boolean))).slice(0, 16);
-  await db.insert(publicationAccessOffers).values({ publicationId, createdByUserId, level: input.level, name: input.name.trim(), summary: input.summary.trim(), priceLabel: input.priceLabel?.trim() ?? "", benefits: JSON.stringify(benefits), status: input.status }).onDuplicateKeyUpdate({ set: { name: input.name.trim(), summary: input.summary.trim(), priceLabel: input.priceLabel?.trim() ?? "", benefits: JSON.stringify(benefits), status: input.status } });
+  const billing = { currency: (input.currency ?? "brl").trim().toLowerCase(), unitAmount: input.unitAmount ?? null, billingPeriod: input.billingPeriod ?? null, stripePriceId: input.stripePriceId?.trim() || null };
+  await db.insert(publicationAccessOffers).values({ publicationId, createdByUserId, level: input.level, name: input.name.trim(), summary: input.summary.trim(), priceLabel: input.priceLabel?.trim() ?? "", ...billing, benefits: JSON.stringify(benefits), status: input.status }).onDuplicateKeyUpdate({ set: { name: input.name.trim(), summary: input.summary.trim(), priceLabel: input.priceLabel?.trim() ?? "", ...billing, benefits: JSON.stringify(benefits), status: input.status } });
   const saved = await db.select().from(publicationAccessOffers).where(and(eq(publicationAccessOffers.publicationId, publicationId), eq(publicationAccessOffers.level, input.level))).limit(1);
   if (!saved[0]) throw new Error("Não foi possível salvar a oferta desta publicação.");
   return serializeAccessOffer(saved[0]);
+}
+
+export async function getPublicationAccessOffer(publicationId: number, offerId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const offer = await db.select().from(publicationAccessOffers).where(and(eq(publicationAccessOffers.publicationId, publicationId), eq(publicationAccessOffers.id, offerId))).limit(1);
+  return offer[0] ? serializeAccessOffer(offer[0]) : null;
+}
+
+export async function getPublicationPaymentSubscription(publicationId: number, userId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const rows = await db.select().from(publicationPaymentSubscriptions).where(and(eq(publicationPaymentSubscriptions.publicationId, publicationId), eq(publicationPaymentSubscriptions.userId, userId))).orderBy(sql`CASE WHEN ${publicationPaymentSubscriptions.status} IN ('active', 'trialing', 'past_due') THEN 0 ELSE 1 END`, desc(publicationPaymentSubscriptions.updatedAt)).limit(1);
+  return rows[0] ?? null;
+}
+
+export async function listPublicationPaymentSubscriptions(publicationId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  return db.select({ subscription: publicationPaymentSubscriptions, user: { id: users.id, name: users.name, email: users.email }, offer: { id: publicationAccessOffers.id, name: publicationAccessOffers.name, level: publicationAccessOffers.level } })
+    .from(publicationPaymentSubscriptions)
+    .innerJoin(users, eq(publicationPaymentSubscriptions.userId, users.id))
+    .innerJoin(publicationAccessOffers, eq(publicationPaymentSubscriptions.accessOfferId, publicationAccessOffers.id))
+    .where(eq(publicationPaymentSubscriptions.publicationId, publicationId))
+    .orderBy(desc(publicationPaymentSubscriptions.updatedAt));
+}
+
+export async function applyStripeSubscriptionState(input: {
+  publicationId: number;
+  userId: number;
+  accessOfferId: number;
+  providerCustomerId: string;
+  providerSubscriptionId: string;
+  level: "member" | "pro";
+  status: "incomplete" | "incomplete_expired" | "trialing" | "active" | "past_due" | "canceled" | "unpaid" | "paused";
+  currentPeriodEnd?: Date | null;
+  cancelAtPeriodEnd?: boolean;
+  providerEventAt: Date;
+}) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  return db.transaction(async tx => {
+    const offer = await tx.select({ id: publicationAccessOffers.id }).from(publicationAccessOffers).where(and(eq(publicationAccessOffers.id, input.accessOfferId), eq(publicationAccessOffers.publicationId, input.publicationId), eq(publicationAccessOffers.level, input.level))).limit(1);
+    const user = await tx.select({ id: users.id }).from(users).where(eq(users.id, input.userId)).limit(1);
+    if (!offer[0] || !user[0]) throw new Error("A assinatura não corresponde a uma oferta e leitora válidas do Trama.");
+    const existing = await tx.select({ id: publicationPaymentSubscriptions.id, publicationId: publicationPaymentSubscriptions.publicationId, userId: publicationPaymentSubscriptions.userId, accessOfferId: publicationPaymentSubscriptions.accessOfferId, providerCustomerId: publicationPaymentSubscriptions.providerCustomerId, level: publicationPaymentSubscriptions.level, lastProviderEventAt: publicationPaymentSubscriptions.lastProviderEventAt }).from(publicationPaymentSubscriptions).where(eq(publicationPaymentSubscriptions.providerSubscriptionId, input.providerSubscriptionId)).limit(1);
+    if (existing[0] && (existing[0].publicationId !== input.publicationId || existing[0].userId !== input.userId || existing[0].accessOfferId !== input.accessOfferId || existing[0].providerCustomerId !== input.providerCustomerId || existing[0].level !== input.level)) {
+      throw new Error("A identidade desta assinatura Stripe diverge do vínculo original no Trama.");
+    }
+    if (existing[0]?.lastProviderEventAt && existing[0].lastProviderEventAt.getTime() > input.providerEventAt.getTime()) return { applied: false };
+    const values = { publicationId: input.publicationId, userId: input.userId, accessOfferId: input.accessOfferId, provider: "stripe" as const, providerCustomerId: input.providerCustomerId, providerSubscriptionId: input.providerSubscriptionId, level: input.level, status: input.status, currentPeriodEnd: input.currentPeriodEnd ?? null, cancelAtPeriodEnd: input.cancelAtPeriodEnd ?? false, lastProviderEventAt: input.providerEventAt };
+    await tx.insert(publicationPaymentSubscriptions).values(values).onDuplicateKeyUpdate({ set: { status: values.status, currentPeriodEnd: values.currentPeriodEnd, cancelAtPeriodEnd: values.cancelAtPeriodEnd, lastProviderEventAt: values.lastProviderEventAt } });
+    const activeSubscriptions = await tx.select({ level: publicationPaymentSubscriptions.level, currentPeriodEnd: publicationPaymentSubscriptions.currentPeriodEnd }).from(publicationPaymentSubscriptions).where(and(eq(publicationPaymentSubscriptions.publicationId, input.publicationId), eq(publicationPaymentSubscriptions.userId, input.userId), inArray(publicationPaymentSubscriptions.status, ["active", "trialing"])));
+    const active = activeSubscriptions.length > 0;
+    const effectiveLevel = activeSubscriptions.some(subscription => subscription.level === "pro") ? "pro" as const : "member" as const;
+    const expiresAt = activeSubscriptions.reduce<Date | null>((latest, subscription) => !subscription.currentPeriodEnd || (latest && latest >= subscription.currentPeriodEnd) ? latest : subscription.currentPeriodEnd, null);
+    await tx.insert(readerEntitlements).values({ publicationId: input.publicationId, userId: input.userId, level: effectiveLevel, status: active ? "active" : "revoked", source: "payment", expiresAt: active ? expiresAt : null }).onDuplicateKeyUpdate({ set: { level: effectiveLevel, status: active ? "active" : "revoked", expiresAt: active ? expiresAt : null } });
+    return { applied: true, active };
+  });
+}
+
+export async function beginPaymentWebhookEvent(input: { providerEventId: string; eventType: string; objectId?: string | null; providerCreatedAt?: Date | null; now?: Date; leaseMs?: number }) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const now = input.now ?? new Date();
+  const claimToken = randomBytes(24).toString("hex");
+  const leaseExpiresAt = new Date(now.getTime() + (input.leaseMs ?? 5 * 60 * 1000));
+  return db.transaction(async tx => {
+    await tx.insert(paymentWebhookEvents).values({ provider: "stripe", providerEventId: input.providerEventId, eventType: input.eventType, objectId: input.objectId ?? null, status: "processing", attemptCount: 1, claimToken, leaseExpiresAt, providerCreatedAt: input.providerCreatedAt ?? null }).onDuplicateKeyUpdate({ set: { providerEventId: sql`${paymentWebhookEvents.providerEventId}` } });
+    const current = await tx.select({ claimToken: paymentWebhookEvents.claimToken }).from(paymentWebhookEvents).where(and(eq(paymentWebhookEvents.provider, "stripe"), eq(paymentWebhookEvents.providerEventId, input.providerEventId))).limit(1);
+    if (current[0]?.claimToken === claimToken) return { claimToken };
+    const claimed = await tx.update(paymentWebhookEvents).set({ status: "processing", attemptCount: sql`${paymentWebhookEvents.attemptCount} + 1`, claimToken, leaseExpiresAt, processedAt: null, errorMessage: null }).where(and(eq(paymentWebhookEvents.provider, "stripe"), eq(paymentWebhookEvents.providerEventId, input.providerEventId), or(eq(paymentWebhookEvents.status, "failed"), and(eq(paymentWebhookEvents.status, "processing"), lte(paymentWebhookEvents.leaseExpiresAt, now)))));
+    const claimedPacket = Array.isArray(claimed) ? claimed[0] : claimed;
+    return Number((claimedPacket as { affectedRows?: number }).affectedRows ?? 0) > 0 ? { claimToken } : null;
+  });
+}
+
+export async function completePaymentWebhookEvent(providerEventId: string, claimToken: string) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  await db.update(paymentWebhookEvents).set({ status: "completed", processedAt: new Date(), claimToken: null, leaseExpiresAt: null, errorMessage: null }).where(and(eq(paymentWebhookEvents.provider, "stripe"), eq(paymentWebhookEvents.providerEventId, providerEventId), eq(paymentWebhookEvents.status, "processing"), eq(paymentWebhookEvents.claimToken, claimToken)));
+}
+
+export async function failPaymentWebhookEvent(providerEventId: string, claimToken: string, errorMessage: string) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  await db.update(paymentWebhookEvents).set({ status: "failed", claimToken: null, leaseExpiresAt: null, errorMessage: errorMessage.slice(0, 500) }).where(and(eq(paymentWebhookEvents.provider, "stripe"), eq(paymentWebhookEvents.providerEventId, providerEventId), eq(paymentWebhookEvents.status, "processing"), eq(paymentWebhookEvents.claimToken, claimToken)));
+}
+
+export async function deleteOldPaymentWebhookEvents(retainSince: Date) {
+  const db = await getDb();
+  if (!db) return 0;
+  const result = await db.delete(paymentWebhookEvents).where(and(eq(paymentWebhookEvents.status, "completed"), lt(paymentWebhookEvents.createdAt, retainSince)));
+  const packet = Array.isArray(result) ? result[0] : result;
+  return Number((packet as { affectedRows?: number }).affectedRows ?? 0);
+}
+
+export async function checkDatabaseHealth() {
+  const db = await getDb();
+  if (!db) return { ok: false, error: "database_not_configured" as const };
+  try {
+    await db.execute(sql`SELECT 1`);
+    return { ok: true as const };
+  } catch {
+    return { ok: false as const, error: "database_unavailable" as const };
+  }
+}
+
+export async function claimOperationalAlertDelivery(input: { fingerprint: string; alertType: string; state: "firing" | "resolved"; severity: "warning" | "critical"; context: Record<string, unknown>; now?: Date; repeatAfterMs?: number; retryAfterMs?: number }) {
+  const db = await getDb();
+  if (!db) return null;
+  const now = input.now ?? new Date();
+  const repeatCutoff = new Date(now.getTime() - (input.repeatAfterMs ?? 60 * 60 * 1000));
+  const retryCutoff = new Date(now.getTime() - (input.retryAfterMs ?? 5 * 60 * 1000));
+  const context = JSON.stringify(input.context).slice(0, 20_000);
+  const claimToken = randomBytes(24).toString("hex");
+  return db.transaction(async tx => {
+    await tx.insert(operationalAlertStates).values({ fingerprint: input.fingerprint, alertType: input.alertType, state: input.state, severity: input.severity, context, lastObservedAt: now, incidentStartedAt: input.state === "firing" ? now : null, lastSentAt: input.state === "firing" ? now : null, claimToken: input.state === "firing" ? claimToken : null }).onDuplicateKeyUpdate({ set: { fingerprint: sql`${operationalAlertStates.fingerprint}` } });
+    const existing = await tx.select({ state: operationalAlertStates.state, incidentStartedAt: operationalAlertStates.incidentStartedAt, lastObservedAt: operationalAlertStates.lastObservedAt, lastSentAt: operationalAlertStates.lastSentAt, lastError: operationalAlertStates.lastError, claimToken: operationalAlertStates.claimToken }).from(operationalAlertStates).where(eq(operationalAlertStates.fingerprint, input.fingerprint)).limit(1);
+    if (existing[0]?.claimToken === claimToken) return { claimToken, incidentStartedAt: now };
+    await tx.update(operationalAlertStates).set({ context, lastObservedAt: now }).where(eq(operationalAlertStates.fingerprint, input.fingerprint));
+    if (!existing[0] || (existing[0].state === "resolved" && input.state === "resolved")) return null;
+    const incidentStartedAt = existing[0].state === "resolved" && input.state === "firing" ? now : existing[0].incidentStartedAt ?? existing[0].lastObservedAt;
+    const shouldRetry = and(isNotNull(operationalAlertStates.lastError), lte(operationalAlertStates.lastSentAt, retryCutoff));
+    const claimed = await tx.update(operationalAlertStates).set({ state: input.state, severity: input.severity, context, lastObservedAt: now, incidentStartedAt, lastSentAt: now, claimToken, lastError: null }).where(and(
+      eq(operationalAlertStates.fingerprint, input.fingerprint),
+      or(
+        sql`${operationalAlertStates.state} <> ${input.state}`,
+        and(eq(operationalAlertStates.state, "firing"), or(isNull(operationalAlertStates.lastSentAt), lte(operationalAlertStates.lastSentAt, repeatCutoff), shouldRetry)),
+      ),
+    ));
+    const packet = Array.isArray(claimed) ? claimed[0] : claimed;
+    return Number((packet as { affectedRows?: number }).affectedRows ?? 0) > 0 ? { claimToken, incidentStartedAt } : null;
+  });
+}
+
+export async function recordOperationalAlertFailure(fingerprint: string, claimToken: string, error: string) {
+  const db = await getDb();
+  if (!db) return;
+  await db.update(operationalAlertStates).set({ claimToken: null, lastError: error.slice(0, 500) }).where(and(eq(operationalAlertStates.fingerprint, fingerprint), eq(operationalAlertStates.claimToken, claimToken)));
+}
+
+export async function recordOperationalAlertSuccess(fingerprint: string, claimToken: string) {
+  const db = await getDb();
+  if (!db) return;
+  await db.update(operationalAlertStates).set({ claimToken: null, lastError: null }).where(and(eq(operationalAlertStates.fingerprint, fingerprint), eq(operationalAlertStates.claimToken, claimToken)));
+}
+
+export async function deleteExpiredAuthenticationArtifacts(now = new Date()) {
+  const db = await getDb();
+  if (!db) return { invitations: 0, passwordResets: 0, emailVerifications: 0 };
+  const [invitationResult, resetResult, verificationResult] = await Promise.all([
+    db.delete(accountInvitations).where(and(lt(accountInvitations.expiresAt, now), or(isNotNull(accountInvitations.acceptedAt), isNotNull(accountInvitations.revokedAt), lt(accountInvitations.expiresAt, new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000))))),
+    db.delete(passwordResetTokens).where(or(isNotNull(passwordResetTokens.usedAt), lt(passwordResetTokens.expiresAt, now))),
+    db.delete(emailVerificationTokens).where(or(isNotNull(emailVerificationTokens.usedAt), lt(emailVerificationTokens.expiresAt, now))),
+  ]);
+  const affected = (result: unknown) => Number(((Array.isArray(result) ? result[0] : result) as { affectedRows?: number }).affectedRows ?? 0);
+  return { invitations: affected(invitationResult), passwordResets: affected(resetResult), emailVerifications: affected(verificationResult) };
 }
 
 export async function createPublicationAdminAuditEvent(input: { publicationId: number; actorUserId: number; action: string; entityType: string; entityId?: number | null; summary: string }) {
@@ -2694,13 +2863,13 @@ export async function preparePublicationNewsletterCampaignRecipients(publication
     if (selectedCampaign.status !== "draft") throw new Error("A fila só pode ser preparada para uma campanha em rascunho.");
     let subscribers: Array<{ id: number; email: string }> = [];
     if (selectedCampaign.audienceType === "all_active") {
-      subscribers = await tx.select({ id: newsletterSubscribers.id, email: newsletterSubscribers.email }).from(newsletterSubscribers).where(and(eq(newsletterSubscribers.publicationId, publicationId), eq(newsletterSubscribers.status, "active")));
+      subscribers = await tx.select({ id: newsletterSubscribers.id, email: newsletterSubscribers.email }).from(newsletterSubscribers).where(and(eq(newsletterSubscribers.publicationId, publicationId), eq(newsletterSubscribers.status, "active"), isNotNull(newsletterSubscribers.consentedAt)));
     } else {
       if (!selectedCampaign.segmentId) throw new Error("A campanha não possui um segmento válido.");
       const segment = await tx.select({ id: audienceSegments.id }).from(audienceSegments).where(and(eq(audienceSegments.id, selectedCampaign.segmentId), eq(audienceSegments.publicationId, publicationId))).limit(1);
       if (!segment[0]) throw new Error("Segmento não encontrado nesta publicação.");
       const members = await tx.select({ subscriberId: audienceSegmentMembers.subscriberId }).from(audienceSegmentMembers).where(and(eq(audienceSegmentMembers.publicationId, publicationId), eq(audienceSegmentMembers.segmentId, selectedCampaign.segmentId)));
-      if (members.length) subscribers = await tx.select({ id: newsletterSubscribers.id, email: newsletterSubscribers.email }).from(newsletterSubscribers).where(and(eq(newsletterSubscribers.publicationId, publicationId), eq(newsletterSubscribers.status, "active"), inArray(newsletterSubscribers.id, members.map((member) => member.subscriberId))));
+      if (members.length) subscribers = await tx.select({ id: newsletterSubscribers.id, email: newsletterSubscribers.email }).from(newsletterSubscribers).where(and(eq(newsletterSubscribers.publicationId, publicationId), eq(newsletterSubscribers.status, "active"), isNotNull(newsletterSubscribers.consentedAt), inArray(newsletterSubscribers.id, members.map((member) => member.subscriberId))));
     }
     if (!subscribers.length) throw new Error("Não há assinantes ativos nesta audiência.");
     await tx.insert(newsletterCampaignDeliveries).values(subscribers.map((subscriber) => ({ publicationId, campaignId, subscriberId: subscriber.id, email: subscriber.email, status: "pending" as const })));

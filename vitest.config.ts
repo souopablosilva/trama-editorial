@@ -5,6 +5,9 @@ import path from "path";
 const templateRoot = path.resolve(import.meta.dirname);
 
 export default defineConfig({
+  define: {
+    "import.meta.env.VITE_APP_TITLE": JSON.stringify("Trama Editorial — sistema para criar, organizar e operar publicações independentes."),
+  },
   plugins: [react()],
   root: templateRoot,
   resolve: {

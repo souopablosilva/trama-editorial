@@ -156,6 +156,8 @@ import {
   getEmailVerificationByToken,
   verifyUserEmail,
   markEmailVerificationDelivered,
+  getPublicationPaymentSubscription,
+  listPublicationPaymentSubscriptions,
 } from "./db";
 import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
@@ -168,6 +170,7 @@ import { assertVerifiedForExternalDelivery, assertVerifiedForPublishing, getPubl
 import { storagePut } from "./storage";
 import { verifyTurnstileRequest } from "./turnstile";
 import { assertSafePublicationWebhookUrl, derivePublicationWebhookSecret, publicationWebhooksConfigured } from "./publicationWebhooks";
+import { createStripeCheckoutSession, createStripeCustomerPortalSession, stripeBillingStatus } from "./stripeBilling";
 
 const emailSchema = z.string().trim().toLowerCase().email("Informe um e-mail válido.");
 const publicationSlugSchema = z.string().trim().min(1).max(120);
@@ -743,6 +746,18 @@ export const appRouter = router({
       const publication = await getPublicationBySlug(input.publicationSlug);
       return publication ? getReaderPublicationEntitlement(publication.id, ctx.user.id) : null;
     }),
+    billingStatus: publicProcedure.query(() => stripeBillingStatus()),
+    readerSubscription: protectedProcedure.input(z.object({ publicationSlug: publicationSlugSchema })).query(async ({ ctx, input }) => {
+      const publication = await getPublicationBySlug(input.publicationSlug);
+      return publication ? getPublicationPaymentSubscription(publication.id, ctx.user.id) : null;
+    }),
+    createCheckoutSession: protectedProcedure.input(z.object({ publicationSlug: publicationSlugSchema, offerId: z.number().int().positive(), returnPath: z.string().min(1).max(500) })).mutation(async ({ ctx, input }) => {
+      await requirePublicationCapability(input.publicationSlug, "proAccess");
+      return createStripeCheckoutSession({ ...input, userId: ctx.user.id });
+    }),
+    createBillingPortalSession: protectedProcedure.input(z.object({ publicationSlug: publicationSlugSchema, returnPath: z.string().min(1).max(500) })).mutation(async ({ ctx, input }) => {
+      return createStripeCustomerPortalSession({ ...input, userId: ctx.user.id });
+    }),
     accessOffers: publicProcedure.input(z.object({ publicationSlug: publicationSlugSchema })).query(async ({ input }) => {
       const publication = await getPublicationBySlug(input.publicationSlug);
       return publication ? listPublicationAccessOffers(publication.id, true) : [];
@@ -753,7 +768,7 @@ export const appRouter = router({
       const publication = await getPublicationBySlug(input.publicationSlug);
       return publication ? listPublicationAccessOffers(publication.id) : [];
     }),
-    upsertAccessOffer: protectedProcedure.input(z.object({ publicationSlug: publicationSlugSchema, offer: z.object({ level: z.enum(["member", "pro"]), name: z.string().trim().min(2).max(120), summary: z.string().trim().min(10).max(500), priceLabel: z.string().trim().max(80).optional(), benefits: z.array(z.string().trim().min(2).max(200)).min(1).max(16), status: z.enum(["draft", "published"]) }) })).mutation(async ({ ctx, input }) => {
+    upsertAccessOffer: protectedProcedure.input(z.object({ publicationSlug: publicationSlugSchema, offer: z.object({ level: z.enum(["member", "pro"]), name: z.string().trim().min(2).max(120), summary: z.string().trim().min(10).max(500), priceLabel: z.string().trim().max(80).optional(), currency: z.string().trim().length(3).default("brl"), unitAmount: z.number().int().positive().nullable().optional(), billingPeriod: z.enum(["monthly", "yearly"]).nullable().optional(), stripePriceId: z.string().trim().regex(/^price_[A-Za-z0-9]+$/).nullable().optional(), benefits: z.array(z.string().trim().min(2).max(200)).min(1).max(16), status: z.enum(["draft", "published"]) }) })).mutation(async ({ ctx, input }) => {
       await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner"]);
       await requirePublicationCapability(input.publicationSlug, "proAccess");
       const publication = await getPublicationBySlug(input.publicationSlug);
@@ -761,6 +776,12 @@ export const appRouter = router({
       const offer = await upsertPublicationAccessOffer(publication.id, ctx.user.id, input.offer);
       await createPublicationAdminAuditEvent({ publicationId: publication.id, actorUserId: ctx.user.id, action: "access_offer.upsert", entityType: "access_offer", entityId: offer.id, summary: `Oferta ${offer.level} ${offer.status === "published" ? "publicada" : "salva como rascunho"}.` });
       return offer;
+    }),
+    paymentSubscriptions: protectedProcedure.input(z.object({ publicationSlug: publicationSlugSchema })).query(async ({ ctx, input }) => {
+      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor"]);
+      await requirePublicationCapability(input.publicationSlug, "proAccess");
+      const publication = await getPublicationBySlug(input.publicationSlug);
+      return publication ? listPublicationPaymentSubscriptions(publication.id) : [];
     }),
     readerLearningPathProgress: protectedProcedure.input(z.object({ publicationSlug: publicationSlugSchema, slug: z.string().trim().min(1).max(180) })).query(async ({ ctx, input }) => {
       const publication = await getPublicationBySlug(input.publicationSlug);

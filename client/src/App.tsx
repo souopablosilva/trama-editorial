@@ -48,6 +48,7 @@ const ReaderNewsletterPreferences = lazy(() => import("./pages/ReaderNewsletterP
 const ReaderAccount = lazy(() => import("./pages/ReaderAccount"));
 const PublicationOffers = lazy(() => import("./pages/PublicationOffers"));
 const PublicationTagArchive = lazy(() => import("./pages/PublicationTagArchive"));
+const BillingResult = lazy(() => import("./pages/BillingResult").then(module => ({ default: module.BillingResult })));
 
 function Router() {
   // make sure to consider if you need authentication for certain routes
@@ -59,6 +60,8 @@ function Router() {
       <Route path={"/accept-invitation"} component={AcceptInvitationPage} />
       <Route path={"/verify-email"} component={VerifyEmailPage} />
       <Route path={"/reset-password"} component={ResetPasswordPage} />
+      <Route path={"/billing/success"}>{() => <BillingResult status="success" />}</Route>
+      <Route path={"/billing/cancelled"}>{() => <BillingResult status="cancelled" />}</Route>
       <Route path={"/preview/:previewId"} component={ContentPreview} />
       <Route path={"/admin/contas/:accountSlug"} component={PlatformAccountDetail} />
       <Route path={"/admin/contas"} component={PlatformOperations} />

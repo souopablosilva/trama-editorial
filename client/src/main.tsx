@@ -11,6 +11,25 @@ import "./index.css";
 
 setAppLanguage();
 
+function loadOptionalAnalytics() {
+  const endpoint = import.meta.env.VITE_ANALYTICS_ENDPOINT?.trim();
+  const websiteId = import.meta.env.VITE_ANALYTICS_WEBSITE_ID?.trim();
+  if (!endpoint || !websiteId) return;
+  try {
+    const base = new URL(endpoint);
+    if (base.protocol !== "https:" && !(base.protocol === "http:" && ["localhost", "127.0.0.1"].includes(base.hostname))) return;
+    const script = document.createElement("script");
+    script.defer = true;
+    script.src = new URL("umami", base.href.endsWith("/") ? base.href : `${base.href}/`).toString();
+    script.dataset.websiteId = websiteId.slice(0, 200);
+    document.head.appendChild(script);
+  } catch {
+    console.warn("[analytics] VITE_ANALYTICS_ENDPOINT inválido; analytics desabilitado.");
+  }
+}
+
+loadOptionalAnalytics();
+
 const queryClient = new QueryClient();
 
 const redirectToLoginIfUnauthorized = (error: unknown) => {

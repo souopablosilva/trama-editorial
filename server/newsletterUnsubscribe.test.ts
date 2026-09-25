@@ -34,6 +34,7 @@ describe("newsletter unsubscribe", () => {
     newsletterUnsubscribePage(req, res);
     expect(res.status).toHaveBeenCalledWith(200);
     expect(res.send).toHaveBeenCalledWith(expect.stringContaining("Confirmar cancelamento"));
+    expect(res.send).toHaveBeenCalledWith(expect.stringContaining('<html lang="pt-BR">'));
     expect(dbMocks.unsubscribePublicationNewsletterSubscriber).not.toHaveBeenCalled();
   });
 
@@ -45,6 +46,7 @@ describe("newsletter unsubscribe", () => {
     expect(dbMocks.unsubscribePublicationNewsletterSubscriber).toHaveBeenCalledWith({ publicationId: 7, subscriberId: 11, email: "leitora@example.com" });
     expect(res.status).toHaveBeenCalledWith(200);
     expect(res.send).toHaveBeenCalledWith(expect.stringContaining("You are unsubscribed"));
+    expect(res.send).toHaveBeenCalledWith(expect.stringContaining('<html lang="en-US">'));
   });
 
   it("responde vazio ao POST padronizado dos provedores de caixa postal", async () => {

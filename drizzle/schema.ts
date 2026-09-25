@@ -359,7 +359,7 @@ export const contentItems = mysqlTable("contentItems", {
 
 export type ContentItem = typeof contentItems.$inferSelect;
 
-/** Reader entitlement assigned within exactly one publication; payment integration can grant it later. */
+/** Reader entitlement assigned within exactly one publication. */
 export const readerEntitlements = mysqlTable("readerEntitlements", {
   id: int("id").autoincrement().primaryKey(),
   publicationId: int("publicationId").notNull(),
@@ -370,9 +370,9 @@ export const readerEntitlements = mysqlTable("readerEntitlements", {
   expiresAt: timestamp("expiresAt"),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
-}, (table) => [uniqueIndex("reader_entitlements_publication_user_unique").on(table.publicationId, table.userId), index("reader_entitlements_publication_status_level_idx").on(table.publicationId, table.status, table.level), index("reader_entitlements_user_idx").on(table.userId)]);
+}, (table) => [uniqueIndex("reader_entitlements_publication_user_source_unique").on(table.publicationId, table.userId, table.source), index("reader_entitlements_publication_status_level_idx").on(table.publicationId, table.status, table.level), index("reader_entitlements_user_idx").on(table.userId)]);
 
-/** Display-only access offer for one publication; payment providers can connect to it later. */
+/** Access offer for one publication. Stripe price identifiers are configured by the owner. */
 export const publicationAccessOffers = mysqlTable("publicationAccessOffers", {
   id: int("id").autoincrement().primaryKey(),
   publicationId: int("publicationId").notNull(),
@@ -381,11 +381,68 @@ export const publicationAccessOffers = mysqlTable("publicationAccessOffers", {
   name: varchar("name", { length: 120 }).notNull(),
   summary: varchar("summary", { length: 500 }).notNull(),
   priceLabel: varchar("priceLabel", { length: 80 }).notNull().default(""),
+  currency: varchar("currency", { length: 3 }).notNull().default("brl"),
+  unitAmount: int("unitAmount"),
+  billingPeriod: mysqlEnum("billingPeriod", ["monthly", "yearly"]),
+  stripePriceId: varchar("stripePriceId", { length: 255 }),
   benefits: longtext("benefits").notNull(),
   status: mysqlEnum("status", ["draft", "published"]).default("draft").notNull(),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
 }, (table) => [uniqueIndex("publication_access_offers_publication_level_unique").on(table.publicationId, table.level), index("publication_access_offers_publication_status_updated_idx").on(table.publicationId, table.status, table.updatedAt)]);
+
+/** Stripe subscription state mirrored into one publication and one reader. */
+export const publicationPaymentSubscriptions = mysqlTable("publicationPaymentSubscriptions", {
+  id: int("id").autoincrement().primaryKey(),
+  publicationId: int("publicationId").notNull(),
+  userId: int("userId").notNull(),
+  accessOfferId: int("accessOfferId").notNull(),
+  provider: mysqlEnum("provider", ["stripe"]).default("stripe").notNull(),
+  providerCustomerId: varchar("providerCustomerId", { length: 255 }).notNull(),
+  providerSubscriptionId: varchar("providerSubscriptionId", { length: 255 }).notNull(),
+  level: mysqlEnum("level", ["member", "pro"]).notNull(),
+  status: mysqlEnum("status", ["incomplete", "incomplete_expired", "trialing", "active", "past_due", "canceled", "unpaid", "paused"]).notNull(),
+  currentPeriodEnd: timestamp("currentPeriodEnd"),
+  cancelAtPeriodEnd: boolean("cancelAtPeriodEnd").default(false).notNull(),
+  lastProviderEventAt: timestamp("lastProviderEventAt"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, (table) => [uniqueIndex("publication_payment_subscriptions_provider_unique").on(table.providerSubscriptionId), index("publication_payment_subscriptions_publication_user_idx").on(table.publicationId, table.userId), index("publication_payment_subscriptions_publication_status_idx").on(table.publicationId, table.status), index("publication_payment_subscriptions_customer_idx").on(table.providerCustomerId)]);
+
+/** Idempotency ledger for signed payment-provider webhooks. */
+export const paymentWebhookEvents = mysqlTable("paymentWebhookEvents", {
+  id: int("id").autoincrement().primaryKey(),
+  provider: mysqlEnum("provider", ["stripe"]).default("stripe").notNull(),
+  providerEventId: varchar("providerEventId", { length: 255 }).notNull(),
+  eventType: varchar("eventType", { length: 160 }).notNull(),
+  objectId: varchar("objectId", { length: 255 }),
+  status: mysqlEnum("status", ["processing", "completed", "failed"]).default("processing").notNull(),
+  attemptCount: int("attemptCount").default(0).notNull(),
+  claimToken: varchar("claimToken", { length: 64 }),
+  leaseExpiresAt: timestamp("leaseExpiresAt"),
+  errorMessage: varchar("errorMessage", { length: 500 }),
+  providerCreatedAt: timestamp("providerCreatedAt"),
+  processedAt: timestamp("processedAt"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, (table) => [uniqueIndex("payment_webhook_events_provider_event_unique").on(table.provider, table.providerEventId), index("payment_webhook_events_status_created_idx").on(table.status, table.createdAt), index("payment_webhook_events_status_lease_idx").on(table.status, table.leaseExpiresAt)]);
+
+/** Persistent state used to deduplicate external operational alerts across scheduler executions. */
+export const operationalAlertStates = mysqlTable("operationalAlertStates", {
+  id: int("id").autoincrement().primaryKey(),
+  fingerprint: varchar("fingerprint", { length: 128 }).notNull().unique(),
+  alertType: varchar("alertType", { length: 120 }).notNull(),
+  state: mysqlEnum("state", ["firing", "resolved"]).notNull(),
+  severity: mysqlEnum("severity", ["warning", "critical"]).notNull(),
+  context: longtext("context").notNull(),
+  lastObservedAt: timestamp("lastObservedAt").notNull(),
+  incidentStartedAt: timestamp("incidentStartedAt"),
+  lastSentAt: timestamp("lastSentAt"),
+  claimToken: varchar("claimToken", { length: 64 }),
+  lastError: varchar("lastError", { length: 500 }),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, (table) => [index("operational_alert_states_state_observed_idx").on(table.state, table.lastObservedAt)]);
 
 /** Immutable administrative trail. Details are intentionally concise and never include secrets or content bodies. */
 export const adminAuditEvents = mysqlTable("adminAuditEvents", {

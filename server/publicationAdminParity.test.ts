@@ -363,7 +363,7 @@ describe("paridade administrativa contextual", () => {
 
     expect(dbMocks.listPublicationAccessOffers).toHaveBeenNthCalledWith(1, 1, true);
     expect(dbMocks.listPublicationAccessOffers).toHaveBeenNthCalledWith(2, 1);
-    expect(dbMocks.upsertPublicationAccessOffer).toHaveBeenCalledWith(1, 7, { level: "pro", name: "Pro", summary: "Benefícios contextuais suficientes.", benefits: ["Leituras"], status: "published" });
+    expect(dbMocks.upsertPublicationAccessOffer).toHaveBeenCalledWith(1, 7, { level: "pro", name: "Pro", summary: "Benefícios contextuais suficientes.", currency: "brl", benefits: ["Leituras"], status: "published" });
     expect(dbMocks.createPublicationAdminAuditEvent).toHaveBeenCalledWith(expect.objectContaining({ publicationId: 1, actorUserId: 7, action: "access_offer.upsert", entityType: "access_offer", entityId: 4 }));
   });
 
