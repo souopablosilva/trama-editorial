@@ -23,7 +23,7 @@ const mocks = vi.hoisted(() => ({
     segments: [{ id: 7, name: "Leitoras de ensaios", description: "Curadoria semanal", memberCount: 1, subscriberIds: [1] }],
     preferences: [{ id: 4, publicationId: 30001, subscriberId: 1, topic: "ensaios", frequency: "weekly", createdAt: new Date(), updatedAt: new Date() }],
   }, isLoading: false },
-  campaigns: { data: [{ id: 8, publicationId: 30001, title: "Carta de outono", subject: "Uma leitura para a semana", previewText: "Prévia", body: "Uma carta editorial que pode ser revisada.", audienceType: "segment", segmentId: 7, status: "draft", recipientCount: 0, pendingCount: 0, processingCount: 0, sentCount: 0, deliveredCount: 0, failedCount: 0, skippedCount: 0 }], isLoading: false },
+  campaigns: { data: [{ id: 8, publicationId: 30001, title: "Carta de outono", subject: "Uma leitura para a semana", previewText: "Prévia", body: "Uma carta editorial que pode ser revisada.", audienceType: "segment", segmentId: 7, status: "draft", recipientCount: 0, pendingCount: 0, processingCount: 0, sentCount: 0, deliveredCount: 0, failedCount: 0, skippedCount: 0, acceptedRecipientCount: 0, deliveredRecipientCount: 0, uniqueOpenedCount: 0, openEventCount: 0, uniqueClickedCount: 0, clickEventCount: 0, uniqueOpenRate: 0, uniqueClickRate: 0 }], isLoading: false },
 }));
 
 vi.mock("@/lib/trpc", () => ({
@@ -52,7 +52,7 @@ vi.mock("@/_core/hooks/useAuth", () => ({ useAuth: () => mocks.auth }));
 import PublicationAudience from "./PublicationAudience";
 
 describe("PublicationAudience", () => {
-  beforeEach(() => { vi.clearAllMocks(); Object.assign(URL, { createObjectURL: vi.fn(() => "blob:recipients"), revokeObjectURL: vi.fn() }); mocks.auth = { user: { role: "admin" }, loading: false, isAuthenticated: true }; mocks.campaigns.data = [{ id: 8, publicationId: 30001, title: "Carta de outono", subject: "Uma leitura para a semana", previewText: "Prévia", body: "Uma carta editorial que pode ser revisada.", audienceType: "segment", segmentId: 7, status: "draft", recipientCount: 0, pendingCount: 0, processingCount: 0, sentCount: 0, deliveredCount: 0, failedCount: 0, skippedCount: 0 }]; window.history.pushState({}, "", "/p/o-cafe-que-te-dei/admin/audiencia"); });
+  beforeEach(() => { vi.clearAllMocks(); Object.assign(URL, { createObjectURL: vi.fn(() => "blob:recipients"), revokeObjectURL: vi.fn() }); mocks.auth = { user: { role: "admin" }, loading: false, isAuthenticated: true }; mocks.campaigns.data = [{ id: 8, publicationId: 30001, title: "Carta de outono", subject: "Uma leitura para a semana", previewText: "Prévia", body: "Uma carta editorial que pode ser revisada.", audienceType: "segment", segmentId: 7, status: "draft", recipientCount: 0, pendingCount: 0, processingCount: 0, sentCount: 0, deliveredCount: 0, failedCount: 0, skippedCount: 0, acceptedRecipientCount: 0, deliveredRecipientCount: 0, uniqueOpenedCount: 0, openEventCount: 0, uniqueClickedCount: 0, clickEventCount: 0, uniqueOpenRate: 0, uniqueClickRate: 0 }]; window.history.pushState({}, "", "/p/o-cafe-que-te-dei/admin/audiencia"); });
   afterEach(cleanup);
 
   it("exibe somente assinantes e contatos da publicação contextual", () => {
@@ -99,7 +99,7 @@ describe("PublicationAudience", () => {
   });
 
   it("exporta somente a fila já preparada da campanha contextual", async () => {
-    mocks.campaigns.data = [{ id: 9, publicationId: 30001, title: "Fila do café", subject: "Leituras", previewText: "", body: "Uma campanha já enfileirada.", audienceType: "all_active", segmentId: 0, status: "queued", recipientCount: 1, pendingCount: 1, processingCount: 0, sentCount: 0, deliveredCount: 0, failedCount: 0, skippedCount: 0 }];
+    mocks.campaigns.data = [{ id: 9, publicationId: 30001, title: "Fila do café", subject: "Leituras", previewText: "", body: "Uma campanha já enfileirada.", audienceType: "all_active", segmentId: 0, status: "queued", recipientCount: 1, pendingCount: 1, processingCount: 0, sentCount: 0, deliveredCount: 0, failedCount: 0, skippedCount: 0, acceptedRecipientCount: 0, deliveredRecipientCount: 0, uniqueOpenedCount: 0, openEventCount: 0, uniqueClickedCount: 0, clickEventCount: 0, uniqueOpenRate: 0, uniqueClickRate: 0 }];
     mocks.recipientQuery.refetch.mockResolvedValue({ data: mocks.recipientQuery.data });
     render(<PublicationAudience />);
     fireEvent.click(screen.getByRole("button", { name: /exportar destinatários csv/i }));
@@ -107,7 +107,7 @@ describe("PublicationAudience", () => {
   });
 
   it("exige confirmação explícita antes de liberar a campanha e permite retry de falhas", () => {
-    mocks.campaigns.data = [{ id: 9, publicationId: 30001, title: "Fila do café", subject: "Leituras", previewText: "", body: "Uma campanha preparada.", audienceType: "all_active", segmentId: 0, status: "prepared", recipientCount: 2, pendingCount: 2, processingCount: 0, sentCount: 0, deliveredCount: 0, failedCount: 0, skippedCount: 0 }];
+    mocks.campaigns.data = [{ id: 9, publicationId: 30001, title: "Fila do café", subject: "Leituras", previewText: "", body: "Uma campanha preparada.", audienceType: "all_active", segmentId: 0, status: "prepared", recipientCount: 2, pendingCount: 2, processingCount: 0, sentCount: 0, deliveredCount: 0, failedCount: 0, skippedCount: 0, acceptedRecipientCount: 0, deliveredRecipientCount: 0, uniqueOpenedCount: 0, openEventCount: 0, uniqueClickedCount: 0, clickEventCount: 0, uniqueOpenRate: 0, uniqueClickRate: 0 }];
     const { rerender } = render(<PublicationAudience />);
     expect(screen.queryByRole("button", { name: "Confirmar envio" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Voltar para rascunho" }));
@@ -120,6 +120,12 @@ describe("PublicationAudience", () => {
     rerender(<PublicationAudience />);
     fireEvent.click(screen.getByRole("button", { name: "Reenfileirar falhas" }));
     expect(mocks.retryCampaign).toHaveBeenCalledWith({ publicationSlug: "o-cafe-que-te-dei", campaignId: 9 });
+  });
+
+  it("exibe aberturas estimadas e cliques únicos da campanha", () => {
+    mocks.campaigns.data = [{ ...mocks.campaigns.data[0], status: "sent", acceptedRecipientCount: 4, deliveredRecipientCount: 4, uniqueOpenedCount: 2, openEventCount: 3, uniqueClickedCount: 1, clickEventCount: 2, uniqueOpenRate: 0.5, uniqueClickRate: 0.25 }];
+    render(<PublicationAudience />);
+    expect(screen.getByText(/2 aberturas estimadas \(50%\).*1 cliques únicos \(25%\)/i)).toBeInTheDocument();
   });
 
   it("não renderiza controles de audiência para uma sessão ausente", () => {

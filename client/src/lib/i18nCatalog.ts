@@ -1,5 +1,10 @@
 export const translations = {
   "en-US": {
+  "aberturas estimadas": "estimated opens",
+  "cliques únicos": "unique clicks",
+  "Aberturas estimadas": "Estimated opens",
+  "Cliques únicos": "Unique clicks",
+  "eventos no total": "total events",
   "A campanha voltou para rascunho.": "The campaign is back in draft.",
   "Voltar para rascunho": "Back to draft",
   "Os números reúnem assinantes, segmentos, campanhas e eventos reais de entrega desta publicação.": "These metrics combine subscribers, segments, campaigns, and actual delivery events for this publication.",
@@ -1337,6 +1342,11 @@ export const translations = {
   "Your session has expired. Please log in again.": "Your session has expired. Please log in again.",
   },
   "pt-BR": {
+  "aberturas estimadas": "aberturas estimadas",
+  "cliques únicos": "cliques únicos",
+  "Aberturas estimadas": "Aberturas estimadas",
+  "Cliques únicos": "Cliques únicos",
+  "eventos no total": "eventos no total",
   "A campanha voltou para rascunho.": "A campanha voltou para rascunho.",
   "Voltar para rascunho": "Voltar para rascunho",
   "Os números reúnem assinantes, segmentos, campanhas e eventos reais de entrega desta publicação.": "Os números reúnem assinantes, segmentos, campanhas e eventos reais de entrega desta publicação.",

@@ -206,6 +206,7 @@
 - [x] Permitir descartar a audiência preparada e voltar ao rascunho antes da confirmação.
 - [x] Entregar newsletters pela Resend em lotes idempotentes, com leases, retries automáticos e retry manual auditável.
 - [x] Sincronizar estados de entrega e supressões pelo webhook assinado da Resend.
+- [x] Agregar aberturas estimadas e cliques únicos por campanha e publicação sem armazenar IP ou user agent.
 - [x] Bloquear destinatários inativos ou suprimidos no instante do envio, mesmo após a audiência ter sido preparada.
 - [x] Implementar descadastro assinado com confirmação por GET e suporte a one-click por POST.
 - [ ] Adicionar auditoria de ações administrativas, histórico de configuração e retenção de dados.

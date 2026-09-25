@@ -162,12 +162,15 @@ export async function recordResendWebhookEvent(input: {
   recipientEmail?: string | null;
   category?: string | null;
   detail?: string | null;
+  linkUrl?: string | null;
   occurredAt: Date;
   suppression?: { email: string; active: boolean; reason: EmailSuppressionReason; sourceId?: string | null };
 }) {
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível no momento.");
-  await db.transaction(async tx => {
+  let accepted = false;
+  try {
+    await db.transaction(async tx => {
     const existingEvent = await tx.select({ id: emailDeliveryEvents.id }).from(emailDeliveryEvents).where(eq(emailDeliveryEvents.webhookEventId, input.webhookEventId)).limit(1);
     if (existingEvent[0]) return;
     const recipientEmail = input.recipientEmail ? normalizeStoredEmail(input.recipientEmail) : null;
@@ -178,8 +181,10 @@ export async function recordResendWebhookEvent(input: {
       recipientEmail,
       category: input.category?.slice(0, 100) || null,
       detail: input.detail?.slice(0, 500) || null,
+      linkUrl: input.linkUrl?.slice(0, 4000) || null,
       occurredAt: input.occurredAt,
     });
+    accepted = true;
 
     if (!input.suppression) return;
     const email = normalizeStoredEmail(input.suppression.email);
@@ -201,8 +206,12 @@ export async function recordResendWebhookEvent(input: {
       releasedAt: input.suppression.active ? null : input.occurredAt,
     } });
     if (input.suppression.active) await tx.update(newsletterSubscribers).set({ status: "suppressed" }).where(eq(newsletterSubscribers.email, email));
-  });
-  return { accepted: true as const };
+    });
+  } catch (error) {
+    if ((error as { code?: string }).code === "ER_DUP_ENTRY") return { accepted: false };
+    throw error;
+  }
+  return { accepted };
 }
 
 export async function getPlatformEmailDeliverySnapshot(days = 30) {
@@ -2246,9 +2255,9 @@ export async function listPublicationNewsletterCampaigns(publicationId: number) 
   if (!db) throw new Error("Banco de dados indisponível no momento.");
   const [campaigns, deliveries] = await Promise.all([
     db.select().from(newsletterCampaigns).where(eq(newsletterCampaigns.publicationId, publicationId)).orderBy(desc(newsletterCampaigns.updatedAt)),
-    db.select({ campaignId: newsletterCampaignDeliveries.campaignId, status: newsletterCampaignDeliveries.status }).from(newsletterCampaignDeliveries).where(eq(newsletterCampaignDeliveries.publicationId, publicationId)),
+    db.select({ campaignId: newsletterCampaignDeliveries.campaignId, status: newsletterCampaignDeliveries.status, sentAt: newsletterCampaignDeliveries.sentAt, deliveredAt: newsletterCampaignDeliveries.deliveredAt, firstOpenedAt: newsletterCampaignDeliveries.firstOpenedAt, openCount: newsletterCampaignDeliveries.openCount, firstClickedAt: newsletterCampaignDeliveries.firstClickedAt, clickCount: newsletterCampaignDeliveries.clickCount }).from(newsletterCampaignDeliveries).where(eq(newsletterCampaignDeliveries.publicationId, publicationId)),
   ]);
-  const emptyCounts = () => ({ recipientCount: 0, pendingCount: 0, processingCount: 0, sentCount: 0, deliveredCount: 0, failedCount: 0, skippedCount: 0 });
+  const emptyCounts = () => ({ recipientCount: 0, pendingCount: 0, processingCount: 0, sentCount: 0, deliveredCount: 0, failedCount: 0, skippedCount: 0, acceptedRecipientCount: 0, deliveredRecipientCount: 0, uniqueOpenedCount: 0, openEventCount: 0, uniqueClickedCount: 0, clickEventCount: 0 });
   const deliveryCounts = new Map<number, ReturnType<typeof emptyCounts>>();
   for (const delivery of deliveries) {
     const count = deliveryCounts.get(delivery.campaignId) ?? emptyCounts();
@@ -2259,9 +2268,19 @@ export async function listPublicationNewsletterCampaigns(publicationId: number) 
     if (delivery.status === "delivered") count.deliveredCount += 1;
     if (delivery.status === "failed") count.failedCount += 1;
     if (delivery.status === "skipped") count.skippedCount += 1;
+    if (delivery.sentAt) count.acceptedRecipientCount += 1;
+    if (delivery.deliveredAt) count.deliveredRecipientCount += 1;
+    if (delivery.firstOpenedAt) count.uniqueOpenedCount += 1;
+    count.openEventCount += delivery.openCount;
+    if (delivery.firstClickedAt) count.uniqueClickedCount += 1;
+    count.clickEventCount += delivery.clickCount;
     deliveryCounts.set(delivery.campaignId, count);
   }
-  return campaigns.map((campaign) => ({ ...campaign, ...(deliveryCounts.get(campaign.id) ?? emptyCounts()) }));
+  return campaigns.map((campaign) => {
+    const counts = deliveryCounts.get(campaign.id) ?? emptyCounts();
+    const engagementDenominator = Math.max(counts.deliveredRecipientCount, counts.acceptedRecipientCount, counts.uniqueOpenedCount, counts.uniqueClickedCount);
+    return { ...campaign, ...counts, uniqueOpenRate: engagementDenominator ? counts.uniqueOpenedCount / engagementDenominator : 0, uniqueClickRate: engagementDenominator ? counts.uniqueClickedCount / engagementDenominator : 0 };
+  });
 }
 
 export async function getPublicationAudienceReport(publicationId: number) {
@@ -2278,6 +2297,15 @@ export async function getPublicationAudienceReport(publicationId: number) {
   for (const preference of preferences) interests.set(preference.topic, (interests.get(preference.topic) ?? 0) + 1);
   const campaignsByStatus = new Map<string, number>();
   for (const campaign of campaigns) campaignsByStatus.set(campaign.status, (campaignsByStatus.get(campaign.status) ?? 0) + 1);
+  const campaignEngagement = {
+    acceptedRecipients: campaigns.reduce((total, campaign) => total + campaign.acceptedRecipientCount, 0),
+    deliveredRecipients: campaigns.reduce((total, campaign) => total + campaign.deliveredRecipientCount, 0),
+    uniqueOpenedRecipients: campaigns.reduce((total, campaign) => total + campaign.uniqueOpenedCount, 0),
+    openEvents: campaigns.reduce((total, campaign) => total + campaign.openEventCount, 0),
+    uniqueClickedRecipients: campaigns.reduce((total, campaign) => total + campaign.uniqueClickedCount, 0),
+    clickEvents: campaigns.reduce((total, campaign) => total + campaign.clickEventCount, 0),
+  };
+  const engagementDenominator = Math.max(campaignEngagement.deliveredRecipients, campaignEngagement.acceptedRecipients, campaignEngagement.uniqueOpenedRecipients, campaignEngagement.uniqueClickedRecipients);
   return {
     periodStart: since.toISOString(),
     totals: { subscribers: subscribers.length, activeSubscribers: active.length, newSubscribersLast30Days: subscribers.filter((subscriber) => subscriber.createdAt >= since).length, consentedSubscribers: subscribers.filter((subscriber) => Boolean(subscriber.consentedAt)).length, unsubscribedSubscribers: subscribers.filter((subscriber) => subscriber.status === "unsubscribed").length },
@@ -2292,6 +2320,9 @@ export async function getPublicationAudienceReport(publicationId: number) {
       deliveredDeliveries: campaigns.reduce((total, campaign) => total + campaign.deliveredCount, 0),
       failedDeliveries: campaigns.reduce((total, campaign) => total + campaign.failedCount, 0),
       skippedDeliveries: campaigns.reduce((total, campaign) => total + campaign.skippedCount, 0),
+      ...campaignEngagement,
+      uniqueOpenRate: engagementDenominator ? campaignEngagement.uniqueOpenedRecipients / engagementDenominator : 0,
+      uniqueClickRate: engagementDenominator ? campaignEngagement.uniqueClickedRecipients / engagementDenominator : 0,
     },
   };
 }
@@ -2544,11 +2575,11 @@ export async function completeNewsletterDelivery(input: {
   }).where(and(eq(newsletterCampaignDeliveries.id, input.deliveryId), eq(newsletterCampaignDeliveries.status, "processing")));
   const updated = Boolean(result[0]?.affectedRows);
   if (updated && input.providerEmailId) {
-    const earlyEvents = await db.select({ eventType: emailDeliveryEvents.eventType, occurredAt: emailDeliveryEvents.occurredAt, detail: emailDeliveryEvents.detail })
+    const earlyEvents = await db.select({ eventType: emailDeliveryEvents.eventType, occurredAt: emailDeliveryEvents.occurredAt, detail: emailDeliveryEvents.detail, linkUrl: emailDeliveryEvents.linkUrl })
       .from(emailDeliveryEvents)
       .where(eq(emailDeliveryEvents.providerEmailId, input.providerEmailId))
       .orderBy(asc(emailDeliveryEvents.occurredAt));
-    for (const event of earlyEvents) await recordNewsletterDeliveryProviderEvent({ providerEmailId: input.providerEmailId, eventType: event.eventType, occurredAt: event.occurredAt, detail: event.detail });
+    for (const event of earlyEvents) await recordNewsletterDeliveryProviderEvent({ providerEmailId: input.providerEmailId, eventType: event.eventType, occurredAt: event.occurredAt, detail: event.detail, linkUrl: event.linkUrl });
   }
   return updated;
 }
@@ -2568,11 +2599,27 @@ export async function reconcileNewsletterCampaignStatus(campaignId: number, now 
   return { status: nextStatus, pending, failed, total: deliveries.length };
 }
 
-export async function recordNewsletterDeliveryProviderEvent(input: { providerEmailId: string; eventType: string; occurredAt: Date; detail?: string | null }) {
+export async function recordNewsletterDeliveryProviderEvent(input: { providerEmailId: string; eventType: string; occurredAt: Date; detail?: string | null; linkUrl?: string | null }) {
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível no momento.");
   const delivery = await db.select({ id: newsletterCampaignDeliveries.id, campaignId: newsletterCampaignDeliveries.campaignId, providerStatusUpdatedAt: newsletterCampaignDeliveries.providerStatusUpdatedAt }).from(newsletterCampaignDeliveries).where(eq(newsletterCampaignDeliveries.providerEmailId, input.providerEmailId)).limit(1);
   if (!delivery[0]) return { matched: false as const };
+  if (input.eventType === "email.opened") {
+    await db.update(newsletterCampaignDeliveries).set({
+      openCount: sql`${newsletterCampaignDeliveries.openCount} + 1`,
+      firstOpenedAt: sql`coalesce(least(${newsletterCampaignDeliveries.firstOpenedAt}, ${input.occurredAt}), ${input.occurredAt})`,
+      lastOpenedAt: sql`coalesce(greatest(${newsletterCampaignDeliveries.lastOpenedAt}, ${input.occurredAt}), ${input.occurredAt})`,
+    }).where(eq(newsletterCampaignDeliveries.id, delivery[0].id));
+    return { matched: true as const, status: "opened" as const };
+  }
+  if (input.eventType === "email.clicked") {
+    await db.update(newsletterCampaignDeliveries).set({
+      clickCount: sql`${newsletterCampaignDeliveries.clickCount} + 1`,
+      firstClickedAt: sql`coalesce(least(${newsletterCampaignDeliveries.firstClickedAt}, ${input.occurredAt}), ${input.occurredAt})`,
+      lastClickedAt: sql`coalesce(greatest(${newsletterCampaignDeliveries.lastClickedAt}, ${input.occurredAt}), ${input.occurredAt})`,
+    }).where(eq(newsletterCampaignDeliveries.id, delivery[0].id));
+    return { matched: true as const, status: "clicked" as const, linkUrl: input.linkUrl ?? null };
+  }
   if (delivery[0].providerStatusUpdatedAt && delivery[0].providerStatusUpdatedAt > input.occurredAt) return { matched: true as const, ignored: "out_of_order" as const };
   const status = input.eventType === "email.delivered" ? "delivered"
     : input.eventType === "email.sent" ? "sent"

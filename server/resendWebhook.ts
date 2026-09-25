@@ -30,6 +30,18 @@ function eventDetail(event: WebhookEventPayload) {
   return null;
 }
 
+function sanitizeTrackedLink(value: string) {
+  try {
+    const url = new URL(value);
+    if (url.protocol !== "http:" && url.protocol !== "https:") return null;
+    url.search = "";
+    url.hash = "";
+    return url.toString();
+  } catch {
+    return null;
+  }
+}
+
 export function normalizeResendWebhookEvent(webhookEventId: string, event: WebhookEventPayload) {
   const emailData = "email_id" in event.data && "to" in event.data ? event.data : null;
   const suppressionData = event.type === "suppression.added" || event.type === "suppression.removed" ? event.data : null;
@@ -53,7 +65,8 @@ export function normalizeResendWebhookEvent(webhookEventId: string, event: Webho
     recipientEmail,
     category: emailData && "tags" in emailData ? emailData.tags?.category ?? null : null,
     detail: eventDetail(event),
-    occurredAt: new Date(event.created_at),
+    linkUrl: event.type === "email.clicked" ? sanitizeTrackedLink(event.data.click.link) : null,
+    occurredAt: new Date(event.type === "email.clicked" ? event.data.click.timestamp : event.created_at),
     suppression,
   };
 }
@@ -64,12 +77,13 @@ function defaultVerifier(input: Parameters<WebhookVerifier>[0]) {
 
 async function persistResendEvent(webhookEventId: string, event: WebhookEventPayload) {
   const normalized = normalizeResendWebhookEvent(webhookEventId, event);
-  await recordResendWebhookEvent(normalized);
-  if (normalized.providerEmailId) await recordNewsletterDeliveryProviderEvent({
+  const persisted = await recordResendWebhookEvent(normalized);
+  if (persisted.accepted && normalized.providerEmailId) await recordNewsletterDeliveryProviderEvent({
     providerEmailId: normalized.providerEmailId,
     eventType: normalized.eventType,
     occurredAt: normalized.occurredAt,
     detail: normalized.detail,
+    linkUrl: normalized.linkUrl,
   });
 }
 

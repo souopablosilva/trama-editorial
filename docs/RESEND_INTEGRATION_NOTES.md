@@ -21,7 +21,11 @@ Antes de cada chamada ao provedor, o worker confirma que o assinante continua at
 
 ## Webhooks, métricas e supressões
 
-O endpoint `POST /api/webhooks/resend` recebe o corpo bruto, verifica os cabeçalhos `svix-id`, `svix-timestamp` e `svix-signature` com `RESEND_WEBHOOK_SECRET` e só então persiste o evento. O identificador do webhook é único no banco, portanto novas tentativas da Resend não duplicam o registro. Eventos `sent`, `delivered`, `bounced`, `complained`, `failed` e `suppressed` atualizam a entrega individual da campanha e aparecem nas áreas de audiência e **Saúde dos e-mails**.[2] [3]
+O endpoint `POST /api/webhooks/resend` recebe o corpo bruto, verifica os cabeçalhos `svix-id`, `svix-timestamp` e `svix-signature` com `RESEND_WEBHOOK_SECRET` e só então persiste o evento. O identificador do webhook é único no banco, portanto novas tentativas da Resend não duplicam o registro nem as métricas, mesmo quando chegam concorrentemente. Eventos `sent`, `delivered`, `bounced`, `complained`, `failed` e `suppressed` atualizam a entrega individual da campanha e aparecem nas áreas de audiência e **Saúde dos e-mails**.[2] [3]
+
+Eventos `email.opened` e `email.clicked` alimentam contagens totais, destinatários únicos e taxas por campanha e por publicação.[3] [9] [10] O Trama guarda o primeiro e o último evento de cada entrega. Para reduzir dados pessoais e impedir a persistência acidental de tokens, não armazena IP ou user agent e remove query strings e fragmentos das URLs clicadas.
+
+As aberturas são apresentadas como **estimativas**, pois dependem do carregamento de um pixel e podem ser afetadas por bloqueios de imagem ou mecanismos de privacidade. Além disso, a Resend deixa o tracking desabilitado por padrão: os eventos só chegam depois que abertura ou clique forem habilitados em um domínio com subdomínio de tracking verificado.[11]
 
 Bounces permanentes, complaints e supressões alimentam uma lista global de bloqueio. Bounces transitórios são registrados, mas não bloqueiam o endereço. Todo envio consulta a lista antes de chamar a Resend. Assinantes afetados passam ao estado `suppressed`, deixam de entrar em novas campanhas e não são reativados automaticamente quando a Resend remove uma supressão. Depois da remoção técnica, somente uma nova inscrição explícita pode reativar o assinante.
 
@@ -62,7 +66,7 @@ No modo de teste, uma campanha pode conter vários assinantes no snapshot, mas s
 
 O código continua sendo validado localmente. Ainda é necessário executar cadastro, recuperação de senha e uma campanha completa com a credencial de teste. Essa campanha deve passar por criação, preparação, confirmação, processamento do scheduler, entrega ao destinatário autorizado e descadastro.
 
-Um domínio remetente próprio, DNS, webhook público, chaves Turnstile reais e limitação na borda só serão necessários na preparação do ambiente publicado. As quotas e o Turnstile reduzem o abuso na aplicação, mas a camada de borda continua útil contra redes distribuídas e excesso de conexões antes que a requisição alcance o Node.js.
+Um domínio remetente próprio, DNS, webhook público, tracking de abertura e clique, chaves Turnstile reais e limitação na borda só serão necessários na preparação do ambiente publicado. As quotas e o Turnstile reduzem o abuso na aplicação, mas a camada de borda continua útil contra redes distribuídas e excesso de conexões antes que a requisição alcance o Node.js.
 
 ## References
 
@@ -74,3 +78,6 @@ Um domínio remetente próprio, DNS, webhook público, chaves Turnstile reais e 
 [6]: https://resend.com/docs/knowledge-base/what-email-addresses-to-use-for-testing "Resend: What email addresses to use for testing"
 [7]: https://resend.com/docs/dashboard/emails/idempotency-keys "Resend: Idempotency Keys"
 [8]: https://resend.com/docs/dashboard/emails/add-unsubscribe-to-transactional-emails "Resend: Add an unsubscribe link to transactional emails"
+[9]: https://resend.com/docs/webhooks/emails/opened "Resend: email.opened webhook"
+[10]: https://resend.com/docs/webhooks/emails/clicked "Resend: email.clicked webhook"
+[11]: https://resend.com/docs/dashboard/domains/tracking "Resend: Open and Click Tracking"

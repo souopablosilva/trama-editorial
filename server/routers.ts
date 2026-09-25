@@ -918,7 +918,7 @@ export const appRouter = router({
       await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor"]);
       await requirePublicationCapability(input.publicationSlug, "newsletter");
       const publication = await getPublicationBySlug(input.publicationSlug);
-      return publication ? getPublicationAudienceReport(publication.id) : { periodStart: new Date().toISOString(), totals: { subscribers: 0, activeSubscribers: 0, newSubscribersLast30Days: 0, consentedSubscribers: 0, unsubscribedSubscribers: 0 }, interests: [], segments: [], campaigns: { total: 0, byStatus: [], recipientsPrepared: 0, pendingDeliveries: 0, acceptedDeliveries: 0, deliveredDeliveries: 0, failedDeliveries: 0, skippedDeliveries: 0 } };
+      return publication ? getPublicationAudienceReport(publication.id) : { periodStart: new Date().toISOString(), totals: { subscribers: 0, activeSubscribers: 0, newSubscribersLast30Days: 0, consentedSubscribers: 0, unsubscribedSubscribers: 0 }, interests: [], segments: [], campaigns: { total: 0, byStatus: [], recipientsPrepared: 0, pendingDeliveries: 0, acceptedDeliveries: 0, deliveredDeliveries: 0, failedDeliveries: 0, skippedDeliveries: 0, acceptedRecipients: 0, deliveredRecipients: 0, uniqueOpenedRecipients: 0, openEvents: 0, uniqueClickedRecipients: 0, clickEvents: 0, uniqueOpenRate: 0, uniqueClickRate: 0 } };
     }),
     editorialAnalytics: protectedProcedure.input(z.object({ publicationSlug: publicationSlugSchema })).query(async ({ ctx, input }) => {
       await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor", "author"]);
