@@ -44,6 +44,9 @@ const dbMocks = vi.hoisted(() => ({
   replacePublicationNewsletterSubscriberPreferences: vi.fn(),
   createPublicationNewsletterCampaign: vi.fn(),
   preparePublicationNewsletterCampaignRecipients: vi.fn(),
+  queuePublicationNewsletterCampaign: vi.fn(),
+  resetPublicationNewsletterCampaignPreparation: vi.fn(),
+  retryPublicationNewsletterCampaignFailures: vi.fn(),
   createPublicationContentEvent: vi.fn(),
   getPublicationEditorialAnalytics: vi.fn(),
   getPublicationHealthSummary: vi.fn(),
@@ -72,7 +75,9 @@ const dbMocks = vi.hoisted(() => ({
   updatePublication: vi.fn(),
   updatePublicationNavigationItems: vi.fn(),
 }));
+const newsletterMocks = vi.hoisted(() => ({ isNewsletterDeliveryConfigured: vi.fn() }));
 vi.mock("./db", () => dbMocks);
+vi.mock("./newsletterDelivery", () => newsletterMocks);
 vi.mock("./emailAbuseProtection", () => ({
   consumeTransactionalEmailQuota: vi.fn().mockResolvedValue(true),
   getRequestIp: vi.fn().mockReturnValue("203.0.113.10"),
@@ -90,6 +95,7 @@ const context = () => ({
 describe("paridade administrativa contextual", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    newsletterMocks.isNewsletterDeliveryConfigured.mockResolvedValue(true);
     dbMocks.getPublicationMembership.mockResolvedValue({ role: "owner" });
     dbMocks.getPublicationBySlug.mockResolvedValue({ id: 1, slug: "tutoriais-de-ia" });
     dbMocks.createAccountInvitation.mockResolvedValue({ invitation: { id: 901, email: "proprietaria@cliente.test" }, token: "invite-token" });
@@ -117,6 +123,9 @@ describe("paridade administrativa contextual", () => {
     dbMocks.replacePublicationNewsletterSubscriberPreferences.mockResolvedValue([]);
     dbMocks.createPublicationNewsletterCampaign.mockResolvedValue({ id: 15, publicationId: 1, title: "Boletim", recipientCount: 0, pendingCount: 0 });
     dbMocks.preparePublicationNewsletterCampaignRecipients.mockResolvedValue({ campaignId: 15, preparedCount: 2 });
+    dbMocks.queuePublicationNewsletterCampaign.mockResolvedValue({ campaignId: 15, queuedAt: new Date("2030-01-02T12:00:00.000Z") });
+    dbMocks.resetPublicationNewsletterCampaignPreparation.mockResolvedValue({ campaignId: 15, status: "draft" });
+    dbMocks.retryPublicationNewsletterCampaignFailures.mockResolvedValue({ campaignId: 15, retryCount: 1 });
     dbMocks.createPublicationContentEvent.mockResolvedValue({ success: true });
     dbMocks.getPublicationEditorialAnalytics.mockResolvedValue({ totals: { views: 3, relatedOpens: 1, librarySaves: 1 }, topContent: [], pathMetrics: [{ path: { id: 6, title: "Trilha contextual", slug: "trilha-contextual", status: "published" }, contentCount: 2, views: 3, relatedOpens: 1, librarySaves: 1, actionCount: 2, actionRate: 0.6667 }] });
     dbMocks.getPublicationHealthSummary.mockResolvedValue({ status: "healthy", content: { total: 3, published: 2, drafts: 1, scheduled: 0 }, audience: { activeSubscribers: 12, campaignDrafts: 1, pendingDeliveries: 0 }, lastAuditAt: null, alerts: [] });
@@ -305,9 +314,24 @@ describe("paridade administrativa contextual", () => {
 
     await caller.publications.createNewsletterCampaign({ publicationSlug: "tutoriais-de-ia", campaign });
     await caller.publications.prepareNewsletterCampaignRecipients({ publicationSlug: "tutoriais-de-ia", campaignId: 15 });
+    await caller.publications.resetNewsletterCampaignPreparation({ publicationSlug: "tutoriais-de-ia", campaignId: 15 });
+    await caller.publications.queueNewsletterCampaign({ publicationSlug: "tutoriais-de-ia", campaignId: 15 });
+    await caller.publications.retryNewsletterCampaignFailures({ publicationSlug: "tutoriais-de-ia", campaignId: 15 });
 
     expect(dbMocks.createPublicationNewsletterCampaign).toHaveBeenCalledWith(1, 7, campaign);
     expect(dbMocks.preparePublicationNewsletterCampaignRecipients).toHaveBeenCalledWith(1, 15);
+    expect(dbMocks.resetPublicationNewsletterCampaignPreparation).toHaveBeenCalledWith(1, 15);
+    expect(dbMocks.queuePublicationNewsletterCampaign).toHaveBeenCalledWith(1, 15);
+    expect(dbMocks.retryPublicationNewsletterCampaignFailures).toHaveBeenCalledWith(1, 15);
+    expect(dbMocks.createPublicationAdminAuditEvent).toHaveBeenCalledWith(expect.objectContaining({ publicationId: 1, actorUserId: 7, action: "newsletter_campaign.queue" }));
+    expect(dbMocks.createPublicationAdminAuditEvent).toHaveBeenCalledWith(expect.objectContaining({ publicationId: 1, actorUserId: 7, action: "newsletter_campaign.reset_preparation" }));
+  });
+
+  it("não libera a campanha quando o worker de newsletters está desabilitado", async () => {
+    newsletterMocks.isNewsletterDeliveryConfigured.mockResolvedValue(false);
+    const caller = appRouter.createCaller(context());
+    await expect(caller.publications.queueNewsletterCampaign({ publicationSlug: "tutoriais-de-ia", campaignId: 15 })).rejects.toThrow(/configure a entrega/i);
+    expect(dbMocks.queuePublicationNewsletterCampaign).not.toHaveBeenCalled();
   });
 
   it("registra eventos e expõe analytics somente no escopo da publicação selecionada", async () => {

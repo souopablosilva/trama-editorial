@@ -29,7 +29,7 @@ describe("entrega de convite pela Resend", () => {
     const result = await sendAccountInvitationEmail({ invitationId: 1, token: "token", recipientEmail: "dona@resend.test", accountName: "Cliente", expiresAt: new Date("2030-01-01T12:00:00Z") });
 
     expect(result).toEqual({ status: "sent", id: "email_123" });
-    expect(send).toHaveBeenCalledWith(expect.objectContaining({ from: "onboarding@resend.dev", to: "dona@resend.test", headers: { "Idempotency-Key": "account-invite/1" } }));
+    expect(send).toHaveBeenCalledWith(expect.objectContaining({ from: "onboarding@resend.dev", to: "dona@resend.test" }), { idempotencyKey: "account-invite/1" });
     expect(send.mock.calls[0]?.[0]).toEqual(expect.objectContaining({ text: expect.stringContaining("https://trama.example/accept-invitation?token=token") }));
   });
 
@@ -38,7 +38,7 @@ describe("entrega de convite pela Resend", () => {
     const result = await sendPasswordResetEmail({ resetId: 17, token: "reset-token", recipientEmail: "dona@resend.test", expiresAt: new Date("2030-01-01T12:00:00Z"), language: "pt-BR" });
 
     expect(result).toEqual({ status: "sent", id: "email_reset_123" });
-    expect(send).toHaveBeenCalledWith(expect.objectContaining({ subject: "Redefina sua senha · Trama Editorial", headers: { "Idempotency-Key": "password-reset/17" }, text: expect.stringContaining("https://trama.example/reset-password?token=reset-token") }));
+    expect(send).toHaveBeenCalledWith(expect.objectContaining({ subject: "Redefina sua senha · Trama Editorial", text: expect.stringContaining("https://trama.example/reset-password?token=reset-token") }), { idempotencyKey: "password-reset/17" });
   });
 
   it("envia o link de recuperação em inglês", async () => {
@@ -53,7 +53,7 @@ describe("entrega de convite pela Resend", () => {
     const result = await sendEmailVerificationEmail({ verificationId: 31, token: "verify-token", recipientEmail: "dona@resend.test", expiresAt: new Date("2030-01-01T12:00:00Z"), language: "pt-BR" });
 
     expect(result).toEqual({ status: "sent", id: "email_verify_31" });
-    expect(send).toHaveBeenCalledWith(expect.objectContaining({ subject: "Confirme seu e-mail · Trama Editorial", headers: { "Idempotency-Key": "email-verification/31" }, text: expect.stringContaining("https://trama.example/verify-email?token=verify-token") }));
+    expect(send).toHaveBeenCalledWith(expect.objectContaining({ subject: "Confirme seu e-mail · Trama Editorial", text: expect.stringContaining("https://trama.example/verify-email?token=verify-token") }), { idempotencyKey: "email-verification/31" });
   });
 
   it("não chama a Resend quando o destinatário está suprimido", async () => {

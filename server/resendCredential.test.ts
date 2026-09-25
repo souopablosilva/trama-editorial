@@ -13,8 +13,7 @@ describe("credencial Resend configurada", () => {
       to: recipient!,
       subject: "Teste de convite — Trama Editorial",
       text: "A integração de e-mail do Trama Editorial está pronta para enviar convites em modo de teste.",
-      headers: { "Idempotency-Key": "trama-resend-credential-test/v1" },
-    });
+    }, { idempotencyKey: "trama-resend-credential-test/v1" });
     expect(response.error).toBeNull();
   }, 15_000);
 });

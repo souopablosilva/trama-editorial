@@ -115,7 +115,7 @@ export const emailDeliveryEvents = mysqlTable("emailDeliveryEvents", {
   detail: varchar("detail", { length: 500 }),
   occurredAt: timestamp("occurredAt").notNull(),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
-}, (table) => [index("email_delivery_events_type_occurred_idx").on(table.eventType, table.occurredAt), index("email_delivery_events_recipient_occurred_idx").on(table.recipientEmail, table.occurredAt)]);
+}, (table) => [index("email_delivery_events_type_occurred_idx").on(table.eventType, table.occurredAt), index("email_delivery_events_recipient_occurred_idx").on(table.recipientEmail, table.occurredAt), index("email_delivery_events_provider_occurred_idx").on(table.providerEmailId, table.occurredAt)]);
 
 /** Global do-not-send registry synchronized from Resend bounce, complaint and suppression events. */
 export const emailSuppressions = mysqlTable("emailSuppressions", {
@@ -264,25 +264,34 @@ export const newsletterCampaigns = mysqlTable("newsletterCampaigns", {
   body: longtext("body").notNull(),
   audienceType: mysqlEnum("audienceType", ["all_active", "segment"]).default("all_active").notNull(),
   segmentId: int("segmentId"),
-  status: mysqlEnum("status", ["draft", "queued", "sent", "archived"]).default("draft").notNull(),
+  status: mysqlEnum("status", ["draft", "prepared", "queued", "sending", "sent", "partially_failed", "archived"]).default("draft").notNull(),
+  preparedAt: timestamp("preparedAt"),
   queuedAt: timestamp("queuedAt"),
+  lastProcessedAt: timestamp("lastProcessedAt"),
   sentAt: timestamp("sentAt"),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
 }, (table) => [index("newsletter_campaigns_publication_status_updated_idx").on(table.publicationId, table.status, table.updatedAt), index("newsletter_campaigns_publication_segment_idx").on(table.publicationId, table.segmentId)]);
 
-/** Immutable recipient queue snapshot, awaiting a future provider-backed delivery worker. */
+/** Immutable recipient snapshot with an idempotent provider-backed delivery lifecycle. */
 export const newsletterCampaignDeliveries = mysqlTable("newsletterCampaignDeliveries", {
   id: int("id").autoincrement().primaryKey(),
   publicationId: int("publicationId").notNull(),
   campaignId: int("campaignId").notNull(),
   subscriberId: int("subscriberId").notNull(),
   email: varchar("email", { length: 320 }).notNull(),
-  status: mysqlEnum("status", ["pending", "sent", "failed", "skipped"]).default("pending").notNull(),
+  status: mysqlEnum("status", ["pending", "processing", "sent", "delivered", "failed", "skipped"]).default("pending").notNull(),
+  providerEmailId: varchar("providerEmailId", { length: 160 }).unique(),
+  attemptCount: int("attemptCount").default(0).notNull(),
+  retryGeneration: int("retryGeneration").default(0).notNull(),
+  lastAttemptAt: timestamp("lastAttemptAt"),
+  lockedAt: timestamp("lockedAt"),
+  providerStatusUpdatedAt: timestamp("providerStatusUpdatedAt"),
   failureReason: text("failureReason"),
+  sentAt: timestamp("sentAt"),
   deliveredAt: timestamp("deliveredAt"),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
-}, (table) => [uniqueIndex("newsletter_deliveries_publication_campaign_subscriber_unique").on(table.publicationId, table.campaignId, table.subscriberId), index("newsletter_deliveries_publication_campaign_status_idx").on(table.publicationId, table.campaignId, table.status), index("newsletter_deliveries_publication_subscriber_idx").on(table.publicationId, table.subscriberId)]);
+}, (table) => [uniqueIndex("newsletter_deliveries_publication_campaign_subscriber_unique").on(table.publicationId, table.campaignId, table.subscriberId), index("newsletter_deliveries_publication_campaign_status_idx").on(table.publicationId, table.campaignId, table.status), index("newsletter_deliveries_status_locked_idx").on(table.status, table.lockedAt), index("newsletter_deliveries_publication_subscriber_idx").on(table.publicationId, table.subscriberId)]);
 
 export type NewsletterCampaign = typeof newsletterCampaigns.$inferSelect;
 

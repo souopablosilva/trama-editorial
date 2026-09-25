@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, gt, gte, inArray, isNotNull, isNull, like, lte, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, gte, inArray, isNotNull, isNull, like, lt, lte, or, sql } from "drizzle-orm";
 import { createHash, randomBytes } from "node:crypto";
 import { drizzle } from "drizzle-orm/mysql2";
 import {
@@ -138,6 +138,21 @@ export async function isEmailSuppressed(email: string) {
     .where(and(eq(emailSuppressions.email, normalizeStoredEmail(email)), eq(emailSuppressions.active, true)))
     .limit(1);
   return Boolean(suppression[0]);
+}
+
+export async function isNewsletterSubscriberActive(publicationId: number, subscriberId: number, email: string) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const subscriber = await db.select({ id: newsletterSubscribers.id })
+    .from(newsletterSubscribers)
+    .where(and(
+      eq(newsletterSubscribers.id, subscriberId),
+      eq(newsletterSubscribers.publicationId, publicationId),
+      eq(newsletterSubscribers.email, normalizeStoredEmail(email)),
+      eq(newsletterSubscribers.status, "active"),
+    ))
+    .limit(1);
+  return Boolean(subscriber[0]);
 }
 
 export async function recordResendWebhookEvent(input: {
@@ -573,7 +588,7 @@ export async function recordLocalSignIn(userId: number) {
 
 export type PublicationRole = "owner" | "editor" | "author";
 export type AccountRole = "owner" | "admin" | "member";
-const RESERVED_ROOT_SLUGS = new Set(["admin", "api", "login", "logout", "create-account", "accept-invitation", "verify-email", "reset-password", "404", "preview", "p", "assets", "favicon.ico"]);
+const RESERVED_ROOT_SLUGS = new Set(["admin", "api", "login", "logout", "create-account", "accept-invitation", "verify-email", "reset-password", "unsubscribe", "health", "404", "preview", "p", "assets", "favicon.ico"]);
 export type PublicationInput = {
   name: string;
   slug: string;
@@ -1418,11 +1433,15 @@ export async function getPublicationHealthSummary(publicationId: number) {
   const scheduledCount = content.filter((item) => item.status === "scheduled").length;
   const draftCount = content.filter((item) => item.status === "draft").length;
   const activeSubscriberCount = subscribers.filter((subscriber) => subscriber.status === "active").length;
-  const pendingDeliveryCount = campaigns.reduce((total, campaign) => total + Number(campaign.pendingCount ?? 0), 0);
+  const preparedRecipientCount = campaigns.filter(campaign => campaign.status === "prepared").reduce((total, campaign) => total + campaign.recipientCount, 0);
+  const pendingDeliveryCount = campaigns.filter(campaign => campaign.status === "queued" || campaign.status === "sending").reduce((total, campaign) => total + campaign.pendingCount + campaign.processingCount, 0);
+  const failedDeliveryCount = campaigns.reduce((total, campaign) => total + campaign.failedCount, 0);
   const alerts = [
     ...(publishedCount === 0 ? [{ level: "attention" as const, code: "no_published_content", title: "Nenhum conteúdo publicado", detail: "Esta publicação ainda não possui conteúdo público." }] : []),
     ...(scheduledCount > 0 ? [{ level: "info" as const, code: "scheduled_content", title: `${scheduledCount} conteúdo(s) agendado(s)`, detail: "Acompanhe a agenda editorial para confirmar as tarefas." }] : []),
-    ...(pendingDeliveryCount > 0 ? [{ level: "attention" as const, code: "pending_newsletter_delivery", title: `${pendingDeliveryCount} destinatário(s) aguardando campanha`, detail: "A fila está preparada, mas o envio externo ainda não foi integrado." }] : []),
+    ...(preparedRecipientCount > 0 ? [{ level: "info" as const, code: "newsletter_confirmation_required", title: `${preparedRecipientCount} destinatário(s) aguardando confirmação`, detail: "Revise a audiência preparada e confirme o envio da campanha." }] : []),
+    ...(pendingDeliveryCount > 0 ? [{ level: "info" as const, code: "pending_newsletter_delivery", title: `${pendingDeliveryCount} destinatário(s) em processamento`, detail: "O worker continuará a entrega em lotes idempotentes." }] : []),
+    ...(failedDeliveryCount > 0 ? [{ level: "attention" as const, code: "failed_newsletter_delivery", title: `${failedDeliveryCount} entrega(s) com falha`, detail: "Revise o motivo e reenfileire as falhas quando estiver pronta." }] : []),
   ];
   return { status: alerts.some((alert) => alert.level === "attention") ? "attention" as const : "healthy" as const, content: { total: content.length, published: publishedCount, drafts: draftCount, scheduled: scheduledCount }, audience: { activeSubscribers: activeSubscriberCount, campaignDrafts: campaigns.length, pendingDeliveries: pendingDeliveryCount }, lastAuditAt: auditEvents[0]?.event.createdAt ?? null, alerts };
 }
@@ -2229,14 +2248,20 @@ export async function listPublicationNewsletterCampaigns(publicationId: number) 
     db.select().from(newsletterCampaigns).where(eq(newsletterCampaigns.publicationId, publicationId)).orderBy(desc(newsletterCampaigns.updatedAt)),
     db.select({ campaignId: newsletterCampaignDeliveries.campaignId, status: newsletterCampaignDeliveries.status }).from(newsletterCampaignDeliveries).where(eq(newsletterCampaignDeliveries.publicationId, publicationId)),
   ]);
-  const deliveryCounts = new Map<number, { recipientCount: number; pendingCount: number }>();
+  const emptyCounts = () => ({ recipientCount: 0, pendingCount: 0, processingCount: 0, sentCount: 0, deliveredCount: 0, failedCount: 0, skippedCount: 0 });
+  const deliveryCounts = new Map<number, ReturnType<typeof emptyCounts>>();
   for (const delivery of deliveries) {
-    const count = deliveryCounts.get(delivery.campaignId) ?? { recipientCount: 0, pendingCount: 0 };
+    const count = deliveryCounts.get(delivery.campaignId) ?? emptyCounts();
     count.recipientCount += 1;
     if (delivery.status === "pending") count.pendingCount += 1;
+    if (delivery.status === "processing") count.processingCount += 1;
+    if (delivery.status === "sent") count.sentCount += 1;
+    if (delivery.status === "delivered") count.deliveredCount += 1;
+    if (delivery.status === "failed") count.failedCount += 1;
+    if (delivery.status === "skipped") count.skippedCount += 1;
     deliveryCounts.set(delivery.campaignId, count);
   }
-  return campaigns.map((campaign) => ({ ...campaign, ...(deliveryCounts.get(campaign.id) ?? { recipientCount: 0, pendingCount: 0 }) }));
+  return campaigns.map((campaign) => ({ ...campaign, ...(deliveryCounts.get(campaign.id) ?? emptyCounts()) }));
 }
 
 export async function getPublicationAudienceReport(publicationId: number) {
@@ -2258,7 +2283,16 @@ export async function getPublicationAudienceReport(publicationId: number) {
     totals: { subscribers: subscribers.length, activeSubscribers: active.length, newSubscribersLast30Days: subscribers.filter((subscriber) => subscriber.createdAt >= since).length, consentedSubscribers: subscribers.filter((subscriber) => Boolean(subscriber.consentedAt)).length, unsubscribedSubscribers: subscribers.filter((subscriber) => subscriber.status === "unsubscribed").length },
     interests: Array.from(interests.entries()).map(([topic, count]) => ({ topic, count })).sort((a, b) => b.count - a.count || a.topic.localeCompare(b.topic, "pt-BR")),
     segments: segments.map((segment) => ({ id: segment.id, name: segment.name, memberCount: segment.memberCount })).sort((a, b) => b.memberCount - a.memberCount || a.name.localeCompare(b.name, "pt-BR")),
-    campaigns: { total: campaigns.length, byStatus: Array.from(campaignsByStatus.entries()).map(([status, count]) => ({ status, count })), recipientsPrepared: campaigns.reduce((total, campaign) => total + campaign.recipientCount, 0), pendingDeliveries: campaigns.reduce((total, campaign) => total + campaign.pendingCount, 0) },
+    campaigns: {
+      total: campaigns.length,
+      byStatus: Array.from(campaignsByStatus.entries()).map(([status, count]) => ({ status, count })),
+      recipientsPrepared: campaigns.reduce((total, campaign) => total + campaign.recipientCount, 0),
+      pendingDeliveries: campaigns.reduce((total, campaign) => total + campaign.pendingCount + campaign.processingCount, 0),
+      acceptedDeliveries: campaigns.reduce((total, campaign) => total + campaign.sentCount + campaign.deliveredCount, 0),
+      deliveredDeliveries: campaigns.reduce((total, campaign) => total + campaign.deliveredCount, 0),
+      failedDeliveries: campaigns.reduce((total, campaign) => total + campaign.failedCount, 0),
+      skippedDeliveries: campaigns.reduce((total, campaign) => total + campaign.skippedCount, 0),
+    },
   };
 }
 
@@ -2320,10 +2354,77 @@ export async function preparePublicationNewsletterCampaignRecipients(publication
     }
     if (!subscribers.length) throw new Error("Não há assinantes ativos nesta audiência.");
     await tx.insert(newsletterCampaignDeliveries).values(subscribers.map((subscriber) => ({ publicationId, campaignId, subscriberId: subscriber.id, email: subscriber.email, status: "pending" as const })));
-    await tx.update(newsletterCampaigns).set({ status: "queued", queuedAt: new Date() }).where(and(eq(newsletterCampaigns.id, campaignId), eq(newsletterCampaigns.publicationId, publicationId), eq(newsletterCampaigns.status, "draft")));
+    await tx.update(newsletterCampaigns).set({ status: "prepared", preparedAt: new Date() }).where(and(eq(newsletterCampaigns.id, campaignId), eq(newsletterCampaigns.publicationId, publicationId), eq(newsletterCampaigns.status, "draft")));
     preparedCount = subscribers.length;
   });
   return { campaignId, preparedCount };
+}
+
+export async function queuePublicationNewsletterCampaign(publicationId: number, campaignId: number, now = new Date()) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const result = await db.update(newsletterCampaigns).set({ status: "queued", queuedAt: now }).where(and(
+    eq(newsletterCampaigns.id, campaignId),
+    eq(newsletterCampaigns.publicationId, publicationId),
+    eq(newsletterCampaigns.status, "prepared"),
+  ));
+  if (!result[0]?.affectedRows) throw new Error("A campanha não está preparada para envio nesta publicação.");
+  return { campaignId, queuedAt: now };
+}
+
+export async function resetPublicationNewsletterCampaignPreparation(publicationId: number, campaignId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  return db.transaction(async tx => {
+    const result = await tx.update(newsletterCampaigns).set({ status: "draft", preparedAt: null }).where(and(
+      eq(newsletterCampaigns.id, campaignId),
+      eq(newsletterCampaigns.publicationId, publicationId),
+      eq(newsletterCampaigns.status, "prepared"),
+    ));
+    if (!result[0]?.affectedRows) throw new Error("A campanha não está aguardando confirmação nesta publicação.");
+    await tx.delete(newsletterCampaignDeliveries).where(and(
+      eq(newsletterCampaignDeliveries.publicationId, publicationId),
+      eq(newsletterCampaignDeliveries.campaignId, campaignId),
+    ));
+    return { campaignId, status: "draft" as const };
+  });
+}
+
+export async function retryPublicationNewsletterCampaignFailures(publicationId: number, campaignId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  return db.transaction(async tx => {
+    const campaign = await tx.select({ id: newsletterCampaigns.id }).from(newsletterCampaigns).where(and(
+      eq(newsletterCampaigns.id, campaignId),
+      eq(newsletterCampaigns.publicationId, publicationId),
+      eq(newsletterCampaigns.status, "partially_failed"),
+    )).limit(1);
+    if (!campaign[0]) throw new Error("A campanha não possui falhas que possam ser reenfileiradas.");
+    const result = await tx.update(newsletterCampaignDeliveries).set({
+      status: "pending",
+      providerEmailId: null,
+      attemptCount: 0,
+      retryGeneration: sql`${newsletterCampaignDeliveries.retryGeneration} + 1`,
+      failureReason: null,
+      lastAttemptAt: null,
+      lockedAt: null,
+      providerStatusUpdatedAt: null,
+      sentAt: null,
+      deliveredAt: null,
+    }).where(and(
+      eq(newsletterCampaignDeliveries.publicationId, publicationId),
+      eq(newsletterCampaignDeliveries.campaignId, campaignId),
+      eq(newsletterCampaignDeliveries.status, "failed"),
+    ));
+    const retryCount = Number(result[0]?.affectedRows ?? 0);
+    if (!retryCount) throw new Error("A campanha não possui entregas com falha para reenfileirar.");
+    await tx.update(newsletterCampaigns).set({ status: "queued", sentAt: null }).where(and(
+      eq(newsletterCampaigns.id, campaignId),
+      eq(newsletterCampaigns.publicationId, publicationId),
+      eq(newsletterCampaigns.status, "partially_failed"),
+    ));
+    return { campaignId, retryCount };
+  });
 }
 
 export async function listPublicationNewsletterCampaignRecipients(publicationId: number, campaignId: number) {
@@ -2333,6 +2434,172 @@ export async function listPublicationNewsletterCampaignRecipients(publicationId:
   if (!campaign[0]) throw new Error("Campanha não encontrada nesta publicação.");
   const recipients = await db.select({ email: newsletterCampaignDeliveries.email, status: newsletterCampaignDeliveries.status, createdAt: newsletterCampaignDeliveries.createdAt }).from(newsletterCampaignDeliveries).where(and(eq(newsletterCampaignDeliveries.publicationId, publicationId), eq(newsletterCampaignDeliveries.campaignId, campaignId)));
   return { campaign: campaign[0], recipients };
+}
+
+export type NewsletterDeliveryCandidate = {
+  id: number;
+  publicationId: number;
+  campaignId: number;
+  subscriberId: number;
+  email: string;
+  retryGeneration: number;
+};
+
+export async function listDispatchableNewsletterDeliveries(now = new Date(), limit = 20, maxAttempts = 3, leaseMs = 15 * 60 * 1000) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const staleBefore = new Date(now.getTime() - leaseMs);
+  return db.select({
+    id: newsletterCampaignDeliveries.id,
+    publicationId: newsletterCampaignDeliveries.publicationId,
+    campaignId: newsletterCampaignDeliveries.campaignId,
+    subscriberId: newsletterCampaignDeliveries.subscriberId,
+    email: newsletterCampaignDeliveries.email,
+    retryGeneration: newsletterCampaignDeliveries.retryGeneration,
+  }).from(newsletterCampaignDeliveries)
+    .innerJoin(newsletterCampaigns, and(
+      eq(newsletterCampaigns.id, newsletterCampaignDeliveries.campaignId),
+      eq(newsletterCampaigns.publicationId, newsletterCampaignDeliveries.publicationId),
+    ))
+    .where(and(
+      inArray(newsletterCampaigns.status, ["queued", "sending"]),
+      or(
+        and(eq(newsletterCampaignDeliveries.status, "pending"), lt(newsletterCampaignDeliveries.attemptCount, maxAttempts)),
+        and(eq(newsletterCampaignDeliveries.status, "processing"), or(isNull(newsletterCampaignDeliveries.lockedAt), lte(newsletterCampaignDeliveries.lockedAt, staleBefore))),
+      ),
+    ))
+    .orderBy(asc(newsletterCampaigns.queuedAt), asc(newsletterCampaignDeliveries.id))
+    .limit(limit);
+}
+
+export async function claimNewsletterDelivery(candidate: NewsletterDeliveryCandidate, now = new Date(), maxAttempts = 3, leaseMs = 15 * 60 * 1000) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const staleBefore = new Date(now.getTime() - leaseMs);
+  return db.transaction(async tx => {
+    const claimed = await tx.update(newsletterCampaignDeliveries).set({
+      status: "processing",
+      attemptCount: sql`case when ${newsletterCampaignDeliveries.status} = 'pending' then ${newsletterCampaignDeliveries.attemptCount} + 1 else ${newsletterCampaignDeliveries.attemptCount} end`,
+      lastAttemptAt: sql`case when ${newsletterCampaignDeliveries.status} = 'pending' then ${now} else ${newsletterCampaignDeliveries.lastAttemptAt} end`,
+      lockedAt: now,
+      failureReason: null,
+    }).where(and(
+      eq(newsletterCampaignDeliveries.id, candidate.id),
+      eq(newsletterCampaignDeliveries.publicationId, candidate.publicationId),
+      eq(newsletterCampaignDeliveries.campaignId, candidate.campaignId),
+      or(
+        and(eq(newsletterCampaignDeliveries.status, "pending"), lt(newsletterCampaignDeliveries.attemptCount, maxAttempts)),
+        and(eq(newsletterCampaignDeliveries.status, "processing"), or(isNull(newsletterCampaignDeliveries.lockedAt), lte(newsletterCampaignDeliveries.lockedAt, staleBefore))),
+      ),
+    ));
+    if (!claimed[0]?.affectedRows) return null;
+    await tx.update(newsletterCampaigns).set({ status: "sending", lastProcessedAt: now }).where(and(
+      eq(newsletterCampaigns.id, candidate.campaignId),
+      eq(newsletterCampaigns.publicationId, candidate.publicationId),
+      inArray(newsletterCampaigns.status, ["queued", "sending"]),
+    ));
+    const delivery = await tx.select({
+      id: newsletterCampaignDeliveries.id,
+      publicationId: newsletterCampaignDeliveries.publicationId,
+      campaignId: newsletterCampaignDeliveries.campaignId,
+      subscriberId: newsletterCampaignDeliveries.subscriberId,
+      email: newsletterCampaignDeliveries.email,
+      attemptCount: newsletterCampaignDeliveries.attemptCount,
+      retryGeneration: newsletterCampaignDeliveries.retryGeneration,
+      lastAttemptAt: newsletterCampaignDeliveries.lastAttemptAt,
+      campaignTitle: newsletterCampaigns.title,
+      subject: newsletterCampaigns.subject,
+      previewText: newsletterCampaigns.previewText,
+      body: newsletterCampaigns.body,
+      publicationName: publications.name,
+      publicationSlug: publications.slug,
+      accountSlug: accounts.slug,
+    }).from(newsletterCampaignDeliveries)
+      .innerJoin(newsletterCampaigns, and(eq(newsletterCampaigns.id, newsletterCampaignDeliveries.campaignId), eq(newsletterCampaigns.publicationId, newsletterCampaignDeliveries.publicationId)))
+      .innerJoin(publications, eq(publications.id, newsletterCampaignDeliveries.publicationId))
+      .innerJoin(accounts, eq(accounts.id, publications.accountId))
+      .where(eq(newsletterCampaignDeliveries.id, candidate.id))
+      .limit(1);
+    return delivery[0] ?? null;
+  });
+}
+
+export async function completeNewsletterDelivery(input: {
+  deliveryId: number;
+  status: "pending" | "sent" | "failed" | "skipped";
+  providerEmailId?: string | null;
+  failureReason?: string | null;
+  now?: Date;
+}) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const now = input.now ?? new Date();
+  const result = await db.update(newsletterCampaignDeliveries).set({
+    status: input.status,
+    providerEmailId: input.providerEmailId ?? null,
+    failureReason: input.failureReason?.slice(0, 2000) || null,
+    lockedAt: null,
+    sentAt: input.status === "sent" ? now : null,
+    providerStatusUpdatedAt: null,
+  }).where(and(eq(newsletterCampaignDeliveries.id, input.deliveryId), eq(newsletterCampaignDeliveries.status, "processing")));
+  const updated = Boolean(result[0]?.affectedRows);
+  if (updated && input.providerEmailId) {
+    const earlyEvents = await db.select({ eventType: emailDeliveryEvents.eventType, occurredAt: emailDeliveryEvents.occurredAt, detail: emailDeliveryEvents.detail })
+      .from(emailDeliveryEvents)
+      .where(eq(emailDeliveryEvents.providerEmailId, input.providerEmailId))
+      .orderBy(asc(emailDeliveryEvents.occurredAt));
+    for (const event of earlyEvents) await recordNewsletterDeliveryProviderEvent({ providerEmailId: input.providerEmailId, eventType: event.eventType, occurredAt: event.occurredAt, detail: event.detail });
+  }
+  return updated;
+}
+
+export async function reconcileNewsletterCampaignStatus(campaignId: number, now = new Date()) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const deliveries = await db.select({ status: newsletterCampaignDeliveries.status }).from(newsletterCampaignDeliveries).where(eq(newsletterCampaignDeliveries.campaignId, campaignId));
+  const pending = deliveries.filter(delivery => delivery.status === "pending" || delivery.status === "processing").length;
+  const failed = deliveries.filter(delivery => delivery.status === "failed").length;
+  const nextStatus = pending ? "sending" : failed ? "partially_failed" : "sent";
+  await db.update(newsletterCampaigns).set({
+    status: nextStatus,
+    lastProcessedAt: now,
+    sentAt: pending ? null : now,
+  }).where(and(eq(newsletterCampaigns.id, campaignId), inArray(newsletterCampaigns.status, ["queued", "sending", "sent", "partially_failed"])));
+  return { status: nextStatus, pending, failed, total: deliveries.length };
+}
+
+export async function recordNewsletterDeliveryProviderEvent(input: { providerEmailId: string; eventType: string; occurredAt: Date; detail?: string | null }) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const delivery = await db.select({ id: newsletterCampaignDeliveries.id, campaignId: newsletterCampaignDeliveries.campaignId, providerStatusUpdatedAt: newsletterCampaignDeliveries.providerStatusUpdatedAt }).from(newsletterCampaignDeliveries).where(eq(newsletterCampaignDeliveries.providerEmailId, input.providerEmailId)).limit(1);
+  if (!delivery[0]) return { matched: false as const };
+  if (delivery[0].providerStatusUpdatedAt && delivery[0].providerStatusUpdatedAt > input.occurredAt) return { matched: true as const, ignored: "out_of_order" as const };
+  const status = input.eventType === "email.delivered" ? "delivered"
+    : input.eventType === "email.sent" ? "sent"
+      : input.eventType === "email.suppressed" ? "skipped"
+        : ["email.failed", "email.bounced", "email.complained"].includes(input.eventType) ? "failed"
+          : null;
+  if (!status) return { matched: true as const, ignored: "untracked_event" as const };
+  await db.update(newsletterCampaignDeliveries).set({
+    status,
+    providerStatusUpdatedAt: input.occurredAt,
+    deliveredAt: status === "delivered" ? input.occurredAt : undefined,
+    failureReason: status === "failed" || status === "skipped" ? input.detail?.slice(0, 2000) || input.eventType : null,
+  }).where(eq(newsletterCampaignDeliveries.id, delivery[0].id));
+  await reconcileNewsletterCampaignStatus(delivery[0].campaignId, input.occurredAt);
+  return { matched: true as const, status };
+}
+
+export async function unsubscribePublicationNewsletterSubscriber(input: { publicationId: number; subscriberId: number; email: string }) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const result = await db.update(newsletterSubscribers).set({ status: "unsubscribed" }).where(and(
+    eq(newsletterSubscribers.id, input.subscriberId),
+    eq(newsletterSubscribers.publicationId, input.publicationId),
+    eq(newsletterSubscribers.email, normalizeStoredEmail(input.email)),
+    eq(newsletterSubscribers.status, "active"),
+  ));
+  return { unsubscribed: Boolean(result[0]?.affectedRows) };
 }
 
 export async function listPublicNavigationItems() {

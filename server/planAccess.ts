@@ -37,3 +37,9 @@ export function assertVerifiedForPublishing(user: { emailVerifiedAt: Date | null
     throw new Error("Confirme seu e-mail antes de publicar conteúdo.");
   }
 }
+
+export function assertVerifiedForExternalDelivery(user: { emailVerifiedAt: Date | null; loginMethod?: string | null }) {
+  if (user.loginMethod === "password" && !user.emailVerifiedAt) {
+    throw new Error("Confirme seu e-mail antes de enviar mensagens externas.");
+  }
+}

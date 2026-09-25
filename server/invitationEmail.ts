@@ -45,9 +45,8 @@ export async function sendAccountInvitationEmail(input: {
     subject: `Convite para ${input.accountName} no Trama Editorial`,
     html: `<main style="font-family:Arial,sans-serif;color:#152133;max-width:560px;margin:0 auto"><p style="font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:#277E76">Trama Editorial</p><h1>Você foi convidada para ${accountName}.</h1><p>Defina sua senha para acessar a operação editorial da conta. Este convite é pessoal, de uso único e expira em ${escapeHtml(expiresAt)} UTC.</p><p><a href="${escapeHtml(acceptUrl.toString())}" style="display:inline-block;background:#277E76;color:#fff;padding:14px 20px;border-radius:8px;text-decoration:none;font-weight:700">Aceitar convite</a></p><p>Se você não reconhece este convite, pode ignorar esta mensagem.</p></main>`,
     text: `Você foi convidada para ${input.accountName} no Trama Editorial. Defina sua senha em ${acceptUrl}. Este convite expira em ${expiresAt} UTC.`,
-    headers: { "Idempotency-Key": `account-invite/${input.invitationId}` },
     tags: [{ name: "category", value: "account-invite" }, { name: "invitation_id", value: String(input.invitationId) }],
-  });
+  }, { idempotencyKey: `account-invite/${input.invitationId}` });
   if (result.error) return { status: "failed", message: result.error.message };
   if (!result.data?.id) return { status: "failed", message: "A Resend não retornou o identificador de entrega." };
   return { status: "sent", id: result.data.id };
@@ -90,9 +89,8 @@ export async function sendPasswordResetEmail(input: {
     subject: content.subject,
     html: `<main style="font-family:Arial,sans-serif;color:#152133;max-width:560px;margin:0 auto"><p style="font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:#277E76">Trama Editorial</p><h1>${content.heading}</h1><p>${content.body}</p><p><a href="${escapeHtml(resetUrl.toString())}" style="display:inline-block;background:#277E76;color:#fff;padding:14px 20px;border-radius:8px;text-decoration:none;font-weight:700">${content.action}</a></p><p>${content.ignore}</p></main>`,
     text: content.text,
-    headers: { "Idempotency-Key": `password-reset/${input.resetId}` },
     tags: [{ name: "category", value: "password-reset" }, { name: "reset_id", value: String(input.resetId) }],
-  });
+  }, { idempotencyKey: `password-reset/${input.resetId}` });
   if (result.error) return { status: "failed", message: result.error.message };
   if (!result.data?.id) return { status: "failed", message: "A Resend não retornou o identificador de entrega." };
   return { status: "sent", id: result.data.id };
@@ -135,9 +133,8 @@ export async function sendEmailVerificationEmail(input: {
     subject: content.subject,
     html: `<main style="font-family:Arial,sans-serif;color:#152133;max-width:560px;margin:0 auto"><p style="font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:#277E76">Trama Editorial</p><h1>${content.heading}</h1><p>${content.body}</p><p><a href="${escapeHtml(verifyUrl.toString())}" style="display:inline-block;background:#277E76;color:#fff;padding:14px 20px;border-radius:8px;text-decoration:none;font-weight:700">${content.action}</a></p><p>${content.ignore}</p></main>`,
     text: content.text,
-    headers: { "Idempotency-Key": `email-verification/${input.verificationId}` },
     tags: [{ name: "category", value: "email-verification" }, { name: "verification_id", value: String(input.verificationId) }],
-  });
+  }, { idempotencyKey: `email-verification/${input.verificationId}` });
   if (result.error) return { status: "failed", message: result.error.message };
   if (!result.data?.id) return { status: "failed", message: "A Resend não retornou o identificador de entrega." };
   return { status: "sent", id: result.data.id };

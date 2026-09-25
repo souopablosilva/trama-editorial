@@ -11,6 +11,7 @@ import { serveStatic, setupVite } from "./vite";
 import { ENV } from "./env";
 import { hashPassword } from "../localAuth";
 import { resendWebhookHandler } from "../resendWebhook";
+import { newsletterUnsubscribeAction, newsletterUnsubscribePage } from "../newsletterUnsubscribe";
 
 function isPortAvailable(port: number): Promise<boolean> {
   return new Promise(resolve => {
@@ -51,6 +52,9 @@ function warnIncompleteSecurityConfiguration() {
   if (Boolean(ENV.turnstileSiteKey) !== Boolean(ENV.turnstileSecretKey)) {
     console.warn("[security] TURNSTILE_SITE_KEY e TURNSTILE_SECRET_KEY devem ser configuradas juntas; o desafio público permanecerá indisponível.");
   }
+  if (ENV.resendApiKey && ENV.newsletterUnsubscribeSecret.length < 32) {
+    console.warn("[newsletter] NEWSLETTER_UNSUBSCRIBE_SECRET deve ter pelo menos 32 caracteres; o worker de campanhas permanecerá desabilitado.");
+  }
 }
 
 function escapeXml(value: string | null | undefined) {
@@ -78,11 +82,13 @@ async function startServer() {
   });
   const server = createServer(app);
   app.post("/api/webhooks/resend", express.raw({ type: "application/json", limit: "256kb" }), resendWebhookHandler);
+  app.post("/unsubscribe", express.urlencoded({ extended: false, limit: "8kb" }), newsletterUnsubscribeAction);
   // Configure body parser with larger size limit for file uploads
   app.use(express.json({ limit: "50mb" }));
   app.use(express.urlencoded({ limit: "50mb", extended: true }));
   registerStorageProxy(app);
   app.get("/health", (_req, res) => res.status(200).json({ ok: true }));
+  app.get("/unsubscribe", newsletterUnsubscribePage);
   app.get("/p/:publicationSlug/sitemap.xml", async (req, res) => {
     const publication = await getPublicationBySlug(req.params.publicationSlug);
     if (!publication) return res.status(404).type("text/plain").send("Publicação não encontrada.");

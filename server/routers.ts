@@ -111,6 +111,9 @@ import {
   replacePublicationNewsletterSubscriberPreferences,
   replaceReaderNewsletterPreferences,
   preparePublicationNewsletterCampaignRecipients,
+  queuePublicationNewsletterCampaign,
+  resetPublicationNewsletterCampaignPreparation,
+  retryPublicationNewsletterCampaignFailures,
   updateContentItem,
   updatePublicationNavigationItems,
   updatePublication,
@@ -154,7 +157,8 @@ import { adminProcedure, protectedProcedure, publicProcedure, router } from "./_
 import { createLocalSessionToken, hashPassword, verifyPassword } from "./localAuth";
 import { sendAccountInvitationEmail, sendEmailVerificationEmail, sendPasswordResetEmail } from "./invitationEmail";
 import { consumeTransactionalEmailQuota, getRequestIp, type TransactionalEmailAction } from "./emailAbuseProtection";
-import { assertVerifiedForPublishing, getPublicationPlanAccess, requireAccountCapability, requirePublicationCapability } from "./planAccess";
+import { isNewsletterDeliveryConfigured } from "./newsletterDelivery";
+import { assertVerifiedForExternalDelivery, assertVerifiedForPublishing, getPublicationPlanAccess, requireAccountCapability, requirePublicationCapability } from "./planAccess";
 import { storagePut } from "./storage";
 import { verifyTurnstileRequest } from "./turnstile";
 
@@ -914,7 +918,7 @@ export const appRouter = router({
       await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor"]);
       await requirePublicationCapability(input.publicationSlug, "newsletter");
       const publication = await getPublicationBySlug(input.publicationSlug);
-      return publication ? getPublicationAudienceReport(publication.id) : { periodStart: new Date().toISOString(), totals: { subscribers: 0, activeSubscribers: 0, newSubscribersLast30Days: 0, consentedSubscribers: 0, unsubscribedSubscribers: 0 }, interests: [], segments: [], campaigns: { total: 0, byStatus: [], recipientsPrepared: 0, pendingDeliveries: 0 } };
+      return publication ? getPublicationAudienceReport(publication.id) : { periodStart: new Date().toISOString(), totals: { subscribers: 0, activeSubscribers: 0, newSubscribersLast30Days: 0, consentedSubscribers: 0, unsubscribedSubscribers: 0 }, interests: [], segments: [], campaigns: { total: 0, byStatus: [], recipientsPrepared: 0, pendingDeliveries: 0, acceptedDeliveries: 0, deliveredDeliveries: 0, failedDeliveries: 0, skippedDeliveries: 0 } };
     }),
     editorialAnalytics: protectedProcedure.input(z.object({ publicationSlug: publicationSlugSchema })).query(async ({ ctx, input }) => {
       await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor", "author"]);
@@ -1057,6 +1061,37 @@ export const appRouter = router({
       const publication = await getPublicationBySlug(input.publicationSlug);
       if (!publication) throw new Error("Publicação não encontrada.");
       return preparePublicationNewsletterCampaignRecipients(publication.id, input.campaignId);
+    }),
+    queueNewsletterCampaign: protectedProcedure.input(z.object({ publicationSlug: publicationSlugSchema, campaignId: z.number().int().positive() })).mutation(async ({ ctx, input }) => {
+      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor"]);
+      await requirePublicationCapability(input.publicationSlug, "newsletter");
+      assertVerifiedForExternalDelivery(ctx.user);
+      if (!(await isNewsletterDeliveryConfigured())) throw new Error("Configure a entrega de newsletters antes de confirmar a campanha.");
+      const publication = await getPublicationBySlug(input.publicationSlug);
+      if (!publication) throw new Error("Publicação não encontrada.");
+      const result = await queuePublicationNewsletterCampaign(publication.id, input.campaignId);
+      await createPublicationAdminAuditEvent({ publicationId: publication.id, actorUserId: ctx.user.id, action: "newsletter_campaign.queue", entityType: "newsletter_campaign", entityId: input.campaignId, summary: "Campanha confirmada e liberada para envio pelo worker." });
+      return result;
+    }),
+    resetNewsletterCampaignPreparation: protectedProcedure.input(z.object({ publicationSlug: publicationSlugSchema, campaignId: z.number().int().positive() })).mutation(async ({ ctx, input }) => {
+      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor"]);
+      await requirePublicationCapability(input.publicationSlug, "newsletter");
+      const publication = await getPublicationBySlug(input.publicationSlug);
+      if (!publication) throw new Error("Publicação não encontrada.");
+      const result = await resetPublicationNewsletterCampaignPreparation(publication.id, input.campaignId);
+      await createPublicationAdminAuditEvent({ publicationId: publication.id, actorUserId: ctx.user.id, action: "newsletter_campaign.reset_preparation", entityType: "newsletter_campaign", entityId: input.campaignId, summary: "A audiência preparada foi descartada e a campanha voltou a rascunho." });
+      return result;
+    }),
+    retryNewsletterCampaignFailures: protectedProcedure.input(z.object({ publicationSlug: publicationSlugSchema, campaignId: z.number().int().positive() })).mutation(async ({ ctx, input }) => {
+      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor"]);
+      await requirePublicationCapability(input.publicationSlug, "newsletter");
+      assertVerifiedForExternalDelivery(ctx.user);
+      if (!(await isNewsletterDeliveryConfigured())) throw new Error("Configure a entrega de newsletters antes de reenfileirar falhas.");
+      const publication = await getPublicationBySlug(input.publicationSlug);
+      if (!publication) throw new Error("Publicação não encontrada.");
+      const result = await retryPublicationNewsletterCampaignFailures(publication.id, input.campaignId);
+      await createPublicationAdminAuditEvent({ publicationId: publication.id, actorUserId: ctx.user.id, action: "newsletter_campaign.retry", entityType: "newsletter_campaign", entityId: input.campaignId, summary: `${result.retryCount} entrega(s) com falha foram reenfileiradas.` });
+      return result;
     }),
     newsletterCampaignRecipients: protectedProcedure.input(z.object({ publicationSlug: publicationSlugSchema, campaignId: z.number().int().positive() })).query(async ({ ctx, input }) => {
       await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner"]);

@@ -202,6 +202,12 @@
 - [x] Modelar eventos editoriais e um resumo de desempenho no escopo de cada publicação.
 - [x] Criar campanhas editoriais em rascunho e prévia de destinatários sempre isoladas por publicação.
 - [x] Permitir exportar destinatários já preparados somente para a campanha e publicação selecionadas.
+- [x] Exigir confirmação explícita antes de liberar uma campanha para envio externo.
+- [x] Permitir descartar a audiência preparada e voltar ao rascunho antes da confirmação.
+- [x] Entregar newsletters pela Resend em lotes idempotentes, com leases, retries automáticos e retry manual auditável.
+- [x] Sincronizar estados de entrega e supressões pelo webhook assinado da Resend.
+- [x] Bloquear destinatários inativos ou suprimidos no instante do envio, mesmo após a audiência ter sido preparada.
+- [x] Implementar descadastro assinado com confirmação por GET e suporte a one-click por POST.
 - [ ] Adicionar auditoria de ações administrativas, histórico de configuração e retenção de dados.
 - [x] Registrar alterações de configuração, navegação e papéis da equipe na auditoria da publicação.
 - [x] Criar eventos de auditoria administrativa vinculados à publicação, ao ator e à ação executada.

@@ -1,7 +1,7 @@
 import type { Request, Response } from "express";
 import { Resend, type WebhookEventPayload } from "resend";
 import { ENV } from "./_core/env";
-import { recordResendWebhookEvent, type EmailSuppressionReason } from "./db";
+import { recordNewsletterDeliveryProviderEvent, recordResendWebhookEvent, type EmailSuppressionReason } from "./db";
 
 type ResendWebhookHeaders = { id: string; timestamp: string; signature: string };
 
@@ -62,6 +62,17 @@ function defaultVerifier(input: Parameters<WebhookVerifier>[0]) {
   return new Resend(ENV.resendApiKey).webhooks.verify(input);
 }
 
+async function persistResendEvent(webhookEventId: string, event: WebhookEventPayload) {
+  const normalized = normalizeResendWebhookEvent(webhookEventId, event);
+  await recordResendWebhookEvent(normalized);
+  if (normalized.providerEmailId) await recordNewsletterDeliveryProviderEvent({
+    providerEmailId: normalized.providerEmailId,
+    eventType: normalized.eventType,
+    occurredAt: normalized.occurredAt,
+    detail: normalized.detail,
+  });
+}
+
 export async function processResendWebhook(input: {
   webhookEventId: string;
   timestamp: string;
@@ -77,7 +88,7 @@ export async function processResendWebhook(input: {
     headers: { id: input.webhookEventId, timestamp: input.timestamp, signature: input.signature },
     webhookSecret,
   });
-  await recordResendWebhookEvent(normalizeResendWebhookEvent(input.webhookEventId, event));
+  await persistResendEvent(input.webhookEventId, event);
   return { received: true as const, eventType: event.type };
 }
 
@@ -97,7 +108,7 @@ export async function resendWebhookHandler(req: Request, res: Response) {
   }
 
   try {
-    await recordResendWebhookEvent(normalizeResendWebhookEvent(webhookEventId, event));
+    await persistResendEvent(webhookEventId, event);
     return res.status(200).json({ received: true });
   } catch (error) {
     console.error("[Resend webhook] Event persistence failed", error);
