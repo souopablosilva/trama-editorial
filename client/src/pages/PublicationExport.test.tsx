@@ -29,9 +29,12 @@ describe("PublicationExport", () => {
   });
 
   it("explica que templates inéditos entram sem sobrescrever os existentes e bloqueia conflitos", () => {
-    mocks.preview.data = { incomingCount: 1, newCount: 1, conflicts: [], incomingTemplates: 2, newTemplates: 1, templateConflicts: [{ title: "Guia de abertura" }], incomingTags: 2, newTags: 1, tagConflicts: [{ name: "IA aplicada" }], incomingPaths: 1, newPaths: 1, pathConflicts: [], pathMissingContent: ["conteudo-ausente"] };
+    mocks.preview.data = { incomingCount: 1, newCount: 1, conflicts: [], incomingTemplates: 2, newTemplates: 1, templateConflicts: [{ title: "Guia de abertura" }], incomingTags: 2, newTags: 1, tagConflicts: [{ name: "IA aplicada" }], incomingPaths: 1, newPaths: 1, pathConflicts: [], pathMissingContent: ["conteudo-ausente"], incomingNavigation: 2, newNavigation: 1, navigationConflicts: [{ key: "guides", label: "Guias" }], incomingRelations: 2, newRelations: 1, relationConflicts: [{ sourceContentSlug: "guia-a", targetContentSlug: "guia-b", relationType: "deepens" }], relationMissingContent: [] };
     render(<PublicationExport />);
     expect(screen.getByText("1 modelo(s)")).toBeInTheDocument();
+    expect(screen.getByText("1 item(ns) de menu")).toBeInTheDocument();
+    expect(screen.getByText("1 relação(ões)")).toBeInTheDocument();
+    expect(screen.getByText(/somente os inéditos serão importados/)).toBeInTheDocument();
     expect(screen.getByText(/Guia de abertura/)).toBeInTheDocument();
     expect(screen.getByText(/IA aplicada/)).toBeInTheDocument();
     expect(screen.getByText(/conteudo-ausente/)).toBeInTheDocument();

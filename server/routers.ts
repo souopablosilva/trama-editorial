@@ -2,7 +2,6 @@ import { randomUUID } from "node:crypto";
 import { COOKIE_NAME } from "@shared/const";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
-import { NAVIGATION_ITEM_KEYS } from "../shared/navigation";
 import { ACCOUNT_PLANS } from "../shared/plans";
 import {
   archiveContentItem,
@@ -301,8 +300,31 @@ const editorialPathImportSchema = z.object({
   coverImageUrl: z.string().url().max(1200).nullable().default(null),
   items: z.array(z.object({ contentSlug: z.string().trim().toLowerCase().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).max(180), note: z.string().trim().max(500).nullable().default(null) })).max(60),
 });
-const editorialImportEnvelopeSchema = z.object({ format: z.literal("trama-editorial-export/v1"), content: z.array(z.unknown()).max(200), templates: z.array(z.unknown()).max(100).optional().default([]), tags: z.array(z.unknown()).max(300).optional().default([]), paths: z.array(z.unknown()).max(100).optional().default([]) }).superRefine((envelope, context) => {
-  if (!envelope.content.length && !envelope.templates.length && !envelope.tags.length && !envelope.paths.length) context.addIssue({ code: z.ZodIssueCode.custom, message: "O pacote editorial não possui conteúdo, templates, tags ou trilhas para importar." });
+const editorialNavigationImportSchema = z.object({
+  key: z.string().trim().toLowerCase().regex(/^[a-z0-9]+(?:[-_][a-z0-9]+)*$/).max(50),
+  label: z.string().trim().min(1).max(80),
+  href: z.string().trim().min(1).max(255),
+  targetType: z.enum(["anchor", "route"]),
+  status: z.enum(["draft", "published"]).default("draft"),
+  sortOrder: z.number().int().min(0).max(9999),
+});
+const editorialRelationImportSchema = z.object({
+  sourceContentSlug: z.string().trim().toLowerCase().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).max(180),
+  targets: z.array(z.object({
+    relationType: z.enum(["next", "deepens", "implements"]),
+    targetContentSlug: z.string().trim().toLowerCase().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).max(180),
+  })).max(40),
+});
+const editorialImportEnvelopeSchema = z.object({
+  format: z.literal("trama-editorial-export/v1"),
+  content: z.array(z.unknown()).max(200),
+  templates: z.array(z.unknown()).max(100).optional().default([]),
+  tags: z.array(z.unknown()).max(300).optional().default([]),
+  paths: z.array(z.unknown()).max(100).optional().default([]),
+  navigation: z.array(z.unknown()).max(50).optional().default([]),
+  relations: z.array(z.unknown()).max(400).optional().default([]),
+}).superRefine((envelope, context) => {
+  if (!envelope.content.length && !envelope.templates.length && !envelope.tags.length && !envelope.paths.length && !envelope.navigation.length && !envelope.relations.length) context.addIssue({ code: z.ZodIssueCode.custom, message: "O pacote editorial não possui conteúdo, templates, tags, trilhas, navegação ou relações para importar." });
 });
 const parseEditorialImport = (packageJson: string) => {
   let raw: unknown;
@@ -329,15 +351,25 @@ const parseEditorialImport = (packageJson: string) => {
     if (!parsed.success) throw new Error(`Trilha ${index + 1} inválida: ${parsed.error.issues[0]?.message ?? "verifique os campos."}`);
     return parsed.data;
   });
-  return { content, templates, tags, paths };
+  const navigation = envelope.data.navigation.map((item, index) => {
+    const parsed = editorialNavigationImportSchema.safeParse(typeof item === "object" && item ? item : {});
+    if (!parsed.success) throw new Error(`Item de navegação ${index + 1} inválido: ${parsed.error.issues[0]?.message ?? "verifique os campos."}`);
+    return parsed.data;
+  });
+  const relations = envelope.data.relations.map((item, index) => {
+    const parsed = editorialRelationImportSchema.safeParse(typeof item === "object" && item ? item : {});
+    if (!parsed.success) throw new Error(`Relação editorial ${index + 1} inválida: ${parsed.error.issues[0]?.message ?? "verifique os campos."}`);
+    return parsed.data;
+  });
+  return { content, templates, tags, paths, navigation, relations };
 };
-const navigationItemKeySchema = z.enum(NAVIGATION_ITEM_KEYS);
+const navigationItemKeySchema = z.string().trim().toLowerCase().regex(/^[a-z0-9]+(?:[-_][a-z0-9]+)*$/).max(50);
 const navigationUpdateSchema = z.array(z.object({
   key: navigationItemKeySchema,
   status: z.enum(["draft", "published"]),
   sortOrder: z.number().int().min(0).max(999),
-})).length(NAVIGATION_ITEM_KEYS.length).superRefine((items, context) => {
-  if (new Set(items.map((item) => item.key)).size !== NAVIGATION_ITEM_KEYS.length) context.addIssue({ code: "custom", message: "Cada item de navegação precisa aparecer uma única vez." });
+})).min(1).max(50).superRefine((items, context) => {
+  if (new Set(items.map((item) => item.key)).size !== items.length) context.addIssue({ code: "custom", message: "Cada item de navegação precisa aparecer uma única vez." });
   if (new Set(items.map((item) => item.sortOrder)).size !== items.length) context.addIssue({ code: "custom", message: "Cada item de navegação precisa ter uma posição única." });
 });
 const editorImageSchema = z.object({

@@ -1,5 +1,9 @@
 export const translations = {
   "en-US": {
+  "item(ns) de menu": "menu item(s)",
+  "relação(ões)": "relation(s)",
+  "Itens de menu e relações que já existem serão preservados e ignorados; somente os inéditos serão importados.": "Existing menu items and relations will be preserved and skipped; only new ones will be imported.",
+  "{{content}} conteúdo(s), {{templates}} template(s), {{tags}} tag(s), {{paths}} trilha(s), {{navigation}} item(ns) de menu e {{relations}} relação(ões) importados.": "{{content}} content item(s), {{templates}} template(s), {{tags}} tag(s), {{paths}} path(s), {{navigation}} menu item(s), and {{relations}} relation(s) imported.",
   "aberturas estimadas": "estimated opens",
   "cliques únicos": "unique clicks",
   "Aberturas estimadas": "Estimated opens",
@@ -1342,6 +1346,10 @@ export const translations = {
   "Your session has expired. Please log in again.": "Your session has expired. Please log in again.",
   },
   "pt-BR": {
+  "item(ns) de menu": "item(ns) de menu",
+  "relação(ões)": "relação(ões)",
+  "Itens de menu e relações que já existem serão preservados e ignorados; somente os inéditos serão importados.": "Itens de menu e relações que já existem serão preservados e ignorados; somente os inéditos serão importados.",
+  "{{content}} conteúdo(s), {{templates}} template(s), {{tags}} tag(s), {{paths}} trilha(s), {{navigation}} item(ns) de menu e {{relations}} relação(ões) importados.": "{{content}} conteúdo(s), {{templates}} template(s), {{tags}} tag(s), {{paths}} trilha(s), {{navigation}} item(ns) de menu e {{relations}} relação(ões) importados.",
   "aberturas estimadas": "aberturas estimadas",
   "cliques únicos": "cliques únicos",
   "Aberturas estimadas": "Aberturas estimadas",

@@ -39,16 +39,16 @@ describe("importação editorial de templates por publicationId", () => {
   afterEach(() => setDbForTesting(null));
 
   it("apresenta somente o conflito de título encontrado no catálogo da publicação selecionada", async () => {
-    const db = { select: vi.fn().mockReturnValueOnce(selectResult([{ title: "Modelo de guia" }])).mockReturnValueOnce(selectResult([])) };
+    const db = { select: vi.fn().mockReturnValueOnce(selectResult([{ title: "Modelo de guia" }])).mockReturnValueOnce(selectResult([])).mockReturnValueOnce(selectResult([])) };
     setDbForTesting(db);
 
     await expect(previewPublicationEditorialImport(1, { content: [], templates: [{ title: "Modelo de guia", description: "Estrutura de artigo.", contentType: "guide", snapshot: "{\"type\":\"guide\"}" }], tags: [] })).resolves.toMatchObject({ incomingTemplates: 1, newTemplates: 0, templateConflicts: [{ title: "Modelo de guia" }] });
-    expect(db.select).toHaveBeenCalledTimes(2);
+    expect(db.select).toHaveBeenCalledTimes(3);
   });
 
   it("recusa conflito de template antes de inserir conteúdo ou templates, preservando a atomicidade", async () => {
     const insert = vi.fn();
-    const tx = { select: vi.fn().mockReturnValueOnce(selectResult([])).mockReturnValueOnce(selectResult([{ title: "Modelo de guia" }])).mockReturnValueOnce(selectResult([])), insert };
+    const tx = { select: vi.fn().mockReturnValueOnce(selectResult([])).mockReturnValueOnce(selectResult([{ title: "Modelo de guia" }])).mockReturnValueOnce(selectResult([])).mockReturnValueOnce(selectResult([])), insert };
     setDbForTesting({ transaction: async (callback: (transaction: typeof tx) => unknown) => callback(tx) });
 
     await expect(importPublicationEditorialPackage(1, 7, { content: [content], templates: [{ title: "Modelo de guia", description: "Estrutura de artigo.", contentType: "guide", snapshot: "{\"type\":\"guide\"}" }], tags: [] })).rejects.toThrow(/template\(s\) que já pertencem a esta publicação/i);
@@ -70,7 +70,7 @@ describe("importação editorial de templates por publicationId", () => {
 
   it("recusa conflito de tag antes de inserir qualquer item do pacote", async () => {
     const insert = vi.fn();
-    const tx = { select: vi.fn().mockReturnValueOnce(selectResult([])).mockReturnValueOnce(selectResult([{ name: "IA aplicada", slug: "ia-aplicada" }])), insert };
+    const tx = { select: vi.fn().mockReturnValueOnce(selectResult([])).mockReturnValueOnce(selectResult([{ name: "IA aplicada", slug: "ia-aplicada" }])).mockReturnValueOnce(selectResult([])), insert };
     setDbForTesting({ transaction: async (callback: (transaction: typeof tx) => unknown) => callback(tx) });
 
     await expect(importPublicationEditorialPackage(1, 7, { content: [], templates: [], tags: [{ name: "IA aplicada", group: "Tema" }] })).rejects.toThrow(/tag\(s\) que já pertencem a esta publicação/i);
@@ -87,5 +87,35 @@ describe("importação editorial de templates por publicationId", () => {
       paths: [{ title: "Trilha importada", slug: "trilha-importada", summary: "Resumo suficientemente detalhado da trilha importada.", category: "IA", level: "Inicial", estimatedDuration: "30 min", coverImageUrl: null, items: [{ contentSlug: "conteudo-ausente", note: null }] }],
     })).rejects.toThrow(/conteúdo\(s\) de trilha ausente/i);
     expect(insert).not.toHaveBeenCalled();
+  });
+
+  it("preserva itens de menu e relações existentes e identifica apenas os itens inéditos", async () => {
+    const db = {
+      select: vi.fn()
+        .mockReturnValueOnce(selectResult([]))
+        .mockReturnValueOnce(selectResult([]))
+        .mockReturnValueOnce(selectResult([{ key: "guides" }]))
+        .mockReturnValueOnce(selectResult([{ id: 10, slug: "origem" }, { id: 20, slug: "destino" }]))
+        .mockReturnValueOnce(selectResult([{ sourceContentId: 10, targetContentId: 20, relationType: "deepens" }])),
+    };
+    setDbForTesting(db);
+
+    await expect(previewPublicationEditorialImport(1, {
+      content: [],
+      templates: [],
+      tags: [],
+      navigation: [
+        { key: "guides", label: "Guias", href: "/guias", targetType: "route", status: "published", sortOrder: 10 },
+        { key: "about", label: "Sobre", href: "/sobre", targetType: "route", status: "published", sortOrder: 20 },
+      ],
+      relations: [{ sourceContentSlug: "origem", targets: [{ relationType: "deepens", targetContentSlug: "destino" }] }],
+    })).resolves.toMatchObject({
+      incomingNavigation: 2,
+      newNavigation: 1,
+      navigationConflicts: [{ key: "guides", label: "Guias" }],
+      incomingRelations: 1,
+      newRelations: 0,
+      relationMissingContent: [],
+    });
   });
 });

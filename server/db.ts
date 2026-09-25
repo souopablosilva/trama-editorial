@@ -1800,11 +1800,27 @@ export type EditorialPathImport = {
   items: Array<{ contentSlug: string; note: string | null }>;
 };
 
+export type EditorialNavigationImport = {
+  key: string;
+  label: string;
+  href: string;
+  targetType: "anchor" | "route";
+  status: "draft" | "published";
+  sortOrder: number;
+};
+
+export type EditorialRelationImport = {
+  sourceContentSlug: string;
+  targets: Array<{ relationType: "next" | "deepens" | "implements"; targetContentSlug: string }>;
+};
+
 export type EditorialImportPackage = {
   content: ContentInput[];
   templates: EditorialTemplateImport[];
   tags: EditorialTagImport[];
   paths?: EditorialPathImport[];
+  navigation?: EditorialNavigationImport[];
+  relations?: EditorialRelationImport[];
 };
 
 const normalizeImportedTemplateTitle = (title: string) => title.normalize("NFKC").trim().replace(/\s+/g, " ").toLocaleLowerCase("pt-BR");
@@ -1827,23 +1843,51 @@ function assertDistinctImportedPaths(paths: EditorialPathImport[]) {
   if (new Set(slugs).size !== slugs.length) throw new Error("O pacote contém slugs de trilha duplicados.");
 }
 
+function assertDistinctImportedNavigation(navigation: EditorialNavigationImport[]) {
+  const keys = navigation.map((item) => item.key);
+  if (new Set(keys).size !== keys.length) throw new Error("O pacote contém chaves de navegação duplicadas.");
+}
+
+function flattenImportedRelations(relations: EditorialRelationImport[]) {
+  return relations.flatMap((relation) => relation.targets.map((target, index) => ({
+    sourceContentSlug: relation.sourceContentSlug,
+    targetContentSlug: target.targetContentSlug,
+    relationType: target.relationType,
+    sortOrder: (index + 1) * 10,
+  })));
+}
+
+function assertDistinctImportedRelations(relations: EditorialRelationImport[]) {
+  const flattened = flattenImportedRelations(relations);
+  const keys = flattened.map((relation) => `${relation.sourceContentSlug}\u0000${relation.targetContentSlug}\u0000${relation.relationType}`);
+  if (new Set(keys).size !== keys.length) throw new Error("O pacote contém relações editoriais duplicadas.");
+}
+
 export async function previewPublicationEditorialImport(publicationId: number, packageData: EditorialImportPackage) {
   const slugs = Array.from(new Set(packageData.content.map((item) => item.slug)));
   if (slugs.length !== packageData.content.length) throw new Error("O pacote contém slugs de conteúdo duplicados.");
   assertDistinctImportedTemplateTitles(packageData.templates);
   assertDistinctImportedTags(packageData.tags);
   const paths = packageData.paths ?? [];
+  const navigation = packageData.navigation ?? [];
+  const relations = packageData.relations ?? [];
   assertDistinctImportedPaths(paths);
+  assertDistinctImportedNavigation(navigation);
+  assertDistinctImportedRelations(relations);
   const pathContentSlugs = Array.from(new Set(paths.flatMap((path) => path.items.map((item) => item.contentSlug))));
   const pathSlugs = paths.map((path) => path.slug);
+  const flattenedRelations = flattenImportedRelations(relations);
+  const relationContentSlugs = Array.from(new Set(flattenedRelations.flatMap((relation) => [relation.sourceContentSlug, relation.targetContentSlug])));
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível no momento.");
-  const [existingContent, existingTemplates, existingTags, pathContents, existingPaths] = await Promise.all([
+  const [existingContent, existingTemplates, existingTags, pathContents, existingPaths, existingNavigation, relationContents] = await Promise.all([
     slugs.length ? db.select({ slug: contentItems.slug, title: contentItems.title }).from(contentItems).where(and(eq(contentItems.publicationId, publicationId), inArray(contentItems.slug, slugs))) : [],
     db.select({ title: contentTemplates.title }).from(contentTemplates).where(eq(contentTemplates.publicationId, publicationId)),
     db.select({ name: contentTags.name, slug: contentTags.slug }).from(contentTags).where(eq(contentTags.publicationId, publicationId)),
     pathContentSlugs.length ? db.select({ slug: contentItems.slug }).from(contentItems).where(and(eq(contentItems.publicationId, publicationId), inArray(contentItems.slug, pathContentSlugs))) : [],
     pathSlugs.length ? db.select({ slug: learningPaths.slug, title: learningPaths.title }).from(learningPaths).where(and(eq(learningPaths.publicationId, publicationId), inArray(learningPaths.slug, pathSlugs))) : [],
+    db.select({ key: siteNavigationItems.key }).from(siteNavigationItems).where(eq(siteNavigationItems.publicationId, publicationId)),
+    relationContentSlugs.length ? db.select({ id: contentItems.id, slug: contentItems.slug }).from(contentItems).where(and(eq(contentItems.publicationId, publicationId), inArray(contentItems.slug, relationContentSlugs))) : [],
   ]);
   const currentTemplateTitles = new Set(existingTemplates.map((template) => normalizeImportedTemplateTitle(template.title)));
   const templateConflicts = packageData.templates.filter((template) => currentTemplateTitles.has(normalizeImportedTemplateTitle(template.title))).map((template) => ({ title: template.title }));
@@ -1852,6 +1896,22 @@ export async function previewPublicationEditorialImport(publicationId: number, p
   const tagConflicts = packageData.tags.filter((tag) => currentTagNames.has(normalizeImportedTagName(tag.name)) || currentTagSlugs.has(tagSlug(tag.name))).map((tag) => ({ name: tag.name, slug: tagSlug(tag.name) }));
   const availablePathContentSlugs = new Set([...pathContents.map((item) => item.slug), ...packageData.content.map((item) => item.slug)]);
   const pathMissingContent = Array.from(new Set(pathContentSlugs.filter((slug) => !availablePathContentSlugs.has(slug))));
+  const currentNavigationKeys = new Set(existingNavigation.map((item) => item.key));
+  const navigationConflicts = navigation.filter((item) => currentNavigationKeys.has(item.key)).map((item) => ({ key: item.key, label: item.label }));
+  const availableRelationContentSlugs = new Set([...relationContents.map((item) => item.slug), ...packageData.content.map((item) => item.slug)]);
+  const relationMissingContent = Array.from(new Set(relationContentSlugs.filter((slug) => !availableRelationContentSlugs.has(slug))));
+  const relationContentIdBySlug = new Map(relationContents.map((item) => [item.slug, item.id]));
+  const sourceContentIds = Array.from(new Set(flattenedRelations.flatMap((relation) => {
+    const id = relationContentIdBySlug.get(relation.sourceContentSlug);
+    return id ? [id] : [];
+  })));
+  const existingRelations = sourceContentIds.length ? await db.select({ sourceContentId: contentRelations.sourceContentId, targetContentId: contentRelations.targetContentId, relationType: contentRelations.relationType }).from(contentRelations).where(inArray(contentRelations.sourceContentId, sourceContentIds)) : [];
+  const existingRelationKeys = new Set(existingRelations.map((relation) => `${relation.sourceContentId}\u0000${relation.targetContentId}\u0000${relation.relationType}`));
+  const relationConflicts = flattenedRelations.filter((relation) => {
+    const sourceContentId = relationContentIdBySlug.get(relation.sourceContentSlug);
+    const targetContentId = relationContentIdBySlug.get(relation.targetContentSlug);
+    return sourceContentId && targetContentId && existingRelationKeys.has(`${sourceContentId}\u0000${targetContentId}\u0000${relation.relationType}`);
+  });
   return {
     incomingCount: packageData.content.length,
     newCount: packageData.content.length - existingContent.length,
@@ -1866,6 +1926,13 @@ export async function previewPublicationEditorialImport(publicationId: number, p
     newPaths: paths.length - existingPaths.length,
     pathConflicts: existingPaths,
     pathMissingContent,
+    incomingNavigation: navigation.length,
+    newNavigation: navigation.length - navigationConflicts.length,
+    navigationConflicts,
+    incomingRelations: flattenedRelations.length,
+    newRelations: flattenedRelations.length - relationConflicts.length,
+    relationConflicts: relationConflicts.map((relation) => ({ sourceContentSlug: relation.sourceContentSlug, targetContentSlug: relation.targetContentSlug, relationType: relation.relationType })),
+    relationMissingContent,
   };
 }
 
@@ -1888,18 +1955,28 @@ export async function importPublicationEditorialPackage(publicationId: number, a
   assertDistinctImportedTemplateTitles(packageData.templates);
   assertDistinctImportedTags(packageData.tags);
   const paths = packageData.paths ?? [];
+  const navigation = packageData.navigation ?? [];
+  const relations = packageData.relations ?? [];
   assertDistinctImportedPaths(paths);
+  assertDistinctImportedNavigation(navigation);
+  assertDistinctImportedRelations(relations);
   const pathContentSlugs = Array.from(new Set(paths.flatMap((path) => path.items.map((item) => item.contentSlug))));
   const pathSlugs = paths.map((path) => path.slug);
+  const flattenedRelations = flattenImportedRelations(relations);
+  const relationContentSlugs = Array.from(new Set(flattenedRelations.flatMap((relation) => [relation.sourceContentSlug, relation.targetContentSlug])));
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível no momento.");
+  let importedNavigationCount = 0;
+  let importedRelationCount = 0;
   await db.transaction(async (tx) => {
-    const [contentConflicts, currentTemplates, currentTags, pathContents, pathConflicts] = await Promise.all([
+    const [contentConflicts, currentTemplates, currentTags, pathContents, pathConflicts, currentNavigation, relationContents] = await Promise.all([
       slugs.length ? tx.select({ slug: contentItems.slug }).from(contentItems).where(and(eq(contentItems.publicationId, publicationId), inArray(contentItems.slug, slugs))) : [],
       tx.select({ title: contentTemplates.title }).from(contentTemplates).where(eq(contentTemplates.publicationId, publicationId)),
       tx.select({ name: contentTags.name, slug: contentTags.slug }).from(contentTags).where(eq(contentTags.publicationId, publicationId)),
       pathContentSlugs.length ? tx.select({ slug: contentItems.slug }).from(contentItems).where(and(eq(contentItems.publicationId, publicationId), inArray(contentItems.slug, pathContentSlugs))) : [],
       pathSlugs.length ? tx.select({ slug: learningPaths.slug }).from(learningPaths).where(and(eq(learningPaths.publicationId, publicationId), inArray(learningPaths.slug, pathSlugs))) : [],
+      tx.select({ key: siteNavigationItems.key, sortOrder: siteNavigationItems.sortOrder }).from(siteNavigationItems).where(eq(siteNavigationItems.publicationId, publicationId)),
+      relationContentSlugs.length ? tx.select({ slug: contentItems.slug }).from(contentItems).where(and(eq(contentItems.publicationId, publicationId), inArray(contentItems.slug, relationContentSlugs))) : [],
     ]);
     if (contentConflicts.length) throw new Error(`Existem ${contentConflicts.length} slug(s) que já pertencem a esta publicação.`);
     const currentTemplateTitles = new Set(currentTemplates.map((template) => normalizeImportedTemplateTitle(template.title)));
@@ -1913,6 +1990,9 @@ export async function importPublicationEditorialPackage(publicationId: number, a
     const availablePathContentSlugs = new Set([...pathContents.map((item) => item.slug), ...packageData.content.map((item) => item.slug)]);
     const missingPathContent = Array.from(new Set(pathContentSlugs.filter((slug) => !availablePathContentSlugs.has(slug))));
     if (missingPathContent.length) throw new Error(`Existem ${missingPathContent.length} conteúdo(s) de trilha ausente(s) nesta publicação.`);
+    const availableRelationContentSlugs = new Set([...relationContents.map((item) => item.slug), ...packageData.content.map((item) => item.slug)]);
+    const missingRelationContent = Array.from(new Set(relationContentSlugs.filter((slug) => !availableRelationContentSlugs.has(slug))));
+    if (missingRelationContent.length) throw new Error(`Existem ${missingRelationContent.length} conteúdo(s) de relação editorial ausente(s) nesta publicação.`);
     if (packageData.content.length) await tx.insert(contentItems).values(packageData.content.map((item) => ({ ...item, publicationId, authorUserId, status: "draft" as const, scheduledFor: null, publishedAt: null })));
     if (packageData.templates.length) await tx.insert(contentTemplates).values(packageData.templates.map((template) => ({ ...template, publicationId, createdByUserId: authorUserId })));
     if (packageData.tags.length) await tx.insert(contentTags).values(packageData.tags.map((tag) => ({ publicationId, name: tag.name.trim().replace(/\s+/g, " "), slug: tagSlug(tag.name), group: tag.group.trim().replace(/\s+/g, " ") })));
@@ -1927,8 +2007,48 @@ export async function importPublicationEditorialPackage(publicationId: number, a
       const importedItems = paths.flatMap((path) => path.items.map((item, index) => ({ learningPathId: pathIdBySlug.get(path.slug)!, contentItemId: contentIdBySlug.get(item.contentSlug)!, sortOrder: (index + 1) * 10, note: item.note })));
       if (importedItems.length) await tx.insert(learningPathItems).values(importedItems);
     }
+    const currentNavigationKeys = new Set(currentNavigation.map((item) => item.key));
+    const importedNavigation = navigation.filter((item) => !currentNavigationKeys.has(item.key));
+    importedNavigationCount = importedNavigation.length;
+    if (importedNavigation.length) {
+      const lastSortOrder = currentNavigation.reduce((highest, item) => Math.max(highest, item.sortOrder), 0);
+      const orderedNavigation = [...importedNavigation].sort((left, right) => left.sortOrder - right.sortOrder);
+      await tx.insert(siteNavigationItems).values(orderedNavigation.map((item, index) => ({
+        publicationId,
+        key: item.key,
+        label: item.label,
+        href: item.href,
+        targetType: item.targetType,
+        status: "draft" as const,
+        visible: false,
+        sortOrder: lastSortOrder + (index + 1) * 10,
+      })));
+    }
+    if (flattenedRelations.length) {
+      const resolvedContent = await tx.select({ id: contentItems.id, slug: contentItems.slug }).from(contentItems).where(and(eq(contentItems.publicationId, publicationId), inArray(contentItems.slug, relationContentSlugs)));
+      const contentIdBySlug = new Map(resolvedContent.map((item) => [item.slug, item.id]));
+      const sourceContentIds = Array.from(new Set(flattenedRelations.map((relation) => contentIdBySlug.get(relation.sourceContentSlug)!)));
+      const existingRelations = await tx.select({ sourceContentId: contentRelations.sourceContentId, targetContentId: contentRelations.targetContentId, relationType: contentRelations.relationType }).from(contentRelations).where(inArray(contentRelations.sourceContentId, sourceContentIds));
+      const existingRelationKeys = new Set(existingRelations.map((relation) => `${relation.sourceContentId}\u0000${relation.targetContentId}\u0000${relation.relationType}`));
+      const importedRelations = flattenedRelations.flatMap((relation) => {
+        const sourceContentId = contentIdBySlug.get(relation.sourceContentSlug)!;
+        const targetContentId = contentIdBySlug.get(relation.targetContentSlug)!;
+        const key = `${sourceContentId}\u0000${targetContentId}\u0000${relation.relationType}`;
+        return existingRelationKeys.has(key) ? [] : [{ sourceContentId, targetContentId, relationType: relation.relationType, sortOrder: relation.sortOrder }];
+      });
+      importedRelationCount = importedRelations.length;
+      if (importedRelations.length) await tx.insert(contentRelations).values(importedRelations);
+    }
   });
-  return { importedCount: packageData.content.length, importedTemplateCount: packageData.templates.length, importedTagCount: packageData.tags.length, importedPathCount: (packageData.paths ?? []).length, status: "draft" as const };
+  return {
+    importedCount: packageData.content.length,
+    importedTemplateCount: packageData.templates.length,
+    importedTagCount: packageData.tags.length,
+    importedPathCount: paths.length,
+    importedNavigationCount,
+    importedRelationCount,
+    status: "draft" as const,
+  };
 }
 
 export async function getPublicationAuthor(publicationId: number, userId: number) {
@@ -2662,7 +2782,7 @@ export async function listPublicationNavigationItems(publicationId: number, incl
   return db.select().from(siteNavigationItems).where(criteria).orderBy(asc(siteNavigationItems.sortOrder));
 }
 
-export async function updatePublicationNavigationItems(publicationId: number, input: Array<{ key: NavigationItemKey; status: "draft" | "published"; sortOrder: number }>) {
+export async function updatePublicationNavigationItems(publicationId: number, input: Array<{ key: string; status: "draft" | "published"; sortOrder: number }>) {
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível no momento.");
   await listPublicationNavigationItems(publicationId, true);

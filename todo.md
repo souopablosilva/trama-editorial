@@ -162,11 +162,11 @@
 - [x] Permitir editar e arquivar rascunhos de campanha sem afetar filas ou campanhas de outra publicação.
 - [ ] Adicionar webhooks, chaves de integração e log operacional por publicação.
 - [x] Criar chaves de integração revogáveis, armazenadas como hash e isoladas pela publicação.
-- [ ] Adicionar importação e exportação editorial portável por publicação.
+- [x] Adicionar importação e exportação editorial portável por publicação.
 - [x] Criar prévia e importação validada do pacote editorial no escopo de uma publicação.
 - [x] Permitir importar templates inéditos do pacote editorial sem sobrescrever templates da publicação atual.
 - [x] Permitir importar tags inéditas do pacote editorial sem sobrescrever a taxonomia da publicação atual.
-- [ ] Permitir importar itens de navegação inéditos do pacote editorial sem sobrescrever o menu da publicação atual.
+- [x] Permitir importar itens de navegação inéditos do pacote editorial sem sobrescrever o menu da publicação atual.
 - [x] Permitir importar trilhas inéditas do pacote editorial como rascunho, associando somente conteúdos da publicação atual.
 - [x] Recusar atomicamente o pacote de trilhas quando qualquer contentSlug não existir na publicação de destino.
 - [x] Redesenhar o shell administrativo contextual do Trama com navegação lateral, visão operacional e identidade visual própria.
@@ -192,7 +192,7 @@
 - [ ] Comunicar novas atualizações somente após incrementos completos, validados e checkpointados.
 - [x] Validar a responsividade da estrutura do painel nas telas administrativas em dispositivos móveis.
 - [x] Integrar a agenda editorial ao shell lateral do Trama, preservando a visualização contextual de tarefas programadas.
-- [ ] Permitir importar relações editoriais inéditas, resolvendo origem e destino somente por slug no blog de destino.
+- [x] Permitir importar relações editoriais inéditas, resolvendo origem e destino somente por slug no blog de destino.
 - [x] Criar exportação JSON do acervo editorial e configurações não sensíveis no escopo de uma publicação.
 - [ ] Adicionar analytics de ação, funil editorial e relatório por conteúdo, trilha e campanha.
 - [x] Agregar leituras e ações de conteúdos pertencentes a cada trilha no escopo da publicação.
