@@ -1,19 +1,21 @@
-# Integração Resend e segurança dos e-mails transacionais
+# Entrega de e-mails e proteção dos formulários públicos
 
 **Autor:** Manus AI
 **Atualizado em:** 24 de setembro de 2026
 
-## Estado da implementação
+## Estado atual
 
-O Trama Editorial usa o SDK oficial `resend` para quatro disparos transacionais: convite de conta, verificação de e-mail, recuperação de senha e reenvio da verificação. A aplicação lê `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, `RESEND_TEST_MODE`, `RESEND_TEST_RECIPIENT_EMAIL` e `APP_URL` exclusivamente no servidor.
+O Trama Editorial usa o SDK oficial `resend` para convites de conta, verificação de e-mail e recuperação de senha. O reenvio de verificação reutiliza o mesmo fluxo. Cada mensagem possui uma chave de idempotência ligada ao registro que a originou. Os tokens são aleatórios, armazenados somente como hash, expiram e são consumidos uma única vez. Os links usam `APP_URL`, sem confiar no cabeçalho `Host` enviado pelo cliente.
 
-Cada mensagem recebe uma chave de idempotência associada ao registro que a originou. Tokens são aleatórios, armazenados somente como hash, vinculados a uma pessoa, têm expiração e são consumidos uma única vez. Os links são construídos a partir de `APP_URL`, e não do cabeçalho `Host` enviado pelo cliente.
+O sistema também possui o endpoint `POST /api/webhooks/resend`. Ele recebe o corpo bruto, verifica os cabeçalhos `svix-id`, `svix-timestamp` e `svix-signature` com `RESEND_WEBHOOK_SECRET` e só então persiste o evento. O identificador do webhook é único no banco, portanto novas tentativas da Resend não duplicam o registro. Eventos `delivered`, `bounced`, `complained`, `failed` e `suppressed` aparecem na área **Saúde dos e-mails** do painel da plataforma.[2] [3]
 
-O repositório está preparado para receber as variáveis no ambiente Railway, mas não comprova que elas tenham sido preenchidas no serviço implantado. A credencial disponível nesta sessão da Resend é restrita a envio. Essa restrição reduz o impacto do vazamento da chave, mas também impede consultar domínios, logs, métricas, webhooks e e-mails enviados. Portanto, o envio real para pessoas e a verificação de um domínio próprio ainda precisam de validação operacional no ambiente implantado.
+Bounces permanentes, complaints e supressões alimentam uma lista global de bloqueio. Bounces transitórios são registrados, mas não bloqueiam o endereço. Antes de chamar a Resend, todo envio transacional consulta a lista. Assinantes de newsletter afetados passam ao estado `suppressed`, deixam de entrar em novas filas e não são reativados automaticamente quando a Resend remove uma supressão. Depois da remoção técnica, uma nova inscrição explícita pode reativar o assinante, pois ela constitui um novo consentimento.
+
+O cadastro aberto e a recuperação de senha aceitam Cloudflare Turnstile. O widget só aparece quando `TURNSTILE_SITE_KEY` e `TURNSTILE_SECRET_KEY` estão presentes. O servidor envia o token ao endpoint Siteverify, valida a ação esperada e, quando configurado, exige `TURNSTILE_EXPECTED_HOSTNAME`. Sem as duas chaves, o recurso permanece desligado para não impedir o desenvolvimento local.
 
 ## Proteção contra email pumping
 
-As rotas que podem gerar e-mails usam quotas persistentes em janelas fixas. Os identificadores de destinatário e endereço IP são armazenados como HMAC; o banco não recebe o e-mail nem o IP em texto puro na tabela de quotas.
+As rotas que podem gerar e-mails usam quotas persistentes em janelas fixas. Os identificadores de destinatário e endereço IP são armazenados como HMAC; o banco não recebe esses valores em texto puro na tabela de quotas.
 
 | Fluxo | Destinatário | IP | Teto global |
 | --- | ---: | ---: | ---: |
@@ -22,23 +24,29 @@ As rotas que podem gerar e-mails usam quotas persistentes em janelas fixas. Os i
 | Reenvio de verificação | 1 por 15 minutos e 5 por dia | 10 por hora | 100 por hora |
 | Convite de conta | 3 por hora e 10 por dia | 20 por hora | 100 por hora |
 
-A recuperação de senha continua respondendo de forma genérica quando a conta não existe ou quando a quota foi atingida. Isso evita revelar quais e-mails possuem cadastro. Cadastro e convites retornam erro de excesso de solicitações antes de criar registros ou chamar a Resend. O reenvio de verificação é autenticado e retorna um estado limitado sem gerar um token novo.
+A recuperação de senha continua respondendo de forma genérica quando a conta não existe ou quando a quota foi atingida. Em produção, a resposta respeita um piso uniforme de duração para reduzir enumeração por diferença de tempo. O servidor também envia `Referrer-Policy: no-referrer`, evitando que tokens presentes nas URLs sejam encaminhados a outros sites pelo navegador. Essas medidas seguem as recomendações da OWASP para recuperação de senha.[1]
 
-Em produção, a resposta da solicitação de recuperação respeita um piso uniforme de duração para reduzir enumeração por diferença de tempo. O servidor também envia `Referrer-Policy: no-referrer`, evitando que tokens presentes nas URLs de verificação, convite ou recuperação sejam encaminhados a outros sites pelo navegador.
+O Turnstile complementa as quotas nos dois formulários públicos com maior risco de automação. A validação acontece exclusivamente no servidor e precede o consumo da quota do destinatário, impedindo que desafios inválidos esgotem o limite de uma terceira pessoa. O token tem ação vinculada ao formulário, expira rapidamente e só pode ser validado uma vez, conforme o contrato do Cloudflare Turnstile.[4]
 
-A Resend aplica um limite técnico de requisições por segundo, mas esse limite protege a API do provedor e não substitui controles por conta, destinatário e IP na aplicação.[2] A OWASP recomenda resposta uniforme, tokens aleatórios e de uso único, expiração e proteção contra solicitações automatizadas excessivas por conta, CAPTCHA ou controles equivalentes.[1]
+## Configuração local
 
-## Riscos residuais antes do lançamento público
+O arquivo `local.env.example` traz o modo de teste da Resend e o par oficial de chaves Turnstile que sempre aprova em `localhost`. Esse par não deve ser usado em produção.[5] Para enviar pela Resend sem domínio próprio, `RESEND_TEST_MODE=true` mantém `onboarding@resend.dev` como remetente e permite apenas o endereço definido em `RESEND_TEST_RECIPIENT_EMAIL`.[6]
 
-A proteção atual contém repetição contra uma pessoa, abuso por um mesmo IP e custo global inesperado. Ela não bloqueia integralmente uma rede distribuída que use muitos IPs e muitos destinatários. Antes de abrir cadastro ao público, o próximo reforço recomendado é adicionar um desafio adaptativo, como Turnstile, ao cadastro e à recuperação de senha, além de limitação na borda do hosting.
+`RESEND_WEBHOOK_SECRET` é diferente da chave de envio. Ele é fornecido quando um endpoint de webhook é criado na Resend. A Resend não consegue chamar `localhost` diretamente. O teste automatizado cobre assinatura, normalização e persistência; um teste ponta a ponta do webhook exige uma URL HTTPS acessível ou um encaminhador de desenvolvimento.
 
-A observabilidade também está incompleta. O produto deve receber webhooks assinados da Resend para registrar `delivered`, `bounced`, `complained` e `failed`, monitorar reputação e suprimir automaticamente endereços problemáticos. A chave de envio da aplicação deve permanecer separada de uma credencial administrativa usada apenas para configurar domínio e webhooks.
+Os eventos de entrega permanecem por 90 dias. O executor periódico remove registros mais antigos junto com os buckets expirados de quota. Supressões ativas não seguem essa retenção, pois precisam permanecer disponíveis para impedir novos envios.
 
-## Validação operacional necessária
+## O que ainda depende de validação externa
 
-Para declarar a integração como pronta em produção, é necessário confirmar no ambiente implantado que `APP_URL` usa HTTPS, que o domínio remetente está verificado, que `RESEND_TEST_MODE` está desativado, que `RESEND_FROM_EMAIL` pertence ao domínio verificado e que um cadastro controlado produz uma entrega real. Depois do teste, deve-se conferir o evento de entrega na Resend e validar que respostas de bounce ou complaint chegam ao webhook do Trama.
+O código está pronto, mas o projeto continua sendo testado apenas localmente. Ainda é necessário executar os fluxos completos com a credencial Resend, conferir a entrega ao destinatário de teste e apontar um webhook da Resend para uma URL acessível. Um domínio remetente próprio, DNS, webhooks públicos e chaves Turnstile reais só serão necessários na preparação do ambiente publicado.
+
+Antes do lançamento público, também será necessário aplicar limitação na borda do hosting. As quotas e o Turnstile reduzem o abuso na aplicação, mas uma camada de borda continua útil contra redes distribuídas e excesso de conexões antes que a requisição alcance o Node.js.
 
 ## References
 
 [1]: https://cheatsheetseries.owasp.org/cheatsheets/Forgot_Password_Cheat_Sheet.html "OWASP Forgot Password Cheat Sheet"
-[2]: https://resend.com/docs/knowledge-base/account-quotas-and-limits "Resend account quotas and limits"
+[2]: https://resend.com/docs/webhooks/verify-webhooks-requests "Resend: Verify Webhook Requests"
+[3]: https://resend.com/docs/webhooks/event-types "Resend: Webhook Event Types"
+[4]: https://developers.cloudflare.com/turnstile/get-started/server-side-validation/ "Cloudflare Turnstile: Server-side validation"
+[5]: https://developers.cloudflare.com/turnstile/troubleshooting/testing/ "Cloudflare Turnstile: Testing"
+[6]: https://resend.com/docs/knowledge-base/what-email-addresses-to-use-for-testing "Resend: What email addresses to use for testing"

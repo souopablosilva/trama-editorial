@@ -7,13 +7,14 @@ const state = vi.hoisted(() => ({
   auth: { loading: false, isAuthenticated: true, user: { role: "admin" } as { role: string } | null },
   accounts: { data: [{ account: { id: 1, slug: "pablo-silva", name: "Pablo Silva", status: "active" }, license: { plan: "studio", status: "trial", publicationLimit: 10 }, owner: { name: "Pablo Silva" }, publicationCount: 2, memberCount: 3 }, { account: { id: 2, slug: "cafe-editorial", name: "Café Editorial", status: "suspended" }, license: { plan: "starter", status: "suspended", publicationLimit: 1 }, owner: { name: "Sofia Costa", email: "sofia@cafe.example" }, publicationCount: 1, memberCount: 1 }], isLoading: false },
   audit: { data: [{ event: { id: 8, action: "license.update", summary: "Licença atualizada.", createdAt: new Date("2030-01-02T12:00:00.000Z") }, account: { id: 1, name: "Pablo Silva", slug: "pablo-silva" }, actor: { id: 7, name: "Pablo Silva", email: "pablo@example.com" } }], isLoading: false },
+  emailDelivery: { data: { eventCounts: [{ eventType: "email.delivered", total: 3 }, { eventType: "email.bounced", total: 1 }], activeSuppressionTotal: 1, suppressions: [{ id: 1, email: "bounce@example.com" }], events: [{ id: 4, eventType: "email.bounced", recipientEmail: "bounce@example.com", category: "password-reset", detail: "Mailbox unavailable", occurredAt: new Date("2030-01-03T12:00:00.000Z") }] }, isLoading: false },
   create: vi.fn(),
   invalidate: vi.fn(),
 }));
 
 vi.mock("@/_core/hooks/useAuth", () => ({ useAuth: () => state.auth }));
 vi.mock("@/const", () => ({ startLogin: vi.fn() }));
-vi.mock("@/lib/trpc", () => ({ trpc: { useUtils: () => ({ platform: { accounts: { invalidate: state.invalidate } } }), platform: { accounts: { useQuery: () => state.accounts }, auditEvents: { useQuery: () => state.audit } }, accounts: { create: { useMutation: () => ({ mutate: state.create, isPending: false }) } } } }));
+vi.mock("@/lib/trpc", () => ({ trpc: { useUtils: () => ({ platform: { accounts: { invalidate: state.invalidate } } }), platform: { accounts: { useQuery: () => state.accounts }, auditEvents: { useQuery: () => state.audit }, emailDelivery: { useQuery: () => state.emailDelivery } }, accounts: { create: { useMutation: () => ({ mutate: state.create, isPending: false }) } } } }));
 
 import PlatformOperations from "./PlatformOperations";
 
@@ -75,5 +76,12 @@ describe("PlatformOperations", () => {
     expect(screen.getAllByText("Pablo Silva").length).toBeGreaterThan(1);
     await user.click(screen.getAllByRole("button", { name: "Pablo Silva" }).at(-1)!);
     expect(window.location.pathname).toBe("/admin/contas/pablo-silva");
+  });
+
+  it("mostra entregas, problemas e supressões recebidos da Resend", () => {
+    render(<PlatformOperations />);
+    expect(screen.getByRole("heading", { name: /saúde dos e-mails/i })).toBeInTheDocument();
+    expect(screen.getByText("email.bounced")).toBeInTheDocument();
+    expect(screen.getByText(/bounce@example.com/)).toBeInTheDocument();
   });
 });

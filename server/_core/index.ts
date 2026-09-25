@@ -10,6 +10,7 @@ import { createContext } from "./context";
 import { serveStatic, setupVite } from "./vite";
 import { ENV } from "./env";
 import { hashPassword } from "../localAuth";
+import { resendWebhookHandler } from "../resendWebhook";
 
 function isPortAvailable(port: number): Promise<boolean> {
   return new Promise(resolve => {
@@ -46,6 +47,12 @@ async function bootstrapLocalSuperAdmin() {
   });
 }
 
+function warnIncompleteSecurityConfiguration() {
+  if (Boolean(ENV.turnstileSiteKey) !== Boolean(ENV.turnstileSecretKey)) {
+    console.warn("[security] TURNSTILE_SITE_KEY e TURNSTILE_SECRET_KEY devem ser configuradas juntas; o desafio público permanecerá indisponível.");
+  }
+}
+
 function escapeXml(value: string | null | undefined) {
   return (value ?? "").replace(/[<>&'\"]/g, character => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", "'": "&apos;", "\"": "&quot;" })[character] ?? character);
 }
@@ -56,6 +63,7 @@ function originForRequest(req: express.Request) {
 }
 
 async function startServer() {
+  warnIncompleteSecurityConfiguration();
   try {
     await bootstrapManagedPublications();
     await bootstrapLocalSuperAdmin();
@@ -69,6 +77,7 @@ async function startServer() {
     next();
   });
   const server = createServer(app);
+  app.post("/api/webhooks/resend", express.raw({ type: "application/json", limit: "256kb" }), resendWebhookHandler);
   // Configure body parser with larger size limit for file uploads
   app.use(express.json({ limit: "50mb" }));
   app.use(express.urlencoded({ limit: "50mb", extended: true }));

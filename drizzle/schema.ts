@@ -104,6 +104,32 @@ export const emailRateLimitBuckets = mysqlTable("emailRateLimitBuckets", {
   index("email_rate_limit_expires_idx").on(table.expiresAt),
 ]);
 
+/** Delivery events verified from the Resend webhook. The provider event id makes retries idempotent. */
+export const emailDeliveryEvents = mysqlTable("emailDeliveryEvents", {
+  id: int("id").autoincrement().primaryKey(),
+  webhookEventId: varchar("webhookEventId", { length: 160 }).notNull().unique(),
+  eventType: varchar("eventType", { length: 80 }).notNull(),
+  providerEmailId: varchar("providerEmailId", { length: 160 }),
+  recipientEmail: varchar("recipientEmail", { length: 320 }),
+  category: varchar("category", { length: 100 }),
+  detail: varchar("detail", { length: 500 }),
+  occurredAt: timestamp("occurredAt").notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, (table) => [index("email_delivery_events_type_occurred_idx").on(table.eventType, table.occurredAt), index("email_delivery_events_recipient_occurred_idx").on(table.recipientEmail, table.occurredAt)]);
+
+/** Global do-not-send registry synchronized from Resend bounce, complaint and suppression events. */
+export const emailSuppressions = mysqlTable("emailSuppressions", {
+  id: int("id").autoincrement().primaryKey(),
+  email: varchar("email", { length: 320 }).notNull().unique(),
+  reason: mysqlEnum("reason", ["bounce", "complaint", "suppressed", "manual"]).notNull(),
+  sourceId: varchar("sourceId", { length: 160 }),
+  active: boolean("active").default(true).notNull(),
+  suppressedAt: timestamp("suppressedAt").notNull(),
+  releasedAt: timestamp("releasedAt"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, (table) => [index("email_suppressions_active_updated_idx").on(table.active, table.updatedAt)]);
+
 /** One administrative license per account. Payment providers can update it later without changing editorial ownership. */
 export const accountLicenses = mysqlTable("accountLicenses", {
   id: int("id").autoincrement().primaryKey(),
@@ -186,7 +212,7 @@ export const newsletterSubscribers = mysqlTable("newsletterSubscribers", {
   publicationId: int("publicationId").notNull(),
   email: varchar("email", { length: 320 }).notNull(),
   source: varchar("source", { length: 100 }).default("homepage").notNull(),
-  status: mysqlEnum("status", ["active", "unsubscribed"]).default("active").notNull(),
+  status: mysqlEnum("status", ["active", "unsubscribed", "suppressed"]).default("active").notNull(),
   consentedAt: timestamp("consentedAt"),
   consentSource: varchar("consentSource", { length: 100 }),
   createdAt: timestamp("createdAt").defaultNow().notNull(),

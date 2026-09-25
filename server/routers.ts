@@ -73,6 +73,7 @@ import {
   exportPublicationEditorialData,
   getPublicationHealthSummary,
   getPlatformOperationsSnapshot,
+  getPlatformEmailDeliverySnapshot,
   getReaderNewsletterPreferences,
   listPublicationTemplates,
   restoreContentRevision,
@@ -155,6 +156,7 @@ import { sendAccountInvitationEmail, sendEmailVerificationEmail, sendPasswordRes
 import { consumeTransactionalEmailQuota, getRequestIp, type TransactionalEmailAction } from "./emailAbuseProtection";
 import { assertVerifiedForPublishing, getPublicationPlanAccess, requireAccountCapability, requirePublicationCapability } from "./planAccess";
 import { storagePut } from "./storage";
+import { verifyTurnstileRequest } from "./turnstile";
 
 const emailSchema = z.string().trim().toLowerCase().email("Informe um e-mail válido.");
 const publicationSlugSchema = z.string().trim().min(1).max(120);
@@ -168,6 +170,7 @@ const audienceSegmentSchema = z.object({
   description: z.string().trim().max(2000).optional(),
 });
 const passwordSchema = z.string().min(12, "A senha precisa ter ao menos 12 caracteres.").max(256);
+const challengeTokenSchema = z.string().trim().min(1).max(2048).optional();
 const appLanguageSchema = z.enum(["pt-BR", "en-US"]).default("en-US");
 const sessionDurationMs = 14 * 24 * 60 * 60 * 1000;
 
@@ -428,9 +431,12 @@ export const appRouter = router({
       accountName: z.string().trim().min(2).max(160),
       accountSlug: accountSlugSchema,
       language: appLanguageSchema,
+      challengeToken: challengeTokenSchema,
     })).mutation(async ({ ctx, input }) => {
+      await verifyTurnstileRequest(ctx.req, input.challengeToken, "signup");
       if (!await canDispatchTransactionalEmail(ctx.req, "signup", input.email)) tooManyEmailRequests();
-      const created = await createFreeAccountSignup({ ...input, passwordHash: await hashPassword(input.password) });
+      const { challengeToken: _challengeToken, ...signupInput } = input;
+      const created = await createFreeAccountSignup({ ...signupInput, passwordHash: await hashPassword(input.password) });
       let verificationDelivery: { status: string } = { status: "failed" };
       try {
         verificationDelivery = await deliverEmailVerification({ verification: created.verification, token: created.token, recipientEmail: created.user.email!, language: input.language });
@@ -469,9 +475,10 @@ export const appRouter = router({
       const delivery = await deliverEmailVerification({ verification: created.verification, token: created.token, recipientEmail: created.user.email!, language: input.language });
       return { accepted: true, status: delivery.status } as const;
     }),
-    requestPasswordReset: publicProcedure.input(z.object({ email: emailSchema, language: appLanguageSchema })).mutation(async ({ ctx, input }) => {
+    requestPasswordReset: publicProcedure.input(z.object({ email: emailSchema, language: appLanguageSchema, challengeToken: challengeTokenSchema })).mutation(async ({ ctx, input }) => {
       const startedAt = Date.now();
       try {
+        await verifyTurnstileRequest(ctx.req, input.challengeToken, "password-reset");
         if (!await canDispatchTransactionalEmail(ctx.req, "password-reset", input.email)) return { accepted: true } as const;
         const created = await createPasswordResetToken(input.email, input.language);
         if (!created) return { accepted: true } as const;
@@ -522,6 +529,9 @@ export const appRouter = router({
   platform: router({
     accounts: adminProcedure.query(() => listPlatformAccounts()),
     auditEvents: adminProcedure.query(() => listPlatformAccountAuditEvents(40)),
+    emailDelivery: adminProcedure
+      .input(z.object({ days: z.union([z.literal(7), z.literal(30), z.literal(90)]).default(30) }).optional())
+      .query(({ input }) => getPlatformEmailDeliverySnapshot(input?.days ?? 30)),
     operationsSnapshot: adminProcedure
       .input(z.object({ days: z.union([z.literal(7), z.literal(30), z.literal(90)]).default(30) }).optional())
       .query(({ input }) => getPlatformOperationsSnapshot(input?.days ?? 30)),
@@ -610,6 +620,7 @@ export const appRouter = router({
         const publication = await getPublicationBySlug(input.publicationSlug);
         if (!publication) throw new Error("Publicação não encontrada.");
         const subscription = await createNewsletterSubscriber(publication.id, { email: input.email, source: input.source, consentSource: input.source });
+        if (subscription.status === "suppressed" || !subscription.subscriberId) return { status: "suppressed" as const };
         await replacePublicationNewsletterSubscriberPreferences(publication.id, subscription.subscriberId, input.interests.map((topic) => ({ topic, frequency: input.frequency })));
         return { status: subscription.status };
       }),

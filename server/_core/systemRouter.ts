@@ -1,8 +1,12 @@
 import { z } from "zod";
 import { notifyOwner } from "./notification";
 import { adminProcedure, publicProcedure, router } from "./trpc";
+import { ENV } from "./env";
 
 export const systemRouter = router({
+  publicConfiguration: publicProcedure.query(() => ({
+    turnstileSiteKey: ENV.turnstileSiteKey && ENV.turnstileSecretKey ? ENV.turnstileSiteKey : null,
+  })),
   health: publicProcedure
     .input(
       z.object({

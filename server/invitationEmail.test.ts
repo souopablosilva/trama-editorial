@@ -2,7 +2,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ENV } from "./_core/env";
 
 const send = vi.fn();
+const dbMocks = vi.hoisted(() => ({ isEmailSuppressed: vi.fn() }));
 vi.mock("resend", () => ({ Resend: vi.fn(() => ({ emails: { send } })) }));
+vi.mock("./db", () => dbMocks);
 
 import { sendAccountInvitationEmail, sendEmailVerificationEmail, sendPasswordResetEmail } from "./invitationEmail";
 
@@ -14,6 +16,7 @@ describe("entrega de convite pela Resend", () => {
     ENV.resendTestMode = true;
     ENV.resendTestRecipientEmail = "dona@resend.test";
     ENV.resendFromEmail = "Trama <convites@trama.example>";
+    dbMocks.isEmailSuppressed.mockResolvedValue(false);
   });
 
   it("recusa entrega de teste para endereço diferente da conta Resend", async () => {
@@ -51,5 +54,11 @@ describe("entrega de convite pela Resend", () => {
 
     expect(result).toEqual({ status: "sent", id: "email_verify_31" });
     expect(send).toHaveBeenCalledWith(expect.objectContaining({ subject: "Confirme seu e-mail · Trama Editorial", headers: { "Idempotency-Key": "email-verification/31" }, text: expect.stringContaining("https://trama.example/verify-email?token=verify-token") }));
+  });
+
+  it("não chama a Resend quando o destinatário está suprimido", async () => {
+    dbMocks.isEmailSuppressed.mockResolvedValue(true);
+    await expect(sendPasswordResetEmail({ resetId: 19, token: "reset-token", recipientEmail: "dona@resend.test", expiresAt: new Date("2030-01-01T12:00:00Z"), language: "pt-BR" })).resolves.toEqual({ status: "suppressed" });
+    expect(send).not.toHaveBeenCalled();
   });
 });

@@ -1,5 +1,6 @@
 import { Resend } from "resend";
 import { ENV } from "./_core/env";
+import { isEmailSuppressed } from "./db";
 
 type EmailLanguage = "pt-BR" | "en-US";
 
@@ -13,7 +14,16 @@ export type InvitationDelivery =
   | { status: "sent"; id: string }
   | { status: "not_configured" }
   | { status: "test_recipient_required" }
+  | { status: "suppressed" }
   | { status: "failed"; message: string };
+
+async function prepareDelivery(recipientEmail: string): Promise<{ status: "ready"; from: string } | Exclude<InvitationDelivery, { status: "sent" } | { status: "failed" }>> {
+  const from = ENV.resendTestMode ? "onboarding@resend.dev" : ENV.resendFromEmail;
+  if (!ENV.resendApiKey || !from || !ENV.appUrl) return { status: "not_configured" };
+  if (ENV.resendTestMode && normalizeEmail(recipientEmail) !== ENV.resendTestRecipientEmail) return { status: "test_recipient_required" };
+  if (await isEmailSuppressed(recipientEmail)) return { status: "suppressed" };
+  return { status: "ready", from };
+}
 
 export async function sendAccountInvitationEmail(input: {
   invitationId: number;
@@ -22,16 +32,15 @@ export async function sendAccountInvitationEmail(input: {
   accountName: string;
   expiresAt: Date;
 }): Promise<InvitationDelivery> {
-  const from = ENV.resendTestMode ? "onboarding@resend.dev" : ENV.resendFromEmail;
-  if (!ENV.resendApiKey || !from || !ENV.appUrl) return { status: "not_configured" };
-  if (ENV.resendTestMode && normalizeEmail(input.recipientEmail) !== ENV.resendTestRecipientEmail) return { status: "test_recipient_required" };
+  const delivery = await prepareDelivery(input.recipientEmail);
+  if (delivery.status !== "ready") return delivery;
 
   const acceptUrl = new URL("/accept-invitation", ENV.appUrl);
   acceptUrl.searchParams.set("token", input.token);
   const accountName = escapeHtml(input.accountName);
   const expiresAt = new Intl.DateTimeFormat("pt-BR", { dateStyle: "long", timeStyle: "short", timeZone: "UTC" }).format(input.expiresAt);
   const result = await new Resend(ENV.resendApiKey).emails.send({
-    from,
+    from: delivery.from,
     to: input.recipientEmail,
     subject: `Convite para ${input.accountName} no Trama Editorial`,
     html: `<main style="font-family:Arial,sans-serif;color:#152133;max-width:560px;margin:0 auto"><p style="font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:#277E76">Trama Editorial</p><h1>Você foi convidada para ${accountName}.</h1><p>Defina sua senha para acessar a operação editorial da conta. Este convite é pessoal, de uso único e expira em ${escapeHtml(expiresAt)} UTC.</p><p><a href="${escapeHtml(acceptUrl.toString())}" style="display:inline-block;background:#277E76;color:#fff;padding:14px 20px;border-radius:8px;text-decoration:none;font-weight:700">Aceitar convite</a></p><p>Se você não reconhece este convite, pode ignorar esta mensagem.</p></main>`,
@@ -51,9 +60,8 @@ export async function sendPasswordResetEmail(input: {
   expiresAt: Date;
   language: EmailLanguage;
 }): Promise<InvitationDelivery> {
-  const from = ENV.resendTestMode ? "onboarding@resend.dev" : ENV.resendFromEmail;
-  if (!ENV.resendApiKey || !from || !ENV.appUrl) return { status: "not_configured" };
-  if (ENV.resendTestMode && normalizeEmail(input.recipientEmail) !== ENV.resendTestRecipientEmail) return { status: "test_recipient_required" };
+  const delivery = await prepareDelivery(input.recipientEmail);
+  if (delivery.status !== "ready") return delivery;
 
   const isPortuguese = input.language === "pt-BR";
   const resetUrl = new URL("/reset-password", ENV.appUrl);
@@ -77,7 +85,7 @@ export async function sendPasswordResetEmail(input: {
         text: `Reset your Trama Editorial password at ${resetUrl}. This link expires on ${expiresAt} UTC.`,
       };
   const result = await new Resend(ENV.resendApiKey).emails.send({
-    from,
+    from: delivery.from,
     to: input.recipientEmail,
     subject: content.subject,
     html: `<main style="font-family:Arial,sans-serif;color:#152133;max-width:560px;margin:0 auto"><p style="font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:#277E76">Trama Editorial</p><h1>${content.heading}</h1><p>${content.body}</p><p><a href="${escapeHtml(resetUrl.toString())}" style="display:inline-block;background:#277E76;color:#fff;padding:14px 20px;border-radius:8px;text-decoration:none;font-weight:700">${content.action}</a></p><p>${content.ignore}</p></main>`,
@@ -97,9 +105,8 @@ export async function sendEmailVerificationEmail(input: {
   expiresAt: Date;
   language: EmailLanguage;
 }): Promise<InvitationDelivery> {
-  const from = ENV.resendTestMode ? "onboarding@resend.dev" : ENV.resendFromEmail;
-  if (!ENV.resendApiKey || !from || !ENV.appUrl) return { status: "not_configured" };
-  if (ENV.resendTestMode && normalizeEmail(input.recipientEmail) !== ENV.resendTestRecipientEmail) return { status: "test_recipient_required" };
+  const delivery = await prepareDelivery(input.recipientEmail);
+  if (delivery.status !== "ready") return delivery;
 
   const isPortuguese = input.language === "pt-BR";
   const verifyUrl = new URL("/verify-email", ENV.appUrl);
@@ -123,7 +130,7 @@ export async function sendEmailVerificationEmail(input: {
         text: `Verify your Trama Editorial email at ${verifyUrl}. This link expires on ${expiresAt} UTC.`,
       };
   const result = await new Resend(ENV.resendApiKey).emails.send({
-    from,
+    from: delivery.from,
     to: input.recipientEmail,
     subject: content.subject,
     html: `<main style="font-family:Arial,sans-serif;color:#152133;max-width:560px;margin:0 auto"><p style="font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:#277E76">Trama Editorial</p><h1>${content.heading}</h1><p>${content.body}</p><p><a href="${escapeHtml(verifyUrl.toString())}" style="display:inline-block;background:#277E76;color:#fff;padding:14px 20px;border-radius:8px;text-decoration:none;font-weight:700">${content.action}</a></p><p>${content.ignore}</p></main>`,

@@ -18,7 +18,9 @@ import {
   accounts,
   editorialNotes,
   editorialReviews,
+  emailDeliveryEvents,
   emailRateLimitBuckets,
+  emailSuppressions,
   emailVerificationTokens,
   ContentItem,
   InsertUser,
@@ -120,6 +122,93 @@ export async function deleteExpiredEmailRateLimitBuckets(now = new Date()) {
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível no momento.");
   const result = await db.delete(emailRateLimitBuckets).where(lte(emailRateLimitBuckets.expiresAt, now));
+  const packet = Array.isArray(result) ? result[0] : result;
+  return Number((packet as { affectedRows?: number }).affectedRows ?? 0);
+}
+
+export type EmailSuppressionReason = "bounce" | "complaint" | "suppressed" | "manual";
+
+const normalizeStoredEmail = (email: string) => email.trim().toLowerCase();
+
+export async function isEmailSuppressed(email: string) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const suppression = await db.select({ id: emailSuppressions.id })
+    .from(emailSuppressions)
+    .where(and(eq(emailSuppressions.email, normalizeStoredEmail(email)), eq(emailSuppressions.active, true)))
+    .limit(1);
+  return Boolean(suppression[0]);
+}
+
+export async function recordResendWebhookEvent(input: {
+  webhookEventId: string;
+  eventType: string;
+  providerEmailId?: string | null;
+  recipientEmail?: string | null;
+  category?: string | null;
+  detail?: string | null;
+  occurredAt: Date;
+  suppression?: { email: string; active: boolean; reason: EmailSuppressionReason; sourceId?: string | null };
+}) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  await db.transaction(async tx => {
+    const existingEvent = await tx.select({ id: emailDeliveryEvents.id }).from(emailDeliveryEvents).where(eq(emailDeliveryEvents.webhookEventId, input.webhookEventId)).limit(1);
+    if (existingEvent[0]) return;
+    const recipientEmail = input.recipientEmail ? normalizeStoredEmail(input.recipientEmail) : null;
+    await tx.insert(emailDeliveryEvents).values({
+      webhookEventId: input.webhookEventId,
+      eventType: input.eventType,
+      providerEmailId: input.providerEmailId ?? null,
+      recipientEmail,
+      category: input.category?.slice(0, 100) || null,
+      detail: input.detail?.slice(0, 500) || null,
+      occurredAt: input.occurredAt,
+    });
+
+    if (!input.suppression) return;
+    const email = normalizeStoredEmail(input.suppression.email);
+    const current = await tx.select({ suppressedAt: emailSuppressions.suppressedAt, releasedAt: emailSuppressions.releasedAt }).from(emailSuppressions).where(eq(emailSuppressions.email, email)).limit(1);
+    const currentEventAt = current[0]?.releasedAt ?? current[0]?.suppressedAt;
+    if (currentEventAt && currentEventAt > input.occurredAt) return;
+    await tx.insert(emailSuppressions).values({
+      email,
+      reason: input.suppression.reason,
+      sourceId: input.suppression.sourceId ?? null,
+      active: input.suppression.active,
+      suppressedAt: input.occurredAt,
+      releasedAt: input.suppression.active ? null : input.occurredAt,
+    }).onDuplicateKeyUpdate({ set: {
+      reason: input.suppression.reason,
+      sourceId: input.suppression.sourceId ?? null,
+      active: input.suppression.active,
+      suppressedAt: input.suppression.active ? input.occurredAt : sql`${emailSuppressions.suppressedAt}`,
+      releasedAt: input.suppression.active ? null : input.occurredAt,
+    } });
+    if (input.suppression.active) await tx.update(newsletterSubscribers).set({ status: "suppressed" }).where(eq(newsletterSubscribers.email, email));
+  });
+  return { accepted: true as const };
+}
+
+export async function getPlatformEmailDeliverySnapshot(days = 30) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const since = new Date();
+  since.setDate(since.getDate() - days);
+  const [events, eventCounts, suppressions, suppressionTotals] = await Promise.all([
+    db.select().from(emailDeliveryEvents).orderBy(desc(emailDeliveryEvents.occurredAt)).limit(40),
+    db.select({ eventType: emailDeliveryEvents.eventType, total: count(emailDeliveryEvents.id) }).from(emailDeliveryEvents).where(gte(emailDeliveryEvents.occurredAt, since)).groupBy(emailDeliveryEvents.eventType),
+    db.select().from(emailSuppressions).where(eq(emailSuppressions.active, true)).orderBy(desc(emailSuppressions.updatedAt)).limit(40),
+    db.select({ total: count(emailSuppressions.id) }).from(emailSuppressions).where(eq(emailSuppressions.active, true)),
+  ]);
+  return { periodStart: since.toISOString(), events, eventCounts, suppressions, activeSuppressionTotal: suppressionTotals[0]?.total ?? 0 };
+}
+
+export async function deleteExpiredEmailDeliveryEvents(now = new Date(), retentionDays = 90) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const cutoff = new Date(now.getTime() - retentionDays * 24 * 60 * 60 * 1000);
+  const result = await db.delete(emailDeliveryEvents).where(lte(emailDeliveryEvents.occurredAt, cutoff));
   const packet = Array.isArray(result) ? result[0] : result;
   return Number((packet as { affectedRows?: number }).affectedRows ?? 0);
 }
@@ -942,15 +1031,17 @@ export async function updatePublication(publicationId: number, input: Publicatio
 export async function createNewsletterSubscriber(publicationId: number, input: { email: string; source: string; consentSource: string }) {
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const email = normalizeStoredEmail(input.email);
+  if (await isEmailSuppressed(email)) return { status: "suppressed" as const, subscriberId: null };
 
   const existing = await db
     .select({ id: newsletterSubscribers.id, status: newsletterSubscribers.status })
     .from(newsletterSubscribers)
-    .where(and(eq(newsletterSubscribers.publicationId, publicationId), eq(newsletterSubscribers.email, input.email)))
+    .where(and(eq(newsletterSubscribers.publicationId, publicationId), eq(newsletterSubscribers.email, email)))
     .limit(1);
 
   if (existing.length > 0) {
-    if (existing[0]?.status === "unsubscribed") {
+    if (existing[0]?.status === "unsubscribed" || existing[0]?.status === "suppressed") {
       await db
         .update(newsletterSubscribers)
         .set({ status: "active", source: input.source, consentedAt: new Date(), consentSource: input.consentSource })
@@ -961,8 +1052,8 @@ export async function createNewsletterSubscriber(publicationId: number, input: {
     return { status: "existing" as const, subscriberId: existing[0].id };
   }
 
-  await db.insert(newsletterSubscribers).values({ publicationId, email: input.email, source: input.source, consentedAt: new Date(), consentSource: input.consentSource });
-  const created = await db.select({ id: newsletterSubscribers.id }).from(newsletterSubscribers).where(and(eq(newsletterSubscribers.publicationId, publicationId), eq(newsletterSubscribers.email, input.email))).limit(1);
+  await db.insert(newsletterSubscribers).values({ publicationId, email, source: input.source, consentedAt: new Date(), consentSource: input.consentSource });
+  const created = await db.select({ id: newsletterSubscribers.id }).from(newsletterSubscribers).where(and(eq(newsletterSubscribers.publicationId, publicationId), eq(newsletterSubscribers.email, email))).limit(1);
   if (!created[0]) throw new Error("Não foi possível registrar a inscrição.");
   return { status: "created" as const, subscriberId: created[0].id };
 }

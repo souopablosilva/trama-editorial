@@ -59,7 +59,11 @@ export default function OCafePublicationHome({ publication, content, navigation,
   const [consent, setConsent] = useState(false);
   const [interests, setInterests] = useState<string[]>([]);
   const subscribeMutation = trpc.newsletter.subscribe.useMutation({
-    onSuccess: () => {
+    onSuccess: result => {
+      if (result.status === "suppressed") {
+        toast.error(t("Este endereço não pode receber novos e-mails."), { description: t("Entre em contato com o suporte para revisar a supressão.") });
+        return;
+      }
       toast.success(t("Seu lugar à mesa está reservado."), { description: t("O próximo Bilhete com café chegará por aqui.") });
       setEmail(""); setConsent(false); setInterests([]);
     },

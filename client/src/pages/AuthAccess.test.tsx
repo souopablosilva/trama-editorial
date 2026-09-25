@@ -1,9 +1,10 @@
 import userEvent from "@testing-library/user-event";
-import { render, screen } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
+  publicConfiguration: { data: { turnstileSiteKey: null as string | null } },
   login: vi.fn(),
   signup: vi.fn(),
   verifyEmail: vi.fn(),
@@ -18,6 +19,7 @@ const state = vi.hoisted(() => ({
 
 vi.mock("@/lib/trpc", () => ({
   trpc: {
+    system: { publicConfiguration: { useQuery: () => state.publicConfiguration } },
     auth: {
       login: { useMutation: () => ({ mutate: state.login, isPending: false, error: state.loginError }) },
       signup: { useMutation: () => ({ mutate: state.signup, isPending: false, error: null }) },
@@ -38,6 +40,8 @@ describe("acesso próprio do Trama", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     state.loginError = null;
+    state.publicConfiguration.data.turnstileSiteKey = null;
+    delete window.turnstile;
     state.passwordReset = { data: { email: "pessoa@trama.test", expiresAt: new Date("2030-01-01") }, isLoading: false };
     state.invitation = { data: { email: "pessoa@cliente.test", accountName: "Cliente", accountSlug: "cliente", expiresAt: new Date("2030-01-01") }, isLoading: false };
     Object.defineProperty(window.navigator, "language", { configurable: true, value: "pt-BR" });
@@ -103,6 +107,30 @@ describe("acesso próprio do Trama", () => {
     await user.click(screen.getByRole("button", { name: "Criar conta gratuita" }));
 
     expect(state.signup).toHaveBeenCalledWith({ name: "Pessoa autora", email: "autora@trama.test", password: "uma-senha-local-segura", accountName: "Estúdio Editorial", accountSlug: "estudio-editorial", language: "pt-BR" });
+  });
+
+  it("envia o token Turnstile quando a proteção está configurada", async () => {
+    const user = userEvent.setup();
+    let resolveChallenge: ((token: string) => void) | undefined;
+    state.publicConfiguration.data.turnstileSiteKey = "site-key";
+    window.turnstile = {
+      render: vi.fn((_container, options) => { resolveChallenge = options.callback; return "widget-1"; }),
+      remove: vi.fn(),
+    };
+    window.history.pushState({}, "", "/create-account");
+    render(<CreateAccountPage />);
+    await waitFor(() => expect(window.turnstile?.render).toHaveBeenCalled());
+    expect(screen.getByRole("button", { name: "Criar conta gratuita" })).toBeDisabled();
+    await act(async () => resolveChallenge?.("verified-challenge"));
+
+    await user.type(screen.getByLabelText("Nome completo"), "Pessoa autora");
+    await user.type(screen.getByLabelText("E-mail de trabalho"), "autora@trama.test");
+    await user.type(screen.getByLabelText("Senha"), "uma-senha-local-segura");
+    await user.type(screen.getByLabelText("Confirme a nova senha"), "uma-senha-local-segura");
+    await user.type(screen.getByLabelText("Nome da conta"), "Estúdio Editorial");
+    await user.click(screen.getByRole("button", { name: "Criar conta gratuita" }));
+
+    expect(state.signup).toHaveBeenCalledWith(expect.objectContaining({ challengeToken: "verified-challenge" }));
   });
 
   it("confirma o e-mail usando o token da URL", async () => {

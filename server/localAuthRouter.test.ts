@@ -22,11 +22,13 @@ const dbMocks = vi.hoisted(() => ({
 const authMocks = vi.hoisted(() => ({ createLocalSessionToken: vi.fn(), hashPassword: vi.fn(), verifyPassword: vi.fn() }));
 const emailMocks = vi.hoisted(() => ({ sendAccountInvitationEmail: vi.fn(), sendPasswordResetEmail: vi.fn(), sendEmailVerificationEmail: vi.fn() }));
 const abuseMocks = vi.hoisted(() => ({ consumeTransactionalEmailQuota: vi.fn(), getRequestIp: vi.fn() }));
+const turnstileMocks = vi.hoisted(() => ({ verifyTurnstileRequest: vi.fn() }));
 
 vi.mock("./db", () => dbMocks);
 vi.mock("./localAuth", () => authMocks);
 vi.mock("./invitationEmail", () => emailMocks);
 vi.mock("./emailAbuseProtection", () => abuseMocks);
+vi.mock("./turnstile", () => turnstileMocks);
 
 import { appRouter } from "./routers";
 
@@ -44,6 +46,7 @@ describe("contratos de acesso local", () => {
     authMocks.hashPassword.mockResolvedValue("password-hash");
     abuseMocks.getRequestIp.mockReturnValue("203.0.113.10");
     abuseMocks.consumeTransactionalEmailQuota.mockResolvedValue(true);
+    turnstileMocks.verifyTurnstileRequest.mockResolvedValue({ configured: true, success: true });
   });
 
   it("cria uma sessão local para credenciais válidas", async () => {
@@ -65,9 +68,10 @@ describe("contratos de acesso local", () => {
     emailMocks.sendEmailVerificationEmail.mockResolvedValue({ status: "sent", id: "email-verification-31" });
     const { ctx, cookies } = context();
 
-    const result = await appRouter.createCaller(ctx).auth.signup({ name: "Pessoa", email: "pessoa@trama.test", password: "uma-senha-local-segura", accountName: "Meu estúdio", accountSlug: "meu-estudio", language: "pt-BR" });
+    const result = await appRouter.createCaller(ctx).auth.signup({ name: "Pessoa", email: "pessoa@trama.test", password: "uma-senha-local-segura", accountName: "Meu estúdio", accountSlug: "meu-estudio", language: "pt-BR", challengeToken: "signup-challenge" });
 
     expect(dbMocks.createFreeAccountSignup).toHaveBeenCalledWith(expect.objectContaining({ accountSlug: "meu-estudio", passwordHash: "password-hash" }));
+    expect(turnstileMocks.verifyTurnstileRequest).toHaveBeenCalledWith(ctx.req, "signup-challenge", "signup");
     expect(emailMocks.sendEmailVerificationEmail).toHaveBeenCalledWith(expect.objectContaining({ verificationId: 31, recipientEmail: activeUser.email, language: "pt-BR" }));
     expect(dbMocks.markEmailVerificationDelivered).toHaveBeenCalledWith(31, "email-verification-31");
     expect(result.account).toEqual(account);
@@ -92,9 +96,10 @@ describe("contratos de acesso local", () => {
     emailMocks.sendPasswordResetEmail.mockResolvedValue({ status: "sent", id: "email-reset-17" });
     const { ctx } = context();
 
-    const result = await appRouter.createCaller(ctx).auth.requestPasswordReset({ email: "pessoa@trama.test", language: "pt-BR" });
+    const result = await appRouter.createCaller(ctx).auth.requestPasswordReset({ email: "pessoa@trama.test", language: "pt-BR", challengeToken: "reset-challenge" });
 
     expect(result).toEqual({ accepted: true });
+    expect(turnstileMocks.verifyTurnstileRequest).toHaveBeenCalledWith(ctx.req, "reset-challenge", "password-reset");
     expect(emailMocks.sendPasswordResetEmail).toHaveBeenCalledWith(expect.objectContaining({ resetId: 17, recipientEmail: "pessoa@trama.test", language: "pt-BR" }));
     expect(dbMocks.markPasswordResetDelivered).toHaveBeenCalledWith(17, "email-reset-17");
   });

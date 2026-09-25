@@ -7,6 +7,8 @@ import {
   ArrowRight,
   Building2,
   CirclePlus,
+  MailCheck,
+  MailWarning,
   ScrollText,
   Search,
   ShieldCheck,
@@ -80,6 +82,9 @@ export default function PlatformOperations() {
   const audit = trpc.platform.auditEvents.useQuery(undefined, {
     enabled: Boolean(isAuthenticated && user?.role === "admin"),
   });
+  const emailDelivery = trpc.platform.emailDelivery.useQuery({ days: 30 }, {
+    enabled: Boolean(isAuthenticated && user?.role === "admin"),
+  });
   const [draft, setDraft] = useState({
     name: "",
     slug: "",
@@ -96,6 +101,7 @@ export default function PlatformOperations() {
       if (account.invitationDelivery?.status === "sent") toast.success(t("Conta criada e convite enviado à proprietária."));
       else if (account.invitationDelivery?.status === "test_recipient_required") toast.message("Conta criada. O convite aguarda o e-mail autorizado no modo de teste da Resend.");
       else if (account.invitationDelivery?.status === "not_configured") toast.message("Conta criada. Configure a Resend para enviar o convite à proprietária.");
+      else if (account.invitationDelivery?.status === "suppressed") toast.error(t("Conta criada, mas o endereço está suprimido e não recebeu o convite."));
       else toast.success(t("Conta criada e pronta para receber publicações."));
       void utils.platform.accounts.invalidate();
       setLocation(`/admin/contas/${account.slug}`);
@@ -126,6 +132,9 @@ export default function PlatformOperations() {
   const visibleOperations = (audit.data ?? []).filter(operation =>
     portfolio.some(item => item.account.slug === operation.account.slug),
   );
+  const emailEventCounts = new Map((emailDelivery.data?.eventCounts ?? []).map(item => [item.eventType, item.total]));
+  const deliveredEmails = emailEventCounts.get("email.delivered") ?? 0;
+  const problemEmails = ["email.bounced", "email.complained", "email.failed", "email.suppressed"].reduce((total, eventType) => total + (emailEventCounts.get(eventType) ?? 0), 0);
   const submit = (event: FormEvent) => {
     event.preventDefault();
     createAccount.mutate(draft);
@@ -212,6 +221,8 @@ export default function PlatformOperations() {
             )}
           </div>
         </section>
+
+        <section className="mt-9 rounded-[30px] border border-[#152133]/10 bg-white p-6 sm:p-8"><div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between"><div><div className="flex items-center gap-2 font-mono-brand text-[10px] font-bold uppercase tracking-[.14em] text-[#277E76]"><MailCheck size={15} /> {t("Resend")}</div><h2 className="mt-3 font-display text-3xl font-bold tracking-[-.06em]">{t("Saúde dos e-mails")}</h2><p className="mt-2 text-sm text-[#617084]">{t("Eventos assinados recebidos nos últimos 30 dias.")}</p></div></div><div className="mt-6 grid gap-3 sm:grid-cols-3"><Metric label={t("Entregues")} value={deliveredEmails} /><Metric label={t("Com problema")} value={problemEmails} /><Metric label={t("Supressões ativas")} value={emailDelivery.data?.activeSuppressionTotal ?? 0} /></div><div className="mt-6 divide-y divide-[#152133]/8">{emailDelivery.isLoading ? <div className="h-28 animate-pulse rounded-xl bg-[#F3F5F7]" /> : emailDelivery.data?.events.length ? emailDelivery.data.events.slice(0, 12).map(event => <article key={event.id} className="grid gap-3 py-4 sm:grid-cols-[1fr_auto] sm:items-center"><div><div className="flex items-center gap-2 text-sm font-semibold">{event.eventType.includes("bounced") || event.eventType.includes("failed") || event.eventType.includes("complained") || event.eventType.includes("suppressed") ? <MailWarning size={15} className="text-[#A43622]" /> : <MailCheck size={15} className="text-[#277E76]" />}{event.eventType}</div><div className="mt-1 text-xs text-[#617084]">{event.recipientEmail || t("Destinatário não informado")}{event.category ? ` · ${event.category}` : ""}{event.detail ? ` · ${event.detail}` : ""}</div></div><time className="text-xs text-[#617084]">{new Date(event.occurredAt).toLocaleString()}</time></article>) : <p className="py-5 text-sm text-[#617084]">{t("Nenhum evento da Resend foi recebido ainda.")}</p>}</div></section>
 
         <section className="mt-9 rounded-[30px] border border-[#152133]/10 bg-white p-6 sm:p-8"><div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between"><div><div className="flex items-center gap-2 font-mono-brand text-[10px] font-bold uppercase tracking-[.14em] text-[#277E76]"><ScrollText size={15} /> {t("Linha do tempo")}</div><h2 className="mt-3 font-display text-3xl font-bold tracking-[-.06em]">{t("Operações recentes")}</h2></div><span className="font-mono-brand text-[10px] uppercase tracking-[.12em] text-[#617084]">{visibleOperations.length} {t("evento(s)")}</span></div><div className="mt-6 divide-y divide-[#152133]/8">{audit.isLoading ? <div className="h-28 animate-pulse rounded-xl bg-[#F3F5F7]" /> : visibleOperations.length ? visibleOperations.map(({ event, account, actor }) => <article key={event.id} className="grid gap-3 py-4 sm:grid-cols-[1fr_auto] sm:items-center"><div><div className="text-sm font-semibold">{event.summary}</div><div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#617084]"><button onClick={() => setLocation(`/admin/contas/${account.slug}`)} className="font-semibold text-[#277E76] hover:underline">{account.name}</button><span>·</span><span>{actor.name || actor.email || "Operação do Trama"}</span><span>·</span><span>{event.action}</span></div></div><time className="text-xs text-[#617084]">{new Date(event.createdAt).toLocaleString("pt-BR")}</time></article>) : <p className="py-5 text-sm text-[#617084]">{hasFilters ? "Nenhum evento corresponde às contas filtradas." : "Ainda não há eventos registrados para as contas da plataforma."}</p>}</div></section>
       </main></div>
