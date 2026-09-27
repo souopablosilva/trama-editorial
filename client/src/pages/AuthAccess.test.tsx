@@ -60,6 +60,20 @@ describe("acesso próprio do Trama", () => {
     expect(document.documentElement.lang).toBe("pt-BR");
   });
 
+  it("usa o escopo da plataforma no login direto do superadministrador", async () => {
+    const user = userEvent.setup();
+    window.history.pushState({}, "", "/admin");
+    render(<LoginPage adminOnly />);
+
+    expect(screen.getByRole("heading", { name: "Entrar para operar a plataforma" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Cadastrar-se" })).not.toBeInTheDocument();
+    await user.type(screen.getByLabelText("E-mail"), "admin@trama.test");
+    await user.type(screen.getByLabelText("Senha"), "uma-senha-local-segura");
+    await user.click(screen.getByRole("button", { name: "Entrar" }));
+
+    expect(state.login).toHaveBeenCalledWith({ email: "admin@trama.test", password: "uma-senha-local-segura", scope: "platform" });
+  });
+
   it("carrega inglês para qualquer locale que não seja português brasileiro", () => {
     Object.defineProperty(window.navigator, "language", { configurable: true, value: "en-US" });
     render(<LoginPage />);

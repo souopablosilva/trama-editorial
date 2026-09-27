@@ -61,6 +61,25 @@ describe("contratos de acesso local", () => {
     expect(cookies[0][1]).toBe("local-session");
   });
 
+  it("permite o escopo da plataforma somente para superadministradores", async () => {
+    dbMocks.getUserByEmail.mockResolvedValue(activeUser);
+    const { ctx, cookies } = context();
+
+    const result = await appRouter.createCaller(ctx).auth.login({ email: "admin@trama.test", password: "uma-senha-local-segura", scope: "platform" });
+
+    expect(result.user.role).toBe("admin");
+    expect(cookies[0][1]).toBe("local-session");
+  });
+
+  it("recusa o escopo da plataforma para uma conta comum sem criar sessão", async () => {
+    dbMocks.getUserByEmail.mockResolvedValue({ ...activeUser, role: "user" });
+    const { ctx, cookies } = context();
+
+    await expect(appRouter.createCaller(ctx).auth.login({ email: "pessoa@trama.test", password: "uma-senha-local-segura", scope: "platform" })).rejects.toThrow("administração da plataforma");
+    expect(cookies).toHaveLength(0);
+    expect(authMocks.createLocalSessionToken).not.toHaveBeenCalled();
+  });
+
   it("cria uma conta free, envia a verificação e inicia a sessão", async () => {
     const verification = { id: 31, expiresAt: new Date("2030-01-01T12:00:00Z") };
     const account = { id: 41, name: "Meu estúdio", slug: "meu-estudio" };

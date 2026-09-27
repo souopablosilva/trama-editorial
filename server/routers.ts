@@ -501,9 +501,10 @@ export const appRouter = router({
       ctx.res.cookie(COOKIE_NAME, token, { ...cookieOptions, maxAge: sessionDurationMs });
       return { user: created.user, account: created.account, verificationDelivery };
     }),
-    login: publicProcedure.input(z.object({ email: emailSchema, password: passwordSchema })).mutation(async ({ ctx, input }) => {
+    login: publicProcedure.input(z.object({ email: emailSchema, password: passwordSchema, scope: z.enum(["account", "platform"]).default("account") })).mutation(async ({ ctx, input }) => {
       const user = await getUserByEmail(input.email);
       if (!user || !await verifyPassword(input.password, user.passwordHash)) throw new Error("E-mail ou senha inválidos.");
+      if (input.scope === "platform" && user.role !== "admin") throw new Error("Estas credenciais não têm acesso à administração da plataforma.");
       const token = await createLocalSessionToken(user);
       const cookieOptions = getSessionCookieOptions(ctx.req);
       ctx.res.cookie(COOKIE_NAME, token, { ...cookieOptions, maxAge: sessionDurationMs });

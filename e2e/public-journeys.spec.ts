@@ -16,6 +16,13 @@ test.describe("navegação pública em português brasileiro", () => {
     await expect(page.locator("main")).toHaveCSS("background-color", "rgb(243, 245, 247)");
   });
 
+  test("abre diretamente o login restrito da plataforma em /admin", async ({ page }) => {
+    await page.goto("/admin");
+    await expect(page.getByRole("heading", { name: "Entrar para operar a plataforma" })).toBeVisible();
+    await expect(page.getByText("Este acesso é restrito às pessoas administradoras da plataforma Trama.")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Cadastrar-se" })).not.toBeVisible();
+  });
+
   test("cadastro aberto gera o endereço e valida a confirmação de senha", async ({ page }) => {
     await page.goto("/create-account");
     await expect(page.getByRole("heading", { name: "Crie sua conta gratuita" })).toBeVisible();

@@ -54,7 +54,7 @@ function Router() {
   return (
     <Switch>
       <Route path={"/"} component={TramaHome} />
-      <Route path={"/login"} component={LoginPage} />
+      <Route path={"/login"}>{() => <LoginPage />}</Route>
       <Route path={"/create-account"} component={CreateAccountPage} />
       <Route path={"/accept-invitation"} component={AcceptInvitationPage} />
       <Route path={"/verify-email"} component={VerifyEmailPage} />

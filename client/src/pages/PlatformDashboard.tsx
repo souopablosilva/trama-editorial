@@ -6,6 +6,7 @@ import { trpc } from "@/lib/trpc";
 import { Activity, ArrowRight, Building2, CalendarClock, ChartNoAxesCombined, CircleAlert, FileText, UsersRound } from "lucide-react";
 import { useState } from "react";
 import { useLocation } from "wouter";
+import { LoginPage } from "./AuthAccess";
 
 const healthCopy = {
   healthy: { label: t("Saudável"), classes: "bg-[#E6F6F1] text-[#277E76]" },
@@ -34,7 +35,8 @@ export default function PlatformDashboard() {
   const snapshot = trpc.platform.operationsSnapshot.useQuery({ days }, { enabled: Boolean(isAuthenticated && user?.role === "admin") });
   const audit = trpc.platform.auditEvents.useQuery(undefined, { enabled: Boolean(isAuthenticated && user?.role === "admin") });
   if (loading || snapshot.isLoading || audit.isLoading) return <div className="min-h-screen bg-[#F3F5F7]" />;
-  if (!isAuthenticated || user?.role !== "admin") return <PlatformGate />;
+  if (!isAuthenticated) return <LoginPage adminOnly />;
+  if (user?.role !== "admin") return <PlatformGate />;
 
   const health = snapshot.data?.health ?? [];
   const trends = snapshot.data?.trends ?? [];
