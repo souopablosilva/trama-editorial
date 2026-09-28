@@ -16,6 +16,16 @@ As publicações **Tutoriais de IA** e **O café que te dei** são ativos editor
 
 O bootstrap idempotente de **O café que te dei** já está implementado no servidor.[1] A preservação de **Tutoriais de IA** deve usar o acervo editorial existente ou um pacote de exportação versionado antes de qualquer reinicialização efetiva do banco.
 
+## Estado funcional conhecido para agentes
+
+Uma conta nova nasce sem blog. O cadastro freemium e a criação administrativa inserem a conta, a proprietária, a licença e os registros operacionais, mas a publicação é criada posteriormente pelo fluxo de `createPublication`. Não introduzir um blog padrão em novas contas sem decisão explícita de produto.
+
+`Tutoriais de IA` foi criado pela migration `0009_bright_the_hunter.sql` e associado à conta `trama-inicial` pela migration `0027_slippery_shockwave.sql`. `O café que te dei` é mantido pelo bootstrap idempotente de `server/ocafeBootstrap.ts`; a conta dele é a conta do proprietário configurado no ambiente e pode ser uma conta técnica criada por `getOrCreateAccountForOwner` quando necessário. A associação do Café não deve ser presumida sem consultar o banco.
+
+As publicações já possuem o conceito de tema no campo `publications.theme`. O registro de presets e homes fica em `client/src/components/PublicationHomeRegistry.tsx`. Os presets atuais são `trama-default`, `solflare`, `cafe-notebook` e `custom`. A identidade, o tema e a navegação são configurados por publicação. A tela de identidade é `/:accountSlug/:publicationSlug/admin/settings`; a tela de navegação é `/:accountSlug/:publicationSlug/admin/navigation`.
+
+Ainda não existe um page builder visual genérico. O conteúdo, os templates, as trilhas, a navegação, a identidade e o tema são editáveis pelo painel. A composição estrutural das homes do Tutoriais e do Café continua sendo código React em `client/src/pages/Home.tsx` e `client/src/components/OCafePublicationHome.tsx`.
+
 ## Regra de implementação
 
 Antes do lançamento, uma mudança deve seguir estas decisões:
