@@ -11,6 +11,8 @@ const state = vi.hoisted(() => ({
   requestReset: vi.fn(),
   reset: vi.fn(),
   accept: vi.fn(),
+  setMeData: vi.fn(),
+  invalidateMe: vi.fn(),
   loginError: null as { message: string } | null,
   passwordReset: { data: { email: "pessoa@trama.test", expiresAt: new Date("2030-01-01") }, isLoading: false },
   invitation: { data: { email: "pessoa@cliente.test", accountName: "Cliente", accountSlug: "cliente", expiresAt: new Date("2030-01-01") }, isLoading: false },
@@ -19,17 +21,18 @@ const state = vi.hoisted(() => ({
 
 vi.mock("@/lib/trpc", () => ({
   trpc: {
+    useUtils: () => ({ auth: { me: { setData: state.setMeData, invalidate: state.invalidateMe } } }),
     system: { publicConfiguration: { useQuery: () => state.publicConfiguration } },
     auth: {
-      login: { useMutation: () => ({ mutate: state.login, isPending: false, error: state.loginError }) },
-      signup: { useMutation: () => ({ mutate: state.signup, isPending: false, error: null }) },
+      login: { useMutation: (options: { onSuccess: (result: { user: { role: string } }) => void }) => ({ mutate: (payload: unknown) => { state.login(payload); options.onSuccess({ user: { role: "admin" } }); }, isPending: false, error: state.loginError }) },
+      signup: { useMutation: (options: { onSuccess: (result: { user: { role: string }; account: { slug: string }; verificationDelivery: { status: string } }) => void }) => ({ mutate: (payload: unknown) => { state.signup(payload); options.onSuccess({ user: { role: "user" }, account: { slug: "estudio-editorial" }, verificationDelivery: { status: "sent" } }); }, isPending: false, error: null }) },
       emailVerification: { useQuery: () => state.emailVerification },
-      verifyEmail: { useMutation: () => ({ mutate: state.verifyEmail, isPending: false, error: null }) },
+      verifyEmail: { useMutation: (options: { onSuccess: (result: { user: { role: string }; accountSlug: string | null }) => void }) => ({ mutate: (payload: unknown) => { state.verifyEmail(payload); options.onSuccess({ user: { role: "user" }, accountSlug: "pablo-silva" }); }, isPending: false, error: null }) },
       requestPasswordReset: { useMutation: () => ({ mutate: state.requestReset, isPending: false, error: null }) },
       passwordReset: { useQuery: () => state.passwordReset },
-      resetPassword: { useMutation: () => ({ mutate: state.reset, isPending: false, error: null }) },
+      resetPassword: { useMutation: (options: { onSuccess: (result: { user: { role: string } }) => void }) => ({ mutate: (payload: unknown) => { state.reset(payload); options.onSuccess({ user: { role: "admin" } }); }, isPending: false, error: null }) },
       invitation: { useQuery: () => state.invitation },
-      acceptInvitation: { useMutation: () => ({ mutate: state.accept, isPending: false, error: null }) },
+      acceptInvitation: { useMutation: (options: { onSuccess: (result: { user: { role: string }; accountSlug: string }) => void }) => ({ mutate: (payload: unknown) => { state.accept(payload); options.onSuccess({ user: { role: "user" }, accountSlug: "cliente" }); }, isPending: false, error: null }) },
     },
   },
 }));
@@ -173,5 +176,18 @@ describe("acesso próprio do Trama", () => {
     await user.click(screen.getByRole("button", { name: "Aceitar convite" }));
 
     expect(state.accept).toHaveBeenCalledWith(expect.objectContaining({ name: "Pessoa convidada", password: "uma-senha-local-segura" }));
+  });
+
+  it("atualiza a sessão local e redireciona ao destino salvo após o login", async () => {
+    const user = userEvent.setup();
+    window.history.pushState({}, "", "/login?returnTo=%2Fadmin%2Faccounts");
+    render(<LoginPage />);
+
+    await user.type(screen.getByLabelText("E-mail"), "admin@trama.test");
+    await user.type(screen.getByLabelText("Senha"), "uma-senha-local-segura");
+    await user.click(screen.getByRole("button", { name: "Entrar" }));
+
+    await waitFor(() => expect(state.setMeData).toHaveBeenCalledWith(undefined, { role: "admin" }));
+    expect(window.location.pathname).toBe("/admin/accounts");
   });
 });
