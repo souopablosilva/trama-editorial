@@ -10,6 +10,115 @@ function escapeHtml(value: string) {
   return value.replace(/[&<>'"]/g, character => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;" })[character] ?? character);
 }
 
+function tramaMosaicMarkHtml() {
+  const cell = (color: string) => `<td width="10" height="10" bgcolor="${color}" style="font-size:0;line-height:0;">&nbsp;</td>`;
+  return `<table role="presentation" border="0" cellpadding="0" cellspacing="0"><tr><td style="background-color:#E6F6F1;border-radius:7px;padding:2px;font-size:0;line-height:0;"><table role="presentation" border="0" cellpadding="0" cellspacing="1" style="border-collapse:separate;border-spacing:1px;"><tr>${cell("#F2A93B")}${cell("#F2A93B")}${cell("#277E76")}</tr><tr>${cell("#152133")}${cell("#277E76")}${cell("#277E76")}</tr><tr>${cell("#FFFFFF")}${cell("#FFFFFF")}${cell("#F2A93B")}</tr></table></td></tr></table>`;
+}
+
+export function buildAccountInvitationEmail(input: { token: string; recipientEmail: string; accountName: string; expiresAt: Date; appUrl: string }) {
+  const acceptUrl = new URL("/accept-invitation", input.appUrl);
+  acceptUrl.searchParams.set("token", input.token);
+  const accountName = escapeHtml(input.accountName);
+  const recipientEmail = escapeHtml(normalizeEmail(input.recipientEmail));
+  const expiresAt = escapeHtml(new Intl.DateTimeFormat("pt-BR", { dateStyle: "long", timeStyle: "short", timeZone: "UTC" }).format(input.expiresAt));
+  const year = String(input.expiresAt.getUTCFullYear());
+  const acceptUrlHtml = escapeHtml(acceptUrl.toString());
+  const previewText = escapeHtml(`Ative seu acesso à conta ${input.accountName} criando uma senha segura.`);
+  const html = `<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ative seu acesso · Trama Editorial</title>
+</head>
+<body style="margin:0;padding:0;background-color:#F3F5F7;">
+<div style="display:none;max-height:0;overflow:hidden;">${previewText}${"&zwnj;&nbsp;".repeat(20)}</div>
+<table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="background-color:#F3F5F7;">
+<tr>
+<td align="center" style="padding:40px 16px 24px;">
+<table role="presentation" border="0" cellpadding="0" cellspacing="0" width="600" style="width:100%;max-width:600px;">
+<tr>
+<td style="background-color:#152133;border-radius:18px 18px 0 0;padding:26px 36px;">
+<table role="presentation" border="0" cellpadding="0" cellspacing="0">
+<tr>
+<td style="background-color:#FFFFFF;border-radius:10px;padding:6px;font-size:0;line-height:0;">${tramaMosaicMarkHtml()}</td>
+<td style="padding-left:14px;">
+<div style="font-family:Arial,Helvetica,sans-serif;font-size:16px;font-weight:bold;line-height:20px;color:#FFFFFF;">Trama Editorial</div>
+<div style="font-family:Arial,Helvetica,sans-serif;font-size:9px;letter-spacing:2px;text-transform:uppercase;line-height:14px;color:#8CA0B0;">Operação editorial</div>
+</td>
+</tr>
+</table>
+</td>
+</tr>
+<tr>
+<td style="background-color:#FFFFFF;padding:38px 36px 10px;">
+<div style="font-family:Arial,Helvetica,sans-serif;font-size:11px;font-weight:bold;letter-spacing:2px;text-transform:uppercase;color:#277E76;">Ativação de acesso</div>
+<h1 style="margin:14px 0 0;font-family:Arial,Helvetica,sans-serif;font-size:26px;line-height:32px;color:#152133;">Sua conta está quase pronta.</h1>
+<p style="margin:14px 0 0;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:24px;color:#3D4C5C;">A conta <strong>${accountName}</strong> foi criada na plataforma Trama Editorial e este endereço foi cadastrado como responsável pela operação editorial. Para ativar o acesso, crie uma senha segura — o processo leva menos de um minuto.</p>
+</td>
+</tr>
+<tr>
+<td style="background-color:#FFFFFF;padding:22px 36px 4px;">
+<table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="background-color:#F3F5F7;border-radius:12px;">
+<tr>
+<td style="padding:18px 22px;">
+<table role="presentation" border="0" cellpadding="0" cellspacing="0">
+<tr><td style="font-family:Arial,Helvetica,sans-serif;font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:#617084;padding:3px 0;white-space:nowrap;vertical-align:top;">Conta</td><td style="padding:3px 0 3px 18px;font-family:Arial,Helvetica,sans-serif;font-size:14px;font-weight:bold;color:#152133;">${accountName}</td></tr>
+<tr><td style="font-family:Arial,Helvetica,sans-serif;font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:#617084;padding:3px 0;white-space:nowrap;vertical-align:top;">Validade do link</td><td style="padding:3px 0 3px 18px;font-family:Arial,Helvetica,sans-serif;font-size:14px;font-weight:bold;color:#152133;">${expiresAt} UTC</td></tr>
+</table>
+</td>
+</tr>
+</table>
+</td>
+</tr>
+<tr>
+<td style="background-color:#FFFFFF;padding:26px 36px 6px;">
+<table role="presentation" border="0" cellpadding="0" cellspacing="0">
+<tr>
+<td align="center" bgcolor="#277E76" style="border-radius:10px;"><a href="${acceptUrlHtml}" target="_blank" style="display:inline-block;padding:15px 34px;font-family:Arial,Helvetica,sans-serif;font-size:15px;font-weight:bold;color:#FFFFFF;text-decoration:none;">Ativar conta e criar senha</a></td>
+</tr>
+</table>
+<p style="margin:18px 0 0;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:18px;color:#617084;">Se o botão não funcionar, copie e cole este endereço no navegador:</p>
+<p style="margin:6px 0 0;font-family:'Courier New',Courier,monospace;font-size:12px;line-height:18px;color:#277E76;word-break:break-all;">${acceptUrlHtml}</p>
+</td>
+</tr>
+<tr>
+<td style="background-color:#FFFFFF;border-radius:0 0 18px 18px;padding:18px 36px 36px;">
+<p style="margin:0;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:18px;color:#617084;">Este link é pessoal e de uso único. Se você não esperava receber este e-mail, pode ignorá-lo — nenhuma ação será realizada.</p>
+</td>
+</tr>
+<tr>
+<td align="center" style="padding:26px 24px 6px;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:18px;color:#617084;">Enviado para ${recipientEmail}. Você recebeu este e-mail porque este endereço foi cadastrado como acesso da conta ${accountName}.</td>
+</tr>
+<tr>
+<td align="center" style="padding:0 24px 32px;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:18px;color:#8CA0B0;">© ${year} Trama Editorial · Plataforma editorial para publicações independentes</td>
+</tr>
+</table>
+</td>
+</tr>
+</table>
+</body>
+</html>`;
+  const text = [
+    "Trama Editorial · Ativação de acesso",
+    "",
+    "Sua conta está quase pronta.",
+    "",
+    `A conta ${input.accountName} foi criada na plataforma Trama Editorial e este endereço foi cadastrado como responsável pela operação editorial. Para ativar o acesso, crie uma senha segura — o processo leva menos de um minuto.`,
+    "",
+    `Ative em: ${acceptUrl}`,
+    "",
+    `Conta: ${input.accountName}`,
+    `Validade do link: ${new Intl.DateTimeFormat("pt-BR", { dateStyle: "long", timeStyle: "short", timeZone: "UTC" }).format(input.expiresAt)} UTC`,
+    "",
+    "Este link é pessoal e de uso único. Se você não esperava receber este e-mail, pode ignorá-lo — nenhuma ação será realizada.",
+    "",
+    `Enviado para ${normalizeEmail(input.recipientEmail)}. Você recebeu este e-mail porque este endereço foi cadastrado como acesso da conta ${input.accountName}.`,
+    `© ${year} Trama Editorial · Plataforma editorial para publicações independentes`,
+  ].join("\n");
+  return { subject: `Ative seu acesso à conta ${input.accountName} · Trama Editorial`, html, text, acceptUrl: acceptUrl.toString() };
+}
+
 export type InvitationDelivery =
   | { status: "sent"; id: string }
   | { status: "not_configured" }
@@ -35,16 +144,13 @@ export async function sendAccountInvitationEmail(input: {
   const delivery = await prepareDelivery(input.recipientEmail);
   if (delivery.status !== "ready") return delivery;
 
-  const acceptUrl = new URL("/accept-invitation", ENV.appUrl);
-  acceptUrl.searchParams.set("token", input.token);
-  const accountName = escapeHtml(input.accountName);
-  const expiresAt = new Intl.DateTimeFormat("pt-BR", { dateStyle: "long", timeStyle: "short", timeZone: "UTC" }).format(input.expiresAt);
+  const email = buildAccountInvitationEmail({ token: input.token, recipientEmail: input.recipientEmail, accountName: input.accountName, expiresAt: input.expiresAt, appUrl: ENV.appUrl });
   const result = await new Resend(ENV.resendApiKey).emails.send({
     from: delivery.from,
     to: input.recipientEmail,
-    subject: `Convite para ${input.accountName} no Trama Editorial`,
-    html: `<main style="font-family:Arial,sans-serif;color:#152133;max-width:560px;margin:0 auto"><p style="font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:#277E76">Trama Editorial</p><h1>Você foi convidada para ${accountName}.</h1><p>Defina sua senha para acessar a operação editorial da conta. Este convite é pessoal, de uso único e expira em ${escapeHtml(expiresAt)} UTC.</p><p><a href="${escapeHtml(acceptUrl.toString())}" style="display:inline-block;background:#277E76;color:#fff;padding:14px 20px;border-radius:8px;text-decoration:none;font-weight:700">Aceitar convite</a></p><p>Se você não reconhece este convite, pode ignorar esta mensagem.</p></main>`,
-    text: `Você foi convidada para ${input.accountName} no Trama Editorial. Defina sua senha em ${acceptUrl}. Este convite expira em ${expiresAt} UTC.`,
+    subject: email.subject,
+    html: email.html,
+    text: email.text,
     tags: [{ name: "category", value: "account-invite" }, { name: "invitation_id", value: String(input.invitationId) }],
   }, { idempotencyKey: `account-invite/${input.invitationId}` });
   if (result.error) return { status: "failed", message: result.error.message };
