@@ -39,6 +39,7 @@ const PlatformOperations = lazy(() => import("./pages/PlatformOperations"));
 const PlatformAccountDetail = lazy(() => import("./pages/PlatformAccountDetail"));
 const PlatformDashboard = lazy(() => import("./pages/PlatformDashboard"));
 const PlatformHealth = lazy(() => import("./pages/PlatformHealth"));
+const PlatformTeam = lazy(() => import("./pages/PlatformTeam"));
 const PlatformSchedule = lazy(() => import("./pages/PlatformSchedule"));
 const RootRouteEntry = lazy(() => import("./pages/RootRouteEntry"));
 const PublicationSchedule = lazy(() => import("./pages/PublicationSchedule"));
@@ -65,6 +66,7 @@ function Router() {
       <Route path={"/admin/accounts/:accountSlug"} component={PlatformAccountDetail} />
       <Route path={"/admin/accounts"} component={PlatformOperations} />
       <Route path={"/admin/health"} component={PlatformHealth} />
+      <Route path={"/admin/team"} component={PlatformTeam} />
       <Route path={"/admin/schedule"} component={PlatformSchedule} />
       <Route path={"/admin"} component={PlatformDashboard} />
       <Route path={"/:accountSlug/:publicationSlug/admin"} component={PublicationWorkspace} />

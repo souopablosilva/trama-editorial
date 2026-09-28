@@ -330,6 +330,28 @@ export async function getUserByEmail(email: string) {
 const normalizeEmail = (email: string) => email.trim().toLowerCase();
 const hashInvitationToken = (token: string) => createHash("sha256").update(token).digest("hex");
 
+export type PlatformRole = "admin" | "support" | "finance";
+
+export async function createPlatformUser(input: { name: string; email: string; role: PlatformRole }) {
+  const normalizedEmail = normalizeEmail(input.email);
+  const name = input.name.trim();
+  if (name.length < 2) throw new Error("Informe o nome completo da pessoa.");
+  const existing = await getUserByEmail(normalizedEmail);
+  if (existing) throw new Error("Já existe um usuário com este e-mail.");
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  await db.insert(users).values({
+    openId: `local-${randomBytes(20).toString("hex")}`,
+    email: normalizedEmail,
+    name,
+    loginMethod: "password",
+    role: input.role,
+    lastSignedIn: new Date(),
+  });
+  const created = await getUserByEmail(normalizedEmail);
+  if (!created) throw new Error("Não foi possível criar o usuário da plataforma.");
+  return { id: created.id, name: created.name, email: created.email, role: created.role, activationPending: !created.passwordHash };
+}
 export async function getOrCreateLocalUser(email: string, name: string | null = null) {
   const normalizedEmail = normalizeEmail(email);
   const existing = await getUserByEmail(normalizedEmail);

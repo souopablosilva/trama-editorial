@@ -8,6 +8,13 @@
       "when": 1790557756849,
       "tag": "0000_initial_trama_schema",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "5",
+      "when": 1790558276271,
+      "tag": "0001_platform_user_roles",
+      "breakpoints": true
     }
   ]
 }

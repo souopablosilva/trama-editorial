@@ -1,8 +1,8 @@
 import { t } from "@/lib/i18n";
-import { Activity, BarChart3, Building2, CalendarClock } from "lucide-react";
+import { Activity, BarChart3, Building2, CalendarClock, Users } from "lucide-react";
 import { useLocation } from "wouter";
 
-type PlatformSidebarProps = { active: "Analytics" | "Contas" | "Saúde" | "Agenda" };
+type PlatformSidebarProps = { active: "Analytics" | "Contas" | "Saúde" | "Agenda" | "Equipe" };
 
 export function PlatformSidebar({ active }: PlatformSidebarProps) {
   const [, setLocation] = useLocation();
@@ -21,6 +21,7 @@ export function PlatformSidebar({ active }: PlatformSidebarProps) {
         <button onClick={() => setLocation("/admin/health")} className={itemClass("Saúde")}><Activity size={17} /> {t("Saúde")}</button>
         <button onClick={() => setLocation("/admin/schedule")} className={itemClass("Agenda")}><CalendarClock size={17} /> Agenda</button>
         <button onClick={() => setLocation("/admin/accounts")} className={itemClass("Contas")}><Building2 size={17} /> Contas</button>
+        <button onClick={() => setLocation("/admin/team")} className={itemClass("Equipe")}><Users size={17} /> {t("Equipe")}</button>
       </nav>
     </aside>
   );

@@ -133,6 +133,7 @@ import {
   listAccountsForUser,
   listPlatformAccountAuditEvents,
   listPlatformAccounts,
+  createPlatformUser,
   updateAccountLicense,
   updateAccountStatus,
   requestAccountDeletion,
@@ -584,6 +585,9 @@ export const appRouter = router({
     }),
   }),
   platform: router({
+    createUser: adminProcedure.input(z.object({ name: z.string().trim().min(2).max(160), email: emailSchema, role: z.enum(["admin", "support", "finance"]) })).mutation(({ input }) =>
+      createPlatformUser(input),
+    ),
     accounts: adminProcedure.query(() => listPlatformAccounts()),
     auditEvents: adminProcedure.query(() => listPlatformAccountAuditEvents(40)),
     emailDelivery: adminProcedure
