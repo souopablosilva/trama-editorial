@@ -99,10 +99,17 @@ export default function PlatformOperations() {
   const [planFilter, setPlanFilter] = useState<"all" | LicensePlan>("all");
   const createAccount = trpc.accounts.create.useMutation({
     onSuccess: account => {
-      if (account.invitationDelivery?.status === "sent") toast.success(t("Conta criada e convite enviado à proprietária."));
-      else if (account.invitationDelivery?.status === "test_recipient_required") toast.message("Conta criada. O convite aguarda o e-mail autorizado no modo de teste da Resend.");
-      else if (account.invitationDelivery?.status === "not_configured") toast.message("Conta criada. Configure a Resend para enviar o convite à proprietária.");
-      else if (account.invitationDelivery?.status === "suppressed") toast.error(t("Conta criada, mas o endereço está suprimido e não recebeu o convite."));
+      const delivery = account.invitationDelivery;
+      if (delivery?.kind === "access_granted") {
+        if (delivery.status === "sent") toast.success("Conta criada e proprietária notificada.");
+        else if (delivery.status === "test_recipient_required") toast.message("Conta criada. A notificação aguarda o e-mail autorizado no modo de teste da Resend.");
+        else if (delivery.status === "not_configured") toast.message("Conta criada. Configure a Resend para notificar a proprietária.");
+        else if (delivery.status === "suppressed") toast.error(t("Conta criada, mas o endereço está suprimido e não recebeu o convite."));
+        else toast.success(t("Conta criada e pronta para receber publicações."));
+      } else if (delivery?.status === "sent") toast.success(t("Conta criada e convite enviado à proprietária."));
+      else if (delivery?.status === "test_recipient_required") toast.message("Conta criada. O convite aguarda o e-mail autorizado no modo de teste da Resend.");
+      else if (delivery?.status === "not_configured") toast.message("Conta criada. Configure a Resend para enviar o convite à proprietária.");
+      else if (delivery?.status === "suppressed") toast.error(t("Conta criada, mas o endereço está suprimido e não recebeu o convite."));
       else toast.success(t("Conta criada e pronta para receber publicações."));
       void utils.platform.accounts.invalidate();
       setLocation(`/admin/accounts/${account.slug}`);

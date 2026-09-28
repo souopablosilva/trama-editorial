@@ -18,9 +18,10 @@ const dbMocks = vi.hoisted(() => ({
   verifyUserEmail: vi.fn(),
   markEmailVerificationDelivered: vi.fn(),
   listAccountsForUser: vi.fn(),
+  createPlatformUser: vi.fn(),
 }));
 const authMocks = vi.hoisted(() => ({ createLocalSessionToken: vi.fn(), hashPassword: vi.fn(), verifyPassword: vi.fn() }));
-const emailMocks = vi.hoisted(() => ({ sendAccountInvitationEmail: vi.fn(), sendPasswordResetEmail: vi.fn(), sendEmailVerificationEmail: vi.fn() }));
+const emailMocks = vi.hoisted(() => ({ sendAccountInvitationEmail: vi.fn(), sendAccountAccessGrantedEmail: vi.fn(), sendPasswordResetEmail: vi.fn(), sendEmailVerificationEmail: vi.fn() }));
 const abuseMocks = vi.hoisted(() => ({ consumeTransactionalEmailQuota: vi.fn(), getRequestIp: vi.fn() }));
 const turnstileMocks = vi.hoisted(() => ({ verifyTurnstileRequest: vi.fn() }));
 
@@ -197,6 +198,36 @@ describe("contratos de acesso local", () => {
 
     expect(dbMocks.createAccount).toHaveBeenCalledWith(expect.objectContaining({ name: "Cliente", slug: "cliente" }), pendingOwner.id, activeUser.id);
     expect(dbMocks.createAccountInvitation).toHaveBeenCalledWith(expect.objectContaining({ accountId: 41, email: pendingOwner.email, role: "owner", invitedByUserId: activeUser.id }));
-    expect(result.invitationDelivery).toEqual({ status: "not_configured" });
+    expect(result.invitationDelivery).toEqual({ kind: "invitation", status: "not_configured" });
+  });
+
+  it("notifica proprietária existente com senha sem criar convite", async () => {
+    const existingOwner = { id: 20, email: "owner@cliente.test", passwordHash: "hash-existente" };
+    dbMocks.getUserByEmail.mockResolvedValue(existingOwner);
+    dbMocks.createAccount.mockResolvedValue({ id: 42, name: "Cliente", slug: "cliente" });
+    emailMocks.sendAccountAccessGrantedEmail.mockResolvedValue({ status: "sent", id: "email-access-1" });
+    const { ctx } = context(activeUser);
+
+    const result = await appRouter.createCaller(ctx).accounts.create({ name: "Cliente", slug: "cliente", ownerEmail: existingOwner.email });
+
+    expect(dbMocks.createAccount).toHaveBeenCalledWith(expect.objectContaining({ name: "Cliente", slug: "cliente" }), existingOwner.id, activeUser.id);
+    expect(dbMocks.createAccountInvitation).not.toHaveBeenCalled();
+    expect(emailMocks.sendAccountAccessGrantedEmail).toHaveBeenCalledWith(expect.objectContaining({ accountId: 42, recipientEmail: existingOwner.email, accountName: "Cliente", role: "owner" }));
+    expect(result.invitationDelivery).toEqual({ kind: "access_granted", status: "sent" });
+  });
+
+  it("cria usuário da plataforma e envia ativação sem definir senha", async () => {
+    dbMocks.createPlatformUser.mockResolvedValue({ id: 77, name: "Ana Souza", email: "ana@trama.test", role: "support", activationPending: true });
+    dbMocks.createPasswordResetToken.mockResolvedValue({ reset: { id: 55, expiresAt: new Date("2030-01-08T12:00:00.000Z") }, token: "activation-token", user: { id: 77, email: "ana@trama.test" } });
+    emailMocks.sendPasswordResetEmail.mockResolvedValue({ status: "sent", id: "email-activation-1" });
+    const { ctx } = context(activeUser);
+
+    const result = await appRouter.createCaller(ctx).platform.createUser({ name: "Ana Souza", email: "ana@trama.test", role: "support" });
+
+    expect(dbMocks.createPlatformUser).toHaveBeenCalledWith({ name: "Ana Souza", email: "ana@trama.test", role: "support" });
+    expect(dbMocks.createPasswordResetToken).toHaveBeenCalledWith("ana@trama.test", "pt-BR", { allowPasswordless: true, durationMs: 7 * 24 * 60 * 60 * 1000 });
+    expect(emailMocks.sendPasswordResetEmail).toHaveBeenCalledWith(expect.objectContaining({ resetId: 55, token: "activation-token", recipientEmail: "ana@trama.test", language: "pt-BR" }));
+    expect(dbMocks.markPasswordResetDelivered).toHaveBeenCalledWith(55, "email-activation-1");
+    expect(result.activationDelivery).toEqual({ status: "sent" });
   });
 });

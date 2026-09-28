@@ -371,33 +371,18 @@ export async function getOrCreateLocalUser(email: string, name: string | null = 
   return created;
 }
 
-export async function setLocalUserPassword(userId: number, passwordHash: string, name?: string) {
-  const db = await getDb();
-  if (!db) throw new Error("Banco de dados indisponível no momento.");
-  const passwordChangedAt = new Date();
-  await db.update(users).set({
-    passwordHash,
-    passwordChangedAt,
-    loginMethod: "password",
-    emailVerifiedAt: passwordChangedAt,
-    ...(name ? { name: name.trim() } : {}),
-    lastSignedIn: passwordChangedAt,
-  }).where(eq(users.id, userId));
-  const updated = await db.select().from(users).where(eq(users.id, userId)).limit(1);
-  return updated[0];
-}
-
 const passwordResetDurationMs = 30 * 60 * 1000;
 
-export async function createPasswordResetToken(email: string, language: "pt-BR" | "en-US") {
+export async function createPasswordResetToken(email: string, language: "pt-BR" | "en-US", options?: { allowPasswordless?: boolean; durationMs?: number }) {
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível no momento.");
   const user = await getUserByEmail(email);
-  if (!user || !user.passwordHash || !user.email) return undefined;
+  if (!user || !user.email) return undefined;
+  if (!options?.allowPasswordless && !user.passwordHash) return undefined;
 
   const token = randomBytes(32).toString("base64url");
   const tokenHash = hashInvitationToken(token);
-  const expiresAt = new Date(Date.now() + passwordResetDurationMs);
+  const expiresAt = new Date(Date.now() + (options?.durationMs ?? passwordResetDurationMs));
   const reset = await db.transaction(async tx => {
     await tx.update(passwordResetTokens).set({ usedAt: new Date() }).where(and(eq(passwordResetTokens.userId, user.id), isNull(passwordResetTokens.usedAt)));
     await tx.insert(passwordResetTokens).values({ userId: user.id, tokenHash, language, expiresAt });
@@ -413,7 +398,7 @@ export async function getPasswordResetByToken(token: string) {
   const tokenHash = hashInvitationToken(token);
   const rows = await db.select({ reset: passwordResetTokens, user: users }).from(passwordResetTokens).innerJoin(users, eq(passwordResetTokens.userId, users.id)).where(eq(passwordResetTokens.tokenHash, tokenHash)).limit(1);
   const resolved = rows[0];
-  if (!resolved || resolved.reset.usedAt || resolved.reset.expiresAt.getTime() < Date.now() || !resolved.user.passwordHash) return undefined;
+  if (!resolved || resolved.reset.usedAt || resolved.reset.expiresAt.getTime() < Date.now()) return undefined;
   return resolved;
 }
 
@@ -424,7 +409,7 @@ export async function resetLocalUserPassword(token: string, passwordHash: string
   return db.transaction(async tx => {
     const rows = await tx.select({ reset: passwordResetTokens, user: users }).from(passwordResetTokens).innerJoin(users, eq(passwordResetTokens.userId, users.id)).where(eq(passwordResetTokens.tokenHash, tokenHash)).limit(1);
     const resolved = rows[0];
-    if (!resolved || resolved.reset.usedAt || resolved.reset.expiresAt.getTime() < Date.now() || !resolved.user.passwordHash) throw new Error("Este link de recuperação é inválido, já foi utilizado ou expirou.");
+    if (!resolved || resolved.reset.usedAt || resolved.reset.expiresAt.getTime() < Date.now()) throw new Error("Este link de recuperação é inválido, já foi utilizado ou expirou.");
     const passwordChangedAt = new Date();
     const consumed = await tx.update(passwordResetTokens).set({ usedAt: passwordChangedAt }).where(and(eq(passwordResetTokens.id, resolved.reset.id), isNull(passwordResetTokens.usedAt), gt(passwordResetTokens.expiresAt, passwordChangedAt)));
     if (!consumed[0]?.affectedRows) throw new Error("Este link de recuperação é inválido, já foi utilizado ou expirou.");

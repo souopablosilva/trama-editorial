@@ -169,7 +169,7 @@ import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
 import { adminProcedure, protectedProcedure, publicProcedure, router } from "./_core/trpc";
 import { createLocalSessionToken, hashPassword, verifyPassword } from "./localAuth";
-import { sendAccountInvitationEmail, sendEmailVerificationEmail, sendPasswordResetEmail } from "./invitationEmail";
+import { sendAccountAccessGrantedEmail, sendAccountInvitationEmail, sendEmailVerificationEmail, sendPasswordResetEmail } from "./invitationEmail";
 import { consumeTransactionalEmailQuota, getRequestIp, type TransactionalEmailAction } from "./emailAbuseProtection";
 import { isNewsletterDeliveryConfigured } from "./newsletterDelivery";
 import { assertVerifiedForExternalDelivery, assertVerifiedForPublishing, getPublicationPlanAccess, requireAccountCapability, requirePublicationCapability } from "./planAccess";
@@ -238,7 +238,7 @@ async function deliverAccountInvitation(input: {
     expiresAt,
   });
   if (delivery.status === "sent") await markAccountInvitationDelivered(invitation.id, delivery.id);
-  return { status: delivery.status } as const;
+  return { kind: "invitation" as const, status: delivery.status };
 }
 
 async function deliverEmailVerification(input: { verification: { id: number; expiresAt: Date }; token: string; recipientEmail: string; language: "pt-BR" | "en-US" }) {
@@ -585,9 +585,25 @@ export const appRouter = router({
     }),
   }),
   platform: router({
-    createUser: adminProcedure.input(z.object({ name: z.string().trim().min(2).max(160), email: emailSchema, role: z.enum(["admin", "support", "finance"]) })).mutation(({ input }) =>
-      createPlatformUser(input),
-    ),
+    createUser: adminProcedure.input(z.object({ name: z.string().trim().min(2).max(160), email: emailSchema, role: z.enum(["admin", "support", "finance"]) })).mutation(async ({ ctx, input }) => {
+      const created = await createPlatformUser(input);
+      let activationDelivery: { status: string } | undefined;
+      if (created.activationPending) {
+        if (!await canDispatchTransactionalEmail(ctx.req, "password-reset", input.email)) tooManyEmailRequests();
+        const activation = await createPasswordResetToken(input.email, "pt-BR", { allowPasswordless: true, durationMs: 7 * 24 * 60 * 60 * 1000 });
+        if (activation) {
+          try {
+            const delivery = await sendPasswordResetEmail({ resetId: activation.reset.id, token: activation.token, recipientEmail: input.email, expiresAt: activation.reset.expiresAt, language: "pt-BR" });
+            if (delivery.status === "sent") await markPasswordResetDelivered(activation.reset.id, delivery.id);
+            activationDelivery = { status: delivery.status };
+          } catch (error) {
+            console.error("[Platform] Falha ao entregar o email de ativação", error);
+            activationDelivery = { status: "failed" };
+          }
+        }
+      }
+      return { ...created, activationDelivery };
+    }),
     accounts: adminProcedure.query(() => listPlatformAccounts()),
     auditEvents: adminProcedure.query(() => listPlatformAccountAuditEvents(40)),
     emailDelivery: adminProcedure
@@ -618,8 +634,10 @@ export const appRouter = router({
       if (ownerEmail && !await canDispatchTransactionalEmail(ctx.req, "account-invitation", ownerEmail)) tooManyEmailRequests();
       const owner = ownerEmail ? (await getUserByEmail(ownerEmail) ?? await getOrCreateLocalUser(ownerEmail)) : ctx.user;
       const account = await createAccount(accountInput, owner.id, ctx.user.id);
-      const invitationDelivery = ownerEmail && !owner.passwordHash
-        ? await deliverAccountInvitation({ account, email: ownerEmail, role: "owner", actorUserId: ctx.user.id })
+      const invitationDelivery = ownerEmail
+        ? owner.passwordHash
+          ? { kind: "access_granted" as const, status: (await sendAccountAccessGrantedEmail({ accountId: account.id, recipientEmail: ownerEmail, accountName: account.name, role: "owner" })).status }
+          : await deliverAccountInvitation({ account, email: ownerEmail, role: "owner", actorUserId: ctx.user.id })
         : undefined;
       return { ...account, invitationDelivery };
     }),
@@ -663,12 +681,12 @@ export const appRouter = router({
       const members = await listAccountMembers(account.id);
       const memberAlreadyExists = existingUser ? members.some(({ user }) => user.id === existingUser.id) : false;
       if (!memberAlreadyExists && license && members.length >= license.seatLimit) throw new Error(`O limite de ${license.seatLimit} assento(s) desta licença foi atingido.`);
-      if ((!existingUser || !existingUser.passwordHash) && !await canDispatchTransactionalEmail(ctx.req, "account-invitation", input.email)) tooManyEmailRequests();
+      if (!await canDispatchTransactionalEmail(ctx.req, "account-invitation", input.email)) tooManyEmailRequests();
       const member = existingUser ?? await getOrCreateLocalUser(input.email);
       const assignment = await assignAccountMemberRole(account.id, input.email, input.role, ctx.user.id);
-      const invitationDelivery = !member.passwordHash
-        ? await deliverAccountInvitation({ account, email: input.email, role: input.role, actorUserId: ctx.user.id })
-        : undefined;
+      const invitationDelivery = member.passwordHash
+        ? { kind: "access_granted" as const, status: (await sendAccountAccessGrantedEmail({ accountId: account.id, recipientEmail: input.email, accountName: account.name, role: input.role })).status }
+        : await deliverAccountInvitation({ account, email: input.email, role: input.role, actorUserId: ctx.user.id });
       return { ...assignment, invitationDelivery };
     }),
   }),

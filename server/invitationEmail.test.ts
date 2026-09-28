@@ -6,7 +6,7 @@ const dbMocks = vi.hoisted(() => ({ isEmailSuppressed: vi.fn() }));
 vi.mock("resend", () => ({ Resend: vi.fn(() => ({ emails: { send } })) }));
 vi.mock("./db", () => dbMocks);
 
-import { sendAccountInvitationEmail, sendEmailVerificationEmail, sendPasswordResetEmail } from "./invitationEmail";
+import { buildAccountAccessGrantedEmail, buildAccountInvitationEmail, buildEmailVerificationEmail, buildPasswordResetEmail, sendAccountInvitationEmail, sendEmailVerificationEmail, sendPasswordResetEmail } from "./invitationEmail";
 
 describe("entrega de convite pela Resend", () => {
   beforeEach(() => {
@@ -54,6 +54,16 @@ describe("entrega de convite pela Resend", () => {
 
     expect(result).toEqual({ status: "sent", id: "email_verify_31" });
     expect(send).toHaveBeenCalledWith(expect.objectContaining({ subject: "Confirme seu e-mail · Trama Editorial", text: expect.stringContaining("https://trama.example/verify-email?token=verify-token") }), { idempotencyKey: "email-verification/31" });
+  });
+
+  it("monta o email de acesso liberado com CTA de login e sem link de token", async () => {
+    const email = buildAccountAccessGrantedEmail({ recipientEmail: "Editora@Exemplo.com", accountName: "Ai & Co", role: "admin", appUrl: "https://trama.example" });
+
+    expect(email.subject).toBe("Você tem acesso à conta Ai & Co · Trama Editorial");
+    expect(email.text).toContain("https://trama.example/login");
+    expect(email.text).not.toContain("token=");
+    expect(email.html).toContain("Entrar no Trama Editorial");
+    expect(email.html).toContain("editora@exemplo.com");
   });
 
   it("não chama a Resend quando o destinatário está suprimido", async () => {

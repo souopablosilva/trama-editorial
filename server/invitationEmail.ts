@@ -265,6 +265,46 @@ export function buildPasswordResetEmail(input: { token: string; recipientEmail: 
   return { subject: content.subject, html, text: content.text };
 }
 
+export function buildAccountAccessGrantedEmail(input: { recipientEmail: string; accountName: string; role: "owner" | "admin" | "member"; appUrl: string }) {
+  const accountName = escapeHtml(input.accountName);
+  const year = String(new Date().getUTCFullYear());
+  const roleLabel = { owner: "Proprietária", admin: "Admin", member: "Membro" }[input.role];
+  const loginUrl = new URL("/login", input.appUrl).toString();
+  const html = renderTramaEmailShell({
+    language: "pt-BR",
+    headTitle: `Você tem acesso à conta ${input.accountName} · Trama Editorial`,
+    previewText: `A conta ${input.accountName} adicionou seu endereço à equipe no Trama Editorial.`,
+    eyebrow: "Acesso liberado",
+    title: "Você tem acesso a uma nova conta.",
+    introHtml: `A conta <strong>${accountName}</strong> adicionou seu endereço à equipe no Trama Editorial. O acesso já está ativo — entre com seu e-mail e senha atuais para começar a operar.`,
+    metaRows: [["Conta", accountName], ["Papel", escapeHtml(roleLabel)]],
+    actionUrl: loginUrl,
+    actionLabel: "Entrar no Trama Editorial",
+    securityNote: `Se você não reconhece este acesso, peça para a pessoa que administra a conta ${accountName} remover seu endereço da equipe.`,
+    recipientEmail: input.recipientEmail,
+    footerWhy: `Você recebeu este e-mail porque seu endereço foi adicionado à equipe da conta ${accountName}.`,
+    year,
+  });
+  const text = [
+    "Trama Editorial · Acesso liberado",
+    "",
+    "Você tem acesso a uma nova conta.",
+    "",
+    `A conta ${input.accountName} adicionou seu endereço à equipe no Trama Editorial. O acesso já está ativo — entre com seu e-mail e senha atuais para começar a operar.`,
+    "",
+    `Entre em: ${loginUrl}`,
+    "",
+    `Conta: ${input.accountName}`,
+    `Papel: ${roleLabel}`,
+    "",
+    `Se você não reconhece este acesso, peça para a pessoa que administra a conta ${input.accountName} remover seu endereço da equipe.`,
+    "",
+    `Enviado para ${normalizeEmail(input.recipientEmail)}. Você recebeu este e-mail porque seu endereço foi adicionado à equipe da conta ${input.accountName}.`,
+    `© ${year} Trama Editorial · Plataforma editorial para publicações independentes`,
+  ].join("\n");
+  return { subject: `Você tem acesso à conta ${input.accountName} · Trama Editorial`, html, text };
+}
+
 export function buildEmailVerificationEmail(input: { token: string; recipientEmail: string; expiresAt: Date; language: EmailLanguage; appUrl: string }) {
   const verifyUrl = new URL("/verify-email", input.appUrl);
   verifyUrl.searchParams.set("token", input.token);
@@ -376,6 +416,29 @@ export async function sendAccountInvitationEmail(input: {
     text: email.text,
     tags: [{ name: "category", value: "account-invite" }, { name: "invitation_id", value: String(input.invitationId) }],
   }, { idempotencyKey: `account-invite/${input.invitationId}` });
+  if (result.error) return { status: "failed", message: result.error.message };
+  if (!result.data?.id) return { status: "failed", message: "A Resend não retornou o identificador de entrega." };
+  return { status: "sent", id: result.data.id };
+}
+
+export async function sendAccountAccessGrantedEmail(input: {
+  accountId: number;
+  recipientEmail: string;
+  accountName: string;
+  role: "owner" | "admin" | "member";
+}): Promise<InvitationDelivery> {
+  const delivery = await prepareDelivery(input.recipientEmail);
+  if (delivery.status !== "ready") return delivery;
+
+  const email = buildAccountAccessGrantedEmail({ recipientEmail: input.recipientEmail, accountName: input.accountName, role: input.role, appUrl: ENV.appUrl });
+  const result = await new Resend(ENV.resendApiKey).emails.send({
+    from: delivery.from,
+    to: input.recipientEmail,
+    subject: email.subject,
+    html: email.html,
+    text: email.text,
+    tags: [{ name: "category", value: "account-access" }, { name: "account_id", value: String(input.accountId) }],
+  }, { idempotencyKey: `account-access/${input.accountId}/${normalizeEmail(input.recipientEmail)}` });
   if (result.error) return { status: "failed", message: result.error.message };
   if (!result.data?.id) return { status: "failed", message: "A Resend não retornou o identificador de entrega." };
   return { status: "sent", id: result.data.id };
