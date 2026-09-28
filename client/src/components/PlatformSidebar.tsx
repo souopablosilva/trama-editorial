@@ -1,4 +1,5 @@
 import { t } from "@/lib/i18n";
+import { SidebarSessionFooter } from "@/components/SidebarSessionFooter";
 import { Activity, BarChart3, Building2, CalendarClock, Users } from "lucide-react";
 import { useLocation } from "wouter";
 
@@ -23,6 +24,7 @@ export function PlatformSidebar({ active }: PlatformSidebarProps) {
         <button onClick={() => setLocation("/admin/accounts")} className={itemClass("Contas")}><Building2 size={17} /> Contas</button>
         <button onClick={() => setLocation("/admin/team")} className={itemClass("Equipe")}><Users size={17} /> {t("Equipe")}</button>
       </nav>
+      <SidebarSessionFooter />
     </aside>
   );
 }

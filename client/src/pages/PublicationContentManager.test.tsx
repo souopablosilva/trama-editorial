@@ -7,6 +7,8 @@ const mocks = vi.hoisted(() => ({
   archive: vi.fn(),
   duplicate: vi.fn(),
   invalidate: vi.fn(),
+  setMeData: vi.fn(),
+  invalidateMe: vi.fn(),
   publication: { data: { id: 30001, name: "O café que te dei" }, isLoading: false },
   content: { data: [
     { id: 41, type: "news", status: "draft", title: "Rascunho do Café", summary: "Anotação privada do caderno." },
@@ -22,7 +24,8 @@ vi.mock("@/lib/trpc", () => ({
       archiveContent: { useMutation: () => ({ mutate: mocks.archive, isPending: false }) },
       duplicateContent: { useMutation: () => ({ mutate: mocks.duplicate, isPending: false }) },
     },
-    useUtils: () => ({ publications: { adminContent: { invalidate: mocks.invalidate } } }),
+    auth: { me: { useQuery: () => ({ data: { name: "Pablo Silva", email: "pablo@trama.test" }, isLoading: false }) }, logout: { useMutation: () => ({ mutate: vi.fn(), isPending: false }) } },
+    useUtils: () => ({ publications: { adminContent: { invalidate: mocks.invalidate } }, auth: { me: { setData: mocks.setMeData, invalidate: mocks.invalidateMe } } }),
   },
 }));
 

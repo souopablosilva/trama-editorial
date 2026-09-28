@@ -12,7 +12,8 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@/lib/trpc", () => ({
   trpc: {
-    useUtils: () => ({ publications: { adminNavigation: { invalidate: mocks.invalidate }, navigation: { invalidate: mocks.invalidate } } }),
+    auth: { me: { useQuery: () => ({ data: { name: "Pablo Silva", email: "pablo@trama.test" }, isLoading: false }) }, logout: { useMutation: () => ({ mutate: vi.fn(), isPending: false }) } },
+    useUtils: () => ({ publications: { adminNavigation: { invalidate: mocks.invalidate }, navigation: { invalidate: mocks.invalidate } }, auth: { me: { setData: vi.fn(), invalidate: vi.fn() } } }),
     publications: {
       getBySlug: { useQuery: () => mocks.publication },
       adminNavigation: { useQuery: (input: unknown) => { mocks.query(input); return mocks.navigation; } },

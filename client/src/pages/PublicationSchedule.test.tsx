@@ -13,6 +13,8 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@/lib/trpc", () => ({
   trpc: {
+    auth: { me: { useQuery: () => ({ data: { name: "Pablo Silva", email: "pablo@trama.test" }, isLoading: false }) }, logout: { useMutation: () => ({ mutate: vi.fn(), isPending: false }) } },
+    useUtils: () => ({ auth: { me: { setData: vi.fn(), invalidate: vi.fn() } } }),
     publications: {
       getBySlug: { useQuery: () => ({ data: mocks.publication, isLoading: false }) },
       adminContent: { useQuery: () => ({ data: mocks.content, isLoading: false }) },
