@@ -8,7 +8,6 @@ export const ENV = {
   cookieSecret: process.env.JWT_SECRET ?? "",
   databaseUrl: process.env.DATABASE_URL ?? "",
   oAuthServerUrl: process.env.OAUTH_SERVER_URL ?? "",
-  ownerOpenId: process.env.OWNER_OPEN_ID ?? "",
   appUrl: process.env.APP_URL ?? "",
   superAdminEmail: process.env.SUPERADMIN_EMAIL?.trim().toLowerCase() ?? "",
   superAdminName: process.env.SUPERADMIN_NAME?.trim() ?? "Administradora do Trama",

@@ -5,7 +5,7 @@
 - Trate o banco central como vazio e descartável. Não preserve estado de contas, licenças, integrantes, convites, sessões, tokens ou auditoria de desenvolvimento.
 - Não crie migrações de dados, backfills ou camadas de compatibilidade apenas para manter esse estado. Use migrações somente quando uma alteração estrutural de schema for necessária para o produto final.
 - Considere que existe apenas a administradora geral na operação central durante esta fase.
-- Preserve o conteúdo, a identidade e a configuração das publicações **Tutoriais de IA** e **O café que te dei**. Antes de qualquer reinicialização que possa afetá-las, garanta uma estratégia de exportação, bootstrap ou restauração.
+- Não preserve nem restaure tenants editoriais de desenvolvimento. Publicações e contas só existem depois de uma ação explícita do fluxo de produto.
 - Reavalie estas regras antes do lançamento, da entrada de clientes reais ou da ativação de cobrança.
 
 A justificativa e o escopo completo estão em `docs/DEVELOPMENT_DATA_POLICY.md`.
@@ -36,7 +36,7 @@ No plano Grátis, a conta possui atualmente limite de uma publicação e uma pro
 
 ## Temas editoriais independentes
 
-O repositório do Trama **não contém contas, publicações ou conteúdo demo**. Um banco novo deve nascer apenas com o schema, o superadministrador configurado e nenhum tenant editorial. As migrations não devem inserir `Tutoriais de IA`, `O café que te dei`, `trama-inicial` ou qualquer outra conta técnica.
+O repositório do Trama **não contém contas, publicações ou conteúdo demo**. Um banco novo deve nascer apenas com o schema, o superadministrador configurado e nenhum tenant editorial. As migrations não devem inserir nenhuma publicação, conta técnica ou tenant.
 
 Os antigos blogs foram extraídos como temas independentes:
 

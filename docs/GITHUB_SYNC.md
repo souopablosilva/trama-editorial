@@ -1,6 +1,6 @@
 # Sincronização com GitHub
 
-O repositório privado oficial do código é [`souopablosilva/tutoriais-de-ia`](https://github.com/souopablosilva/tutoriais-de-ia). O remoto local chamado `github` aponta para esse destino; o remoto `origin` continua reservado ao fluxo gerenciado de publicação do portal.
+O repositório privado oficial do código é [`souopablosilva/trama-editorial`](https://github.com/souopablosilva/trama-editorial). O remoto local chamado `github` aponta para esse destino; o remoto `origin` continua reservado ao fluxo gerenciado de publicação do portal.
 
 > **Regra operacional:** ao concluir uma mudança do portal, valide-a, salve a versão publicada e execute um único commit com push para a branch `main` do GitHub.
 

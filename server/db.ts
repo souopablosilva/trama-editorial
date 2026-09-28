@@ -281,9 +281,6 @@ export async function upsertUser(user: InsertUser): Promise<void> {
     if (user.role !== undefined) {
       values.role = user.role;
       updateSet.role = user.role;
-    } else if (user.openId === ENV.ownerOpenId) {
-      values.role = 'admin';
-      updateSet.role = 'admin';
     }
 
     if (!values.lastSignedIn) {
@@ -1034,16 +1031,6 @@ export async function createAccount(input: AccountInput, ownerUserId: number, ac
     await tx.insert(accountAuditEvents).values({ accountId: created[0].id, actorUserId, action: "account.create", entityType: "account", entityId: created[0].id, summary: `Conta criada com o plano ${plan}.` });
     return created[0];
   });
-}
-
-async function getOrCreateAccountForOwner(ownerUserId: number) {
-  const db = await getDb();
-  if (!db) throw new Error("Banco de dados indisponível no momento.");
-  const existing = await db.select().from(accounts).where(eq(accounts.ownerUserId, ownerUserId)).orderBy(asc(accounts.id)).limit(1);
-  if (existing[0]) return existing[0];
-  const owner = await db.select({ name: users.name }).from(users).where(eq(users.id, ownerUserId)).limit(1);
-  const account = await createAccount({ name: owner[0]?.name?.trim() || `Conta ${ownerUserId}`, slug: `conta-${ownerUserId}` }, ownerUserId);
-  return account;
 }
 
 export async function getPublicationBySlug(slug: string) {
