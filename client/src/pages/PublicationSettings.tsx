@@ -29,7 +29,7 @@ export default function PublicationSettings() {
     if (!publication.data) return;
     const theme = publication.data.theme ?? "";
     const parsedTheme = parsePublicationTheme(theme);
-    const configuredPreset = parsedTheme.preset ?? (parsedTheme.home === "ocafe-notebook" || publication.data.slug === "o-cafe-que-te-dei" ? "cafe-notebook" : publication.data.slug === "tutoriais-de-ia" ? "solflare" : "trama-default");
+    const configuredPreset = parsedTheme.preset ?? "trama-default";
     setForm({ name: publication.data.name, description: publication.data.description, logoUrl: publication.data.logoUrl ?? "", coverImageUrl: publication.data.coverImageUrl ?? "", customDomain: publication.data.customDomain ?? "", theme });
     setPreset(configuredPreset);
     setCustomColors({ background: parsedTheme.colors?.background ?? "#FFF9ED", foreground: parsedTheme.colors?.foreground ?? "#172126", accent: parsedTheme.colors?.accent ?? "#006D77" });

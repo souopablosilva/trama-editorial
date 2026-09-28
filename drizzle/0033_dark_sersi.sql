@@ -1,8 +1,4 @@
 ALTER TABLE `contentTags` ADD `publicationId` int;--> statement-breakpoint
-UPDATE `contentItems` AS content_item
-INNER JOIN `publications` AS publication ON publication.id = content_item.publicationId
-SET content_item.tags = ''
-WHERE publication.slug = 'o-cafe-que-te-dei';--> statement-breakpoint
 UPDATE `contentTags` AS content_tag
 INNER JOIN (
   SELECT accountId, MIN(id) AS publicationId

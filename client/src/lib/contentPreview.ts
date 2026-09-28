@@ -23,7 +23,7 @@ export type ContentPreview = {
   scheduledFor?: string | null;
 };
 
-const previewPrefix = "tutoriais-de-ia:content-preview:";
+const previewPrefix = "trama:content-preview:";
 const stringFields: (keyof Omit<ContentPreview, "type" | "status" | "featured" | "scheduledFor">)[] = [
   "title", "slug", "summary", "body", "category", "tools", "level", "duration", "artifact",
   "promptContent", "skillContent", "toolOptions", "tags", "qaChecklist",

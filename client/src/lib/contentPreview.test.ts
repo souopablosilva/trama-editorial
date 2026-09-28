@@ -36,6 +36,6 @@ describe("content preview", () => {
   });
 
   it("isola cada prévia em uma chave própria de armazenamento", () => {
-    expect(getContentPreviewStorageKey("abc-123")).toBe("tutoriais-de-ia:content-preview:abc-123");
+    expect(getContentPreviewStorageKey("abc-123")).toBe("trama:content-preview:abc-123");
   });
 });

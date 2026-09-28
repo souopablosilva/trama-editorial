@@ -34,39 +34,31 @@ Uma conta nova nasce **sem publicação padrão**. Tanto o cadastro freemium em 
 
 No plano Grátis, a conta possui atualmente limite de uma publicação e uma proprietária. Não adicionar automaticamente um blog a novas contas sem uma decisão explícita de produto.
 
-## Publicações editoriais de demonstração
+## Temas editoriais independentes
 
-### Tutoriais de IA
+O repositório do Trama **não contém contas, publicações ou conteúdo demo**. Um banco novo deve nascer apenas com o schema, o superadministrador configurado e nenhum tenant editorial. As migrations não devem inserir `Tutoriais de IA`, `O café que te dei`, `trama-inicial` ou qualquer outra conta técnica.
 
-- Foi criado pela migration estrutural `drizzle/0009_bright_the_hunter.sql`.
-- Seu slug é `tutoriais-de-ia` e sua descrição inicial é `IA que vira trabalho feito.`.
-- A migration `drizzle/0027_slippery_shockwave.sql` criou a conta `trama-inicial` / **Conta inicial do Trama** e associou a publicação existente a ela.
-- O acervo editorial desta publicação deve ser preservado durante limpezas ou recriações do banco.
-- Sua experiência pública é a home React de `client/src/pages/Home.tsx`, resolvida por `client/src/components/PublicationHomeRegistry.tsx`.
+Os antigos blogs foram extraídos como temas independentes:
 
-### O café que te dei
+- [trama-theme-o-cafe](https://github.com/souopablosilva/trama-theme-o-cafe): tema `theme-o-cafe`;
+- [trama-theme-tutoriais-de-ia](https://github.com/souopablosilva/trama-theme-tutoriais-de-ia): tema `theme-tutoriais-de-ia`.
 
-- Seu slug é `o-cafe-que-te-dei`.
-- Seu contrato de identidade e navegação está em `server/ocafeBootstrap.ts`.
-- A rotina `ensureOCafePublicationForOwner` em `server/db.ts` cria a publicação se necessário, garante o proprietário, garante o membership e insere apenas itens de navegação ausentes.
-- O bootstrap é idempotente e não deve sobrescrever proprietário, conteúdo ou configurações existentes.
-- A conta proprietária é a conta do proprietário configurado no ambiente. Se esse proprietário ainda não tiver uma conta, `getOrCreateAccountForOwner` pode criar uma conta técnica no formato `conta-{userId}`. Não presumir, em código ou documentação, que o Café sempre está na mesma conta do Tutoriais sem consultar o banco.
-- Sua experiência pública é `client/src/components/OCafePublicationHome.tsx`.
-
-As duas publicações usam a resolução por publicação e por conta. Não criar fallback global que misture conteúdo, membros, audiência ou navegação entre blogs.
+Esses repositórios contêm somente apresentação. Contas, publicações, autores, conteúdo, navegação, newsletter, autenticação e billing continuam pertencendo ao Trama. Os temas não criam nem inicializam dados no banco.
 
 ## Temas e identidade visual
 
-O campo `publications.theme` armazena JSON específico de cada publicação. O registro de experiências públicas está em `client/src/components/PublicationHomeRegistry.tsx`.
+O campo `publications.theme` armazena JSON específico de cada publicação. O core mantém apenas o contrato neutro em `client/src/components/PublicationHomeRegistry.tsx`; ele não importa componentes React dos blogs. A seleção usa, por exemplo:
 
-Presets atualmente suportados:
+```json
+{"themeId": "theme-o-cafe", "version": "0.1.0"}
+```
+
+Presets do core:
 
 - `trama-default`: tema editorial padrão;
-- `solflare`: direção visual vibrante para aprendizado e IA;
-- `cafe-notebook`: direção de caderno de campo para O Café;
 - `custom`: paleta própria, quando o plano permitir.
 
-A resolução atual associa `o-cafe-que-te-dei` ao `OCafePublicationHome` e `tutoriais-de-ia` à home do Tutoriais. O tema de uma publicação não deve alterar a paleta, a tipografia ou a identidade do painel central do Trama.
+A distribuição de bundles remotos/URLs dos temas é uma etapa posterior do adaptador de runtime. Enquanto ela não estiver habilitada, um `themeId` externo cai na home editorial genérica; isso é intencional e evita acoplamento de deploy entre os repositórios.
 
 A tela administrativa para alterar nome, descrição, logo, capa, domínio e tema é:
 
@@ -74,19 +66,11 @@ A tela administrativa para alterar nome, descrição, logo, capa, domínio e tem
 /:accountSlug/:publicationSlug/admin/settings
 ```
 
-O formulário está em `client/src/pages/PublicationSettings.tsx`. O menu público é alterado em:
-
-```text
-/:accountSlug/:publicationSlug/admin/navigation
-```
-
-A navegação é persistida por publicação e deve permanecer isolada por `publicationId`.
+O menu público é alterado em `/:accountSlug/:publicationSlug/admin/navigation`.
 
 ## Limite atual de edição de páginas
 
-O produto possui edição de conteúdo, templates, trilhas, navegação, identidade e temas. Ainda não possui um construtor visual genérico de páginas estáticas com blocos, drag-and-drop ou edição livre da composição da home.
-
-Mudanças estruturais na home do Tutoriais ou do Café exigem alteração dos componentes React registrados em `PublicationHomeRegistry.tsx`. Mudanças de nome, descrição, imagens, cores, preset e menu devem ser feitas pelas telas administrativas existentes antes de criar uma nova camada de page builder.
+O produto possui edição de conteúdo, templates, trilhas, navegação, identidade e temas. Ainda não possui um construtor visual genérico de páginas estáticas com blocos, drag-and-drop ou edição livre da composição da home. A composição visual de cada blog deve evoluir no respectivo repositório de tema, não em `trama-editorial`.
 
 ## Exclusão de contas
 
@@ -95,4 +79,4 @@ Existem dois fluxos e eles não devem ser confundidos:
 - A proprietária agenda o encerramento reversível da própria conta, com janela de recuperação.
 - A administradora geral usa a ação exclusiva de exclusão definitiva no detalhe administrativo para cancelar assinaturas e executar o purge total da conta.
 
-A proteção da conta `trama-inicial` e a preservação das duas publicações demo continuam obrigatórias. Detalhes operacionais estão em `docs/ACCOUNT_CLOSURE.md`.
+Não existe conta demo protegida no core. A exclusão de contas segue as mesmas regras para qualquer tenant criado pelo usuário; detalhes operacionais estão em `docs/ACCOUNT_CLOSURE.md`.

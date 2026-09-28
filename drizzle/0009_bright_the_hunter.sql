@@ -36,18 +36,6 @@ ALTER TABLE `learningPaths` ADD `publicationId` int;--> statement-breakpoint
 ALTER TABLE `newsletterSubscribers` ADD `publicationId` int;--> statement-breakpoint
 ALTER TABLE `siteNavigationItems` ADD `publicationId` int;--> statement-breakpoint
 ALTER TABLE `teamInterestLeads` ADD `publicationId` int;--> statement-breakpoint
-INSERT INTO `publications` (`name`, `slug`, `description`, `theme`)
-VALUES ('Tutoriais de IA', 'tutoriais-de-ia', 'IA que vira trabalho feito.', '{"palette":"oficina-solar"}');--> statement-breakpoint
-SET @initialPublicationId = (SELECT `id` FROM `publications` WHERE `slug` = 'tutoriais-de-ia' LIMIT 1);--> statement-breakpoint
-UPDATE `publications` SET `ownerUserId` = (SELECT `id` FROM `users` WHERE `role` = 'admin' ORDER BY `id` ASC LIMIT 1) WHERE `id` = @initialPublicationId;--> statement-breakpoint
-INSERT INTO `publicationMembers` (`publicationId`, `userId`, `role`)
-SELECT @initialPublicationId, `id`, 'owner' FROM `users` WHERE `role` = 'admin';--> statement-breakpoint
-UPDATE `contentItems` SET `publicationId` = @initialPublicationId WHERE `publicationId` IS NULL;--> statement-breakpoint
-UPDATE `contentTags` SET `publicationId` = @initialPublicationId WHERE `publicationId` IS NULL;--> statement-breakpoint
-UPDATE `learningPaths` SET `publicationId` = @initialPublicationId WHERE `publicationId` IS NULL;--> statement-breakpoint
-UPDATE `newsletterSubscribers` SET `publicationId` = @initialPublicationId WHERE `publicationId` IS NULL;--> statement-breakpoint
-UPDATE `siteNavigationItems` SET `publicationId` = @initialPublicationId WHERE `publicationId` IS NULL;--> statement-breakpoint
-UPDATE `teamInterestLeads` SET `publicationId` = @initialPublicationId WHERE `publicationId` IS NULL;--> statement-breakpoint
 ALTER TABLE `contentItems` ADD CONSTRAINT `content_items_publication_slug_unique` UNIQUE(`publicationId`,`slug`);--> statement-breakpoint
 ALTER TABLE `contentTags` ADD CONSTRAINT `content_tags_publication_name_unique` UNIQUE(`publicationId`,`name`);--> statement-breakpoint
 ALTER TABLE `contentTags` ADD CONSTRAINT `content_tags_publication_slug_unique` UNIQUE(`publicationId`,`slug`);--> statement-breakpoint

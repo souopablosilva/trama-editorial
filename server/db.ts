@@ -53,7 +53,6 @@ import { DEFAULT_NAVIGATION_ITEMS, type NavigationItemKey } from "../shared/navi
 import { getPlanDefinition, type AccountPlan } from "../shared/plans";
 import { isPublicationWebhookEventType, type PublicationWebhookEventType } from "../shared/webhooks";
 import { ENV } from './_core/env';
-import { ensureOCafePublication, O_CAFE_NAVIGATION, O_CAFE_PUBLICATION } from "./ocafeBootstrap";
 
 let _db: ReturnType<typeof drizzle> | null = null;
 
@@ -299,10 +298,6 @@ export async function upsertUser(user: InsertUser): Promise<void> {
       set: updateSet,
     });
 
-    if (user.openId === ENV.ownerOpenId) {
-      const owner = await getUserByOpenId(user.openId);
-      if (owner) await ensureOCafePublicationForOwner(owner.id);
-    }
   } catch (error) {
     console.error("[Database] Failed to upsert user:", error);
     throw error;
@@ -679,7 +674,6 @@ export async function requestAccountDeletion(accountSlug: string, actorUserId: n
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível no momento.");
   if (confirmation.trim() !== accountSlug) throw new Error("Digite o endereço exato da conta para confirmar o encerramento.");
-  if (accountSlug === "trama-inicial") throw new Error("A conta editorial de demonstração não pode ser encerrada por este fluxo.");
   return db.transaction(async tx => {
     const rows = await tx.select({ account: accounts, role: accountMembers.role })
       .from(accounts)
@@ -735,7 +729,6 @@ export async function prepareImmediateAccountDeletion(accountSlug: string, actor
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível no momento.");
   if (confirmation.trim() !== accountSlug) throw new Error("Digite o endereço exato da conta para confirmar a exclusão definitiva.");
-  if (accountSlug === "trama-inicial") throw new Error("A conta editorial de demonstração não pode ser excluída por este fluxo.");
   return db.transaction(async tx => {
     const resolved = (await tx.select().from(accounts).where(eq(accounts.slug, accountSlug)).limit(1).for("update"))[0];
     if (!resolved) throw new Error("Conta não encontrada.");
@@ -767,7 +760,6 @@ export async function purgeAccountData(accountId: number, now = new Date(), opti
       .limit(1)
       .for("update");
     if (!due[0]) return { purged: false as const, reason: "not_due" as const };
-    if (due[0].slug === "trama-inicial") throw new Error("A conta editorial de demonstração não pode ser removida.");
 
     const publicationRows = await tx.select({ id: publications.id }).from(publications).where(eq(publications.accountId, accountId));
     const publicationIds = publicationRows.map(row => row.id);
@@ -1149,54 +1141,6 @@ export async function createPublication(input: PublicationInput, accountId: numb
     await tx.insert(routeSlugs).values({ slug: publicationRouteSlug(account[0].slug, publication[0].slug), kind: "publication", publicationId: publication[0].id });
     return publication[0];
   });
-}
-
-/**
- * Creates the initial coffee publication once, then only restores missing ownership
- * or default navigation for the configured project owner on future calls.
- */
-export async function ensureOCafePublicationForOwner(ownerUserId: number) {
-  const db = await getDb();
-  if (!db) throw new Error("Banco de dados indisponível no momento.");
-  const account = await getOrCreateAccountForOwner(ownerUserId);
-
-  return ensureOCafePublication({
-    findBySlug: async (slug) => {
-      const result = await db.select({ id: publications.id, ownerUserId: publications.ownerUserId }).from(publications).where(and(eq(publications.accountId, account.id), eq(publications.slug, slug))).limit(1);
-      return result[0];
-    },
-    create: async (ownerId) => {
-      await db.insert(publications).values({ ...O_CAFE_PUBLICATION, accountId: account.id, ownerUserId: ownerId });
-      const created = await db.select({ id: publications.id, ownerUserId: publications.ownerUserId }).from(publications).where(and(eq(publications.accountId, account.id), eq(publications.slug, O_CAFE_PUBLICATION.slug))).limit(1);
-      if (!created[0]) throw new Error("Não foi possível inicializar O café que te dei.");
-      await db.insert(routeSlugs).values({ slug: publicationRouteSlug(account.slug, O_CAFE_PUBLICATION.slug), kind: "publication", publicationId: created[0].id }).onDuplicateKeyUpdate({ set: { publicationId: created[0].id } });
-      return created[0];
-    },
-    claimOwnership: async (publicationId, ownerId) => {
-      await db.update(publications).set({ ownerUserId: ownerId }).where(and(eq(publications.id, publicationId), isNull(publications.ownerUserId)));
-    },
-    ensureOwnerMembership: async (publicationId, ownerId) => {
-      await db.insert(publicationMembers).values({ publicationId, userId: ownerId, role: "owner" }).onDuplicateKeyUpdate({ set: { role: "owner" } });
-    },
-    ensureNavigation: async (publicationId) => {
-      const existing = await db.select({ key: siteNavigationItems.key }).from(siteNavigationItems).where(eq(siteNavigationItems.publicationId, publicationId));
-      const existingKeys = new Set(existing.map((item) => item.key));
-      const missing = O_CAFE_NAVIGATION.filter((item) => !existingKeys.has(item.key));
-      if (missing.length) await db.insert(siteNavigationItems).values(missing.map((item) => ({ ...item, publicationId })));
-    },
-  }, ownerUserId);
-}
-
-/**
- * Ensures that an environment-configured project owner can receive the managed
- * coffee publication even before that person has completed the first browser login.
- */
-export async function ensureOCafePublicationForConfiguredOwner() {
-  if (!ENV.ownerOpenId) return undefined;
-  await upsertUser({ openId: ENV.ownerOpenId, lastSignedIn: new Date() });
-  const owner = await getUserByOpenId(ENV.ownerOpenId);
-  if (!owner) throw new Error("Não foi possível localizar a conta proprietária do projeto.");
-  return ensureOCafePublicationForOwner(owner.id);
 }
 
 export async function updatePublication(publicationId: number, input: PublicationInput) {

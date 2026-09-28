@@ -5,7 +5,7 @@ import net from "net";
 import { createExpressMiddleware } from "@trpc/server/adapters/express";
 import { registerStorageProxy } from "./storageProxy";
 import { appRouter } from "../routers";
-import { checkDatabaseHealth, ensureLocalSuperAdmin, ensureOCafePublicationForConfiguredOwner, getPublicationBySlug, getPublicationTagArchive, listPublicationDiscoverableContent } from "../db";
+import { checkDatabaseHealth, ensureLocalSuperAdmin, getPublicationBySlug, getPublicationTagArchive, listPublicationDiscoverableContent } from "../db";
 import { createContext } from "./context";
 import { serveStatic, setupVite } from "./vite";
 import { ENV } from "./env";
@@ -32,10 +32,6 @@ async function findAvailablePort(startPort: number = 3000): Promise<number> {
     }
   }
   throw new Error(`No available port found starting from ${startPort}`);
-}
-
-async function bootstrapManagedPublications() {
-  await ensureOCafePublicationForConfiguredOwner();
 }
 
 async function bootstrapLocalSuperAdmin() {
@@ -77,10 +73,9 @@ function originForRequest(req: express.Request) {
 async function startServer() {
   warnIncompleteSecurityConfiguration();
   try {
-    await bootstrapManagedPublications();
     await bootstrapLocalSuperAdmin();
   } catch (error) {
-    console.error("[bootstrap] Managed publication or local admin bootstrap failed", error);
+    console.error("[bootstrap] Local admin bootstrap failed", error);
   }
   const app = express();
   app.set("trust proxy", 1);

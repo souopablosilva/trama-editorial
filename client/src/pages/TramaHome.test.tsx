@@ -7,7 +7,7 @@ import TramaHome from "./TramaHome";
 describe("TramaHome", () => {
   beforeEach(() => window.history.pushState({}, "", "/"));
 
-  it("apresenta a proposta de valor centrada no ciclo editorial e direciona para uma publicação", async () => {
+  it("apresenta a proposta de valor centrada no ciclo editorial e direciona para o cadastro", async () => {
     const user = userEvent.setup();
     render(<TramaHome />);
 
@@ -19,7 +19,7 @@ describe("TramaHome", () => {
     expect(screen.queryByText(/Muitas publicações\. Nenhuma mistura\./i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Dossiês de publicação/i)).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /ver o sistema em uma publicação/i }));
-    expect(window.location.pathname).toBe("/trama-inicial/tutoriais-de-ia");
+    expect(window.location.pathname).toBe("/create-account");
   });
 
   it("prioriza entrar e encaminha o cadastro para o fluxo de convite", async () => {

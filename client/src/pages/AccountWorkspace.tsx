@@ -259,7 +259,7 @@ export default function AccountWorkspace({ accountSlug }: { accountSlug: string 
           canManageMembers={canManage}
           canManageLicense={user?.role === "admin"}
         />
-        {role === "owner" && account.slug !== "trama-inicial" ? <AccountClosurePanel account={account} /> : null}
+        {role === "owner" ? <AccountClosurePanel account={account} /> : null}
       </main>
     </div>
   );

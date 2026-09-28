@@ -1,23 +1,14 @@
 import { describe, expect, it } from "vitest";
-import OCafePublicationHome from "./OCafePublicationHome";
-import TutoriaisPublicationHome from "@/pages/Home";
-import { resolvePublicationHome } from "./PublicationHomeRegistry";
+import { parsePublicationTheme, resolvePublicationHome } from "./PublicationHomeRegistry";
 
-describe("publication home registry", () => {
-  it("uses the notebook experience selected in the publication theme", () => {
-    expect(resolvePublicationHome("outro-blog", JSON.stringify({ home: "ocafe-notebook" }))).toBe(OCafePublicationHome);
+describe("publication theme contract", () => {
+  it("parses an external theme identity without importing its implementation", () => {
+    expect(parsePublicationTheme(JSON.stringify({ themeId: "trama-theme-o-cafe", version: "1.0.0" }))).toEqual({ themeId: "trama-theme-o-cafe", version: "1.0.0" });
+    expect(resolvePublicationHome("qualquer-publicacao", JSON.stringify({ themeId: "trama-theme-o-cafe" }))).toBeNull();
   });
 
-  it("keeps the standard CMS home for publications without a custom experience", () => {
-    expect(resolvePublicationHome("outro-blog", JSON.stringify({ accent: "#006D77" }))).toBeNull();
-  });
-
-  it("restores the Solflare experience when it is selected only in the Tutoriais theme", () => {
-    expect(resolvePublicationHome("tutoriais-de-ia", JSON.stringify({ preset: "solflare" }))).toBe(TutoriaisPublicationHome);
-    expect(resolvePublicationHome("outro-blog", JSON.stringify({ preset: "trama-default" }))).toBeNull();
-  });
-
-  it("keeps the coffee publication on its authored home even if its theme is malformed", () => {
-    expect(resolvePublicationHome("o-cafe-que-te-dei", "{tema-inválido")).toBe(OCafePublicationHome);
+  it("falls back safely for malformed or absent theme data", () => {
+    expect(parsePublicationTheme("{tema-inválido")).toEqual({});
+    expect(resolvePublicationHome("qualquer-publicacao", null)).toBeNull();
   });
 });

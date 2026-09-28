@@ -45,7 +45,7 @@ export default function PublicHeader({ onAnchor, onNavigation, showActions = fal
       <div className="mx-auto flex h-[72px] max-w-[1280px] items-center justify-between px-5 lg:px-8">
         <button onClick={() => { setLocation(resolvedBasePath || "/"); setMenuOpen(false); }} className="group flex items-center gap-3 text-left" aria-label={t("Ir para o início")}>
           <span className="flex h-9 w-9 items-center justify-center rounded-[12px] bg-[#172126] text-sm font-bold text-white transition-transform duration-200 group-hover:-rotate-6">IA</span>
-          <span className="font-display text-lg font-bold tracking-[-0.055em]">{t("Tutoriais de IA")}</span>
+          <span className="font-display text-lg font-bold tracking-[-0.055em]">{t("Trama Editorial")}</span>
         </button>
         <nav className="hidden items-center gap-7 text-sm font-medium text-[#425057] lg:flex" aria-label={t("Navegação principal")}>
           {items.map((item) => <button key={item.key} onClick={() => goTo(item)} className="transition-colors hover:text-[#006D77]">{item.label}</button>)}
