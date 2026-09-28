@@ -45,6 +45,19 @@ describe("PublicationEditor", () => {
     mocks.planAccess = { data: { plan: "studio", emailVerified: true, capabilities: { scheduling: true, team: true, templates: true, newsletter: true, customDomain: true, customTheme: true, advancedAnalytics: true, proAccess: true, integrations: true, portability: true, advancedOperations: true, editorialGovernance: true } } };
   });
 
+  it("abre os detalhes do conteúdo em painel deslizante no mobile", async () => {
+    const user = userEvent.setup();
+    render(<PublicationEditor />);
+
+    await user.click(screen.getByRole("button", { name: "Detalhes" }));
+    const dialog = screen.getByRole("dialog", { name: "Detalhes" });
+    expect(within(dialog).getByTestId("editorial-quality-checklist")).toBeInTheDocument();
+    expect(within(dialog).getByLabelText("Acesso do conteúdo")).toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole("button", { name: "Fechar detalhes" }));
+    expect(screen.queryByRole("dialog", { name: "Detalhes" })).not.toBeInTheDocument();
+  });
+
   it("abre a prévia por ação declarativa e persiste o rascunho contextual", async () => {
     const user = userEvent.setup();
     const openPreview = vi.spyOn(window, "open").mockImplementation(() => null);
