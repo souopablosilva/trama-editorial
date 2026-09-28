@@ -14,15 +14,15 @@ export function SidebarSessionFooter() {
           <p className="truncate text-sm font-semibold text-[#E8EEF2]">{user?.name || "-"}</p>
           <p className="truncate text-xs text-[#8CA0B0]">{user?.email || "-"}</p>
         </div>
-        <button
-          type="button"
-          onClick={logout}
-          className="inline-flex shrink-0 items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-[#AAB9C4] transition hover:bg-white/5 hover:text-white"
-        >
-          <LogOut size={15} />
-          {t("Sign out")}
-        </button>
       </div>
+      <button
+        type="button"
+        onClick={logout}
+        className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-white/10 px-3 py-2.5 text-sm font-semibold text-[#AAB9C4] transition hover:bg-white/5 hover:text-white"
+      >
+        <LogOut size={15} />
+        {t("Sign out")}
+      </button>
     </div>
   );
 }
