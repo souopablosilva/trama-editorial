@@ -163,11 +163,11 @@ export default function PlatformOperations() {
             <div className="font-mono-brand text-[10px] font-bold uppercase tracking-[.14em] text-[#277E76]">
               Clientes
             </div>
-            <h1 className="mt-2 font-display text-4xl font-bold tracking-[-.065em]">{t("Contas da plataforma")}</h1>
+            <h1 className="mt-2 font-display text-3xl sm:text-4xl font-bold tracking-[-.065em]">{t("Contas da plataforma")}</h1>
             <p className="mt-3 max-w-2xl text-sm leading-6 text-[#617084]">
               {t("Consulte o contrato, a proprietária, a capacidade e as publicações de cada conta antes de qualquer atendimento.")}</p>
           </div>
-          <div className="grid grid-cols-3 gap-2 sm:w-[390px]"><Metric label="Ativas" value={activeAccounts} /><Metric label={t("Publicações")} value={publications} /><Metric label="Pessoas" value={seats} /></div>
+          <div className="grid grid-cols-1 gap-2 w-full sm:w-[390px] sm:grid-cols-3"><Metric label="Ativas" value={activeAccounts} /><Metric label={t("Publicações")} value={publications} /><Metric label="Pessoas" value={seats} /></div>
         </section>
 
         <section className="mt-8 rounded-[28px] border border-[#152133]/10 bg-white p-5 sm:p-6">
@@ -197,7 +197,7 @@ export default function PlatformOperations() {
                     <div><div className="font-mono-brand text-[9px] uppercase tracking-[.13em] text-[#8A9AA4]">{t("Licença")}</div><div className="mt-1 text-sm font-semibold">{license ? `${license.plan} · ${licenseStatus[license.status]}` : "Não configurada"}</div></div>
                     <div><div className="font-mono-brand text-[9px] uppercase tracking-[.13em] text-[#8A9AA4]">{t("Publicações")}</div><div className="mt-1 text-sm font-semibold">{publicationCount}{license ? ` / ${license.publicationLimit}` : ""}</div></div>
                     <div><div className="font-mono-brand text-[9px] uppercase tracking-[.13em] text-[#8A9AA4]">Pessoas</div><div className="mt-1 flex items-center gap-1 text-sm font-semibold"><UsersRound size={14} /> {memberCount}</div></div>
-                    <button onClick={() => setLocation(`/admin/accounts/${account.slug}`)} className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#152133] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#277E76]">{t("Ver detalhes")}<ArrowRight size={15} /></button>
+                    <button onClick={() => setLocation(`/admin/accounts/${account.slug}`)} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#152133] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#277E76]">{t("Ver detalhes")}<ArrowRight size={15} /></button>
                   </article>
                 ))}
               </div>
