@@ -16,6 +16,7 @@ import {
   UsersRound,
   X,
 } from "lucide-react";
+import { PlatformHeader } from "@/components/PlatformHeader";
 import { type FormEvent, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { useLocation } from "wouter";
@@ -151,26 +152,10 @@ export default function PlatformOperations() {
   return (
     <div className="min-h-screen bg-[#F3F5F7] text-[#152133]"><PlatformSidebar active="Contas" />
       <div className="lg:ml-[258px]">
-      <header className="border-b border-[#152133]/10 bg-white">
-        <div className="mx-auto flex h-[78px] max-w-7xl items-center justify-between px-5 sm:px-8">
-          <button onClick={() => setLocation("/")} className="flex items-center gap-3 text-left">
-            <span className="grid size-9 grid-cols-3 grid-rows-3 gap-px rounded-lg bg-[#E6F6F1] p-1.5">
-              <i className="col-span-2 bg-[#F2A93B]" />
-              <i className="row-span-2 bg-[#277E76]" />
-              <i className="bg-[#152133]" />
-              <i className="col-span-2 bg-white" />
-              <i className="bg-[#F2A93B]" />
-            </span>
-            <span>
-              <span className="block font-display text-base font-bold">{t("Trama Editorial")}</span>
-              <span className="block font-mono-brand text-[8px] uppercase tracking-[.16em] text-[#617084]">
-                {t("Operação da plataforma")}</span>
-            </span>
-          </button>
-          <span className="rounded-full bg-[#E6F6F1] px-3 py-1.5 text-xs font-semibold text-[#277E76]">
-            {t("Acesso administrativo")}</span>
-        </div>
-      </header>
+      <PlatformHeader title={t("Contas da plataforma")} active="Contas">
+        <span className="rounded-full bg-[#E6F6F1] px-3 py-1.5 text-xs font-semibold text-[#277E76]">
+          {t("Acesso administrativo")}</span>
+      </PlatformHeader>
 
       <main className="mx-auto max-w-7xl p-5 sm:p-8">
         <section className="flex flex-col gap-5 border-b border-[#152133]/10 pb-8 sm:flex-row sm:items-end sm:justify-between">

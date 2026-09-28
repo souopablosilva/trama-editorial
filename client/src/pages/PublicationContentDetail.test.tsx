@@ -2,15 +2,18 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ track: vi.fn(), login: vi.fn(), content: { data: { id: 9, title: "O gesto de coar", slug: "o-gesto-de-coar", type: "news", category: "Cafés", summary: "Uma leitura.", duration: "5 min", body: "Conteúdo", richContent: "", tags: "IA aplicada", author: { id: 17, name: "Helena Café", role: "author" } }, isLoading: false, isSuccess: true }, preview: { data: undefined, isLoading: false } }));
+const mocks = vi.hoisted(() => ({ track: vi.fn(), login: vi.fn(), save: vi.fn(), content: { data: { id: 9, title: "O gesto de coar", slug: "o-gesto-de-coar", type: "news", category: "Cafés", summary: "Uma leitura.", duration: "5 min", body: "Conteúdo", richContent: "", tags: "IA aplicada", author: { id: 17, name: "Helena Café", role: "author" } }, isLoading: false, isSuccess: true }, preview: { data: undefined, isLoading: false } }));
 vi.mock("@/lib/documentMeta", () => ({ useDocumentMeta: vi.fn() }));
 vi.mock("@/const", () => ({ startLogin: mocks.login }));
-vi.mock("@/lib/trpc", () => ({ trpc: { publications: {
+vi.mock("@/_core/hooks/useAuth", () => ({ useAuth: () => ({ isAuthenticated: false, loading: false }) }));
+vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("@/lib/trpc", () => ({ trpc: { useUtils: () => ({ publications: { library: { invalidate: vi.fn() } } }), publications: {
   getBySlug: { useQuery: () => ({ data: { id: 30001, name: "O café que te dei", description: "Caderno de campo." }, isLoading: false }) },
   contentBySlug: { useQuery: () => mocks.content },
   contentAccessPreview: { useQuery: () => mocks.preview },
   relatedContent: { useQuery: () => ({ data: [{ id: 11, title: "A pausa", slug: "a-pausa", type: "guide", category: "Bastidores", summary: "Outra leitura." }] }) },
   trackContentEvent: { useMutation: () => ({ mutate: mocks.track }) },
+  saveToLibrary: { useMutation: () => ({ mutate: mocks.save, isPending: false }) },
 } } }));
 
 import PublicationContentDetail from "./PublicationContentDetail";

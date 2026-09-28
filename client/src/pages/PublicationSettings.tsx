@@ -5,6 +5,7 @@ import { t } from "@/lib/i18n";
  */
 import { parsePublicationTheme, PUBLICATION_THEME_OPTIONS, type PublicationThemePreset } from "@/components/PublicationHomeRegistry";
 import { trpc } from "@/lib/trpc";
+import { WorkspaceMobileNav } from "@/components/WorkspaceMobileNav";
 import { WorkspaceSidebar } from "@/pages/PublicationManager";
 import { ArrowLeft, Save, SlidersHorizontal } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
@@ -70,7 +71,7 @@ export default function PublicationSettings() {
   return <div className="min-h-screen bg-[#F3F5F7] text-[#152133]"><div className="flex"><WorkspaceSidebar publication={publication.data} active="Configurações" /><div className="min-w-0 flex-1">
     <header className="flex min-h-[76px] items-center justify-between border-b border-[#172126]/10 bg-white px-5 sm:px-8">
       <div><div className="font-mono-brand text-[10px] uppercase tracking-[.13em] text-[#006D77]">{t("Configuração contextual")}</div><h1 className="font-display text-xl font-bold">{t("Identidade do blog")}</h1></div>
-      <button onClick={() => setLocation(`/${accountSlug}/${publicationSlug}/admin`)} className="inline-flex items-center gap-2 rounded-full border border-[#172126]/15 px-4 py-2 text-sm font-semibold"><ArrowLeft size={15} /> Workspace</button>
+      <div className="flex items-center gap-2"><WorkspaceMobileNav publication={publication.data} accountSlug={accountSlug} active="Configurações" /><button onClick={() => setLocation(`/${accountSlug}/${publicationSlug}/admin`)} className="inline-flex items-center gap-2 rounded-full border border-[#172126]/15 px-4 py-2 text-sm font-semibold"><ArrowLeft size={15} /> Workspace</button></div>
     </header>
     <main className="mx-auto max-w-3xl p-5 sm:p-10">
       <form onSubmit={save} className="rounded-[28px] border border-[#172126]/10 bg-white p-6 sm:p-8">
