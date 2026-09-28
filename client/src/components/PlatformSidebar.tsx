@@ -18,7 +18,7 @@ export function PlatformSidebarContent({ active, onNavigate }: PlatformSidebarCo
 
   return (
     <>
-      <button onClick={() => navigate("/")} className="flex items-center gap-3 rounded-xl px-3 py-3 text-left">
+      <button onClick={() => navigate("/admin")} className="flex items-center gap-3 rounded-xl px-3 py-3 text-left">
         <span className="grid size-9 grid-cols-3 grid-rows-3 gap-px rounded-lg bg-[#E6F6F1] p-1.5"><i className="col-span-2 bg-[#F2A93B]" /><i className="row-span-2 bg-[#277E76]" /><i className="bg-[#152133]" /><i className="col-span-2 bg-white" /><i className="bg-[#F2A93B]" /></span>
         <span><span className="block font-display text-base font-bold">{t("Trama Editorial")}</span><span className="block font-mono-brand text-[8px] uppercase tracking-[.16em] text-[#8CA0B0]">{t("Operação da plataforma")}</span></span>
       </button>
