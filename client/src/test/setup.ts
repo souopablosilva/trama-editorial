@@ -2,6 +2,19 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup } from "@testing-library/react";
 import { afterEach } from "vitest";
 
+if (typeof window !== "undefined" && typeof window.localStorage === "undefined") {
+  const memory = new Map<string, string>();
+  const storage: Storage = {
+    get length() { return memory.size; },
+    clear: () => { memory.clear(); },
+    getItem: (key) => (memory.has(String(key)) ? memory.get(String(key))! : null),
+    key: (index) => Array.from(memory.keys())[index] ?? null,
+    removeItem: (key) => { memory.delete(String(key)); },
+    setItem: (key, value) => { memory.set(String(key), String(value)); },
+  };
+  Object.defineProperty(window, "localStorage", { configurable: true, enumerable: true, value: storage });
+}
+
 if (typeof window !== "undefined") {
   Object.defineProperty(window.navigator, "language", { configurable: true, value: "pt-BR" });
   Object.defineProperty(window.navigator, "languages", { configurable: true, value: ["pt-BR"] });
