@@ -15,6 +15,9 @@ const dbMocks = vi.hoisted(() => ({
   updateAccountStatus: vi.fn(),
   requestAccountDeletion: vi.fn(),
   cancelAccountDeletion: vi.fn(),
+  prepareImmediateAccountDeletion: vi.fn(),
+  listAccountStripeSubscriptionsForCancellation: vi.fn(),
+  purgeAccountData: vi.fn(),
   listAccountMembers: vi.fn(),
   listAccountPublications: vi.fn(),
   listAccountsForUser: vi.fn(),
@@ -159,6 +162,9 @@ describe("paridade administrativa contextual", () => {
     dbMocks.getAccountMembership.mockResolvedValue({ account: { id: 14, slug: "pablo-silva" }, role: "owner" });
     dbMocks.requestAccountDeletion.mockResolvedValue({ id: 14, slug: "pablo-silva", status: "archived", deletionScheduledFor: new Date("2030-02-01T00:00:00.000Z") });
     dbMocks.cancelAccountDeletion.mockResolvedValue({ id: 14, slug: "pablo-silva", status: "active", deletionScheduledFor: null });
+    dbMocks.prepareImmediateAccountDeletion.mockResolvedValue({ id: 14, slug: "pablo-silva", status: "archived", deletionScheduledFor: new Date("2030-01-02T12:00:00.000Z") });
+    dbMocks.listAccountStripeSubscriptionsForCancellation.mockResolvedValue([]);
+    dbMocks.purgeAccountData.mockResolvedValue({ purged: true, accountId: 14, publicationCount: 1 });
   });
 
   it("permite somente à proprietária agendar e cancelar a exclusão da conta", async () => {
@@ -167,6 +173,13 @@ describe("paridade administrativa contextual", () => {
     expect(dbMocks.requestAccountDeletion).toHaveBeenCalledWith("pablo-silva", 7, "pablo-silva");
     await expect(caller.accounts.cancelDeletion({ accountSlug: "pablo-silva" })).resolves.toMatchObject({ status: "active" });
     expect(dbMocks.cancelAccountDeletion).toHaveBeenCalledWith("pablo-silva", 7);
+  });
+
+  it("permite a exclusão total somente ao administrador geral", async () => {
+    const caller = appRouter.createCaller(context());
+    await expect(caller.accounts.deletePermanently({ accountSlug: "pablo-silva", confirmation: "pablo-silva" })).resolves.toMatchObject({ purged: true });
+    expect(dbMocks.prepareImmediateAccountDeletion).toHaveBeenCalledWith("pablo-silva", 7, "pablo-silva");
+    expect(dbMocks.purgeAccountData).toHaveBeenCalledWith(14, expect.any(Date), { force: true });
   });
 
   it("cancela a tarefa antes de arquivar conteúdo pertencente à publicação", async () => {

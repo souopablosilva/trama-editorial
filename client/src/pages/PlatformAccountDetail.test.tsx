@@ -16,6 +16,7 @@ const state = vi.hoisted(() => ({
     isLoading: false,
   },
   updateStatus: vi.fn(),
+  deletePermanently: vi.fn(),
   invalidate: vi.fn(),
 }));
 
@@ -27,6 +28,7 @@ vi.mock("@/lib/trpc", () => ({
     accounts: {
       getBySlug: { useQuery: () => state.detail },
       updateStatus: { useMutation: () => ({ mutate: state.updateStatus, isPending: false }) },
+      deletePermanently: { useMutation: () => ({ mutate: state.deletePermanently, isPending: false }) },
     },
   },
 }));
@@ -60,5 +62,17 @@ describe("PlatformAccountDetail", () => {
     await user.selectOptions(screen.getByLabelText("Status da conta"), "suspended");
     await user.click(screen.getByRole("button", { name: "Salvar" }));
     expect(state.updateStatus).toHaveBeenCalledWith({ accountSlug: "pablo-silva", status: "suspended" });
+  });
+
+  it("exige o slug exato para excluir definitivamente a conta", async () => {
+    const user = userEvent.setup();
+    render(<PlatformAccountDetail />);
+
+    const button = screen.getByRole("button", { name: "Excluir definitivamente" });
+    expect(button).toBeDisabled();
+    await user.type(screen.getByLabelText(/confirmar a exclusão/i), "pablo-silva");
+    expect(button).toBeEnabled();
+    await user.click(button);
+    expect(state.deletePermanently).toHaveBeenCalledWith({ accountSlug: "pablo-silva", confirmation: "pablo-silva" });
   });
 });

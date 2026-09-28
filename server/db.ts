@@ -731,6 +731,21 @@ export async function listAccountsDueForDeletion(now = new Date(), limit = 20) {
     .limit(Math.max(1, Math.min(100, limit)));
 }
 
+export async function prepareImmediateAccountDeletion(accountSlug: string, actorUserId: number, confirmation: string, now = new Date()) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  if (confirmation.trim() !== accountSlug) throw new Error("Digite o endereço exato da conta para confirmar a exclusão definitiva.");
+  if (accountSlug === "trama-inicial") throw new Error("A conta editorial de demonstração não pode ser excluída por este fluxo.");
+  return db.transaction(async tx => {
+    const resolved = (await tx.select().from(accounts).where(eq(accounts.slug, accountSlug)).limit(1).for("update"))[0];
+    if (!resolved) throw new Error("Conta não encontrada.");
+    if (resolved.deletionScheduledFor) return resolved;
+    await tx.update(accounts).set({ status: "archived", deletionRequestedAt: now, deletionScheduledFor: now, deletionRequestedByUserId: actorUserId }).where(eq(accounts.id, resolved.id));
+    await tx.insert(accountAuditEvents).values({ accountId: resolved.id, actorUserId, action: "account.permanent_deletion_requested", entityType: "account", entityId: resolved.id, summary: "Exclusão definitiva imediata solicitada pela operação da plataforma." });
+    return (await tx.select().from(accounts).where(eq(accounts.id, resolved.id)).limit(1))[0];
+  });
+}
+
 export async function listAccountStripeSubscriptionsForCancellation(accountId: number) {
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível no momento.");
@@ -740,13 +755,15 @@ export async function listAccountStripeSubscriptionsForCancellation(accountId: n
     .where(and(eq(publications.accountId, accountId), inArray(publicationPaymentSubscriptions.status, ["incomplete", "trialing", "active", "past_due", "unpaid", "paused"])));
 }
 
-export async function purgeAccountData(accountId: number, now = new Date()) {
+export async function purgeAccountData(accountId: number, now = new Date(), options: { force?: boolean } = {}) {
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível no momento.");
   return db.transaction(async tx => {
     const due = await tx.select({ id: accounts.id, slug: accounts.slug, deletionScheduledFor: accounts.deletionScheduledFor })
       .from(accounts)
-      .where(and(eq(accounts.id, accountId), eq(accounts.status, "archived"), isNotNull(accounts.deletionScheduledFor), lte(accounts.deletionScheduledFor, now)))
+      .where(options.force
+        ? eq(accounts.id, accountId)
+        : and(eq(accounts.id, accountId), eq(accounts.status, "archived"), isNotNull(accounts.deletionScheduledFor), lte(accounts.deletionScheduledFor, now)))
       .limit(1)
       .for("update");
     if (!due[0]) return { purged: false as const, reason: "not_due" as const };

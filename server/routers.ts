@@ -137,6 +137,9 @@ import {
   updateAccountStatus,
   requestAccountDeletion,
   cancelAccountDeletion,
+  prepareImmediateAccountDeletion,
+  listAccountStripeSubscriptionsForCancellation,
+  purgeAccountData,
   acceptAccountInvitation,
   markAccountInvitationDelivered,
   upsertPublicationAuthorProfile,
@@ -172,7 +175,7 @@ import { assertVerifiedForExternalDelivery, assertVerifiedForPublishing, getPubl
 import { storagePut } from "./storage";
 import { verifyTurnstileRequest } from "./turnstile";
 import { assertSafePublicationWebhookUrl, derivePublicationWebhookSecret, publicationWebhooksConfigured } from "./publicationWebhooks";
-import { createStripeCheckoutSession, createStripeCustomerPortalSession, stripeBillingStatus } from "./stripeBilling";
+import { cancelStripeSubscriptions, createStripeCheckoutSession, createStripeCustomerPortalSession, stripeBillingStatus } from "./stripeBilling";
 
 const emailSchema = z.string().trim().toLowerCase().email("Informe um e-mail válido.");
 const publicationSlugSchema = z.string().trim().min(1).max(255);
@@ -625,6 +628,13 @@ export const appRouter = router({
       const account = await getAccountBySlug(input.accountSlug);
       if (!account) throw new Error("Conta não encontrada.");
       return updateAccountStatus(account.id, input.status, ctx.user.id);
+    }),
+    deletePermanently: adminProcedure.input(z.object({ accountSlug: accountSlugSchema, confirmation: z.string().trim().min(1).max(120) })).mutation(async ({ ctx, input }) => {
+      const prepared = await prepareImmediateAccountDeletion(input.accountSlug, ctx.user.id, input.confirmation);
+      if (!prepared) throw new Error("Conta não encontrada.");
+      const subscriptions = await listAccountStripeSubscriptionsForCancellation(prepared.id);
+      await cancelStripeSubscriptions(subscriptions.map(item => item.providerSubscriptionId));
+      return purgeAccountData(prepared.id, new Date(), { force: true });
     }),
     requestDeletion: protectedProcedure.input(z.object({ accountSlug: accountSlugSchema, confirmation: z.string().trim().min(1).max(120) })).mutation(async ({ ctx, input }) => {
       await requireAccountRole(ctx.user.id, input.accountSlug, ["owner"]);
