@@ -58,6 +58,7 @@ describe("PublicationWorkspace", () => {
     render(<WorkspaceSidebar publication={publication} />);
     const expectedRoutes = [
       ["Novo conteúdo", "/account/tutoriais-de-ia/admin/editor"],
+      ["Ver publicação", "/account/tutoriais-de-ia"],
       ["Visão geral", "/account/tutoriais-de-ia/admin"],
       ["Conteúdo", "/account/tutoriais-de-ia/admin/content"],
       ["Agenda", "/account/tutoriais-de-ia/admin/schedule"],
