@@ -10,29 +10,76 @@ function escapeHtml(value: string) {
   return value.replace(/[&<>'"]/g, character => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;" })[character] ?? character);
 }
 
+function formatUtc(date: Date, language: EmailLanguage) {
+  return new Intl.DateTimeFormat(language, { dateStyle: "long", timeStyle: "short", timeZone: "UTC" }).format(date);
+}
+
 function tramaMosaicMarkHtml() {
   const cell = (color: string) => `<td width="10" height="10" bgcolor="${color}" style="font-size:0;line-height:0;">&nbsp;</td>`;
   return `<table role="presentation" border="0" cellpadding="0" cellspacing="0"><tr><td style="background-color:#E6F6F1;border-radius:7px;padding:2px;font-size:0;line-height:0;"><table role="presentation" border="0" cellpadding="0" cellspacing="1" style="border-collapse:separate;border-spacing:1px;"><tr>${cell("#F2A93B")}${cell("#F2A93B")}${cell("#277E76")}</tr><tr>${cell("#152133")}${cell("#277E76")}${cell("#277E76")}</tr><tr>${cell("#FFFFFF")}${cell("#FFFFFF")}${cell("#F2A93B")}</tr></table></td></tr></table>`;
 }
 
-export function buildAccountInvitationEmail(input: { token: string; recipientEmail: string; accountName: string; expiresAt: Date; appUrl: string }) {
-  const acceptUrl = new URL("/accept-invitation", input.appUrl);
-  acceptUrl.searchParams.set("token", input.token);
-  const accountName = escapeHtml(input.accountName);
+const emailChrome: Record<
+  EmailLanguage,
+  {
+    headerTagline: string;
+    linkExpiresLabel: string;
+    fallbackHint: string;
+    sentTo: (email: string) => string;
+    brandLine: (year: string) => string;
+  }
+> = {
+  "pt-BR": {
+    headerTagline: "Operação editorial",
+    linkExpiresLabel: "Validade do link",
+    fallbackHint: "Se o botão não funcionar, copie e cole este endereço no navegador:",
+    sentTo: (email: string) => `Enviado para ${email}.`,
+    brandLine: (year: string) => `© ${year} Trama Editorial · Plataforma editorial para publicações independentes`,
+  },
+  "en-US": {
+    headerTagline: "Editorial operations",
+    linkExpiresLabel: "Link expires",
+    fallbackHint: "If the button does not work, copy and paste this address into your browser:",
+    sentTo: (email: string) => `Sent to ${email}.`,
+    brandLine: (year: string) => `© ${year} Trama Editorial · Editorial platform for independent publications`,
+  },
+};
+
+type TramaEmailShellInput = {
+  language: EmailLanguage;
+  headTitle: string;
+  previewText: string;
+  eyebrow: string;
+  title: string;
+  introHtml: string;
+  metaRows: Array<[string, string]>;
+  actionUrl: string;
+  actionLabel: string;
+  securityNote: string;
+  recipientEmail: string;
+  footerWhy: string;
+  year: string;
+};
+
+function renderTramaEmailShell(input: TramaEmailShellInput) {
+  const chrome = emailChrome[input.language];
+  const metaRows = input.metaRows
+    .map(
+      ([label, value]) =>
+        `<tr><td style="font-family:Arial,Helvetica,sans-serif;font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:#617084;padding:3px 0;white-space:nowrap;vertical-align:top;">${escapeHtml(label)}</td><td style="padding:3px 0 3px 18px;font-family:Arial,Helvetica,sans-serif;font-size:14px;font-weight:bold;color:#152133;">${value}</td></tr>`,
+    )
+    .join("");
+  const actionUrlHtml = escapeHtml(input.actionUrl);
   const recipientEmail = escapeHtml(normalizeEmail(input.recipientEmail));
-  const expiresAt = escapeHtml(new Intl.DateTimeFormat("pt-BR", { dateStyle: "long", timeStyle: "short", timeZone: "UTC" }).format(input.expiresAt));
-  const year = String(input.expiresAt.getUTCFullYear());
-  const acceptUrlHtml = escapeHtml(acceptUrl.toString());
-  const previewText = escapeHtml(`Ative seu acesso à conta ${input.accountName} criando uma senha segura.`);
-  const html = `<!doctype html>
-<html lang="pt-BR">
+  return `<!doctype html>
+<html lang="${input.language}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Ative seu acesso · Trama Editorial</title>
+<title>${escapeHtml(input.headTitle)}</title>
 </head>
 <body style="margin:0;padding:0;background-color:#F3F5F7;">
-<div style="display:none;max-height:0;overflow:hidden;">${previewText}${"&zwnj;&nbsp;".repeat(20)}</div>
+<div style="display:none;max-height:0;overflow:hidden;">${escapeHtml(input.previewText)}${"&zwnj;&nbsp;".repeat(20)}</div>
 <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="background-color:#F3F5F7;">
 <tr>
 <td align="center" style="padding:40px 16px 24px;">
@@ -44,7 +91,7 @@ export function buildAccountInvitationEmail(input: { token: string; recipientEma
 <td style="background-color:#FFFFFF;border-radius:10px;padding:6px;font-size:0;line-height:0;">${tramaMosaicMarkHtml()}</td>
 <td style="padding-left:14px;">
 <div style="font-family:Arial,Helvetica,sans-serif;font-size:16px;font-weight:bold;line-height:20px;color:#FFFFFF;">Trama Editorial</div>
-<div style="font-family:Arial,Helvetica,sans-serif;font-size:9px;letter-spacing:2px;text-transform:uppercase;line-height:14px;color:#8CA0B0;">Operação editorial</div>
+<div style="font-family:Arial,Helvetica,sans-serif;font-size:9px;letter-spacing:2px;text-transform:uppercase;line-height:14px;color:#8CA0B0;">${chrome.headerTagline}</div>
 </td>
 </tr>
 </table>
@@ -52,9 +99,9 @@ export function buildAccountInvitationEmail(input: { token: string; recipientEma
 </tr>
 <tr>
 <td style="background-color:#FFFFFF;padding:38px 36px 10px;">
-<div style="font-family:Arial,Helvetica,sans-serif;font-size:11px;font-weight:bold;letter-spacing:2px;text-transform:uppercase;color:#277E76;">Ativação de acesso</div>
-<h1 style="margin:14px 0 0;font-family:Arial,Helvetica,sans-serif;font-size:26px;line-height:32px;color:#152133;">Sua conta está quase pronta.</h1>
-<p style="margin:14px 0 0;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:24px;color:#3D4C5C;">A conta <strong>${accountName}</strong> foi criada na plataforma Trama Editorial e este endereço foi cadastrado como responsável pela operação editorial. Para ativar o acesso, crie uma senha segura — o processo leva menos de um minuto.</p>
+<div style="font-family:Arial,Helvetica,sans-serif;font-size:11px;font-weight:bold;letter-spacing:2px;text-transform:uppercase;color:#277E76;">${escapeHtml(input.eyebrow)}</div>
+<h1 style="margin:14px 0 0;font-family:Arial,Helvetica,sans-serif;font-size:26px;line-height:32px;color:#152133;">${escapeHtml(input.title)}</h1>
+<p style="margin:14px 0 0;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:24px;color:#3D4C5C;">${input.introHtml}</p>
 </td>
 </tr>
 <tr>
@@ -63,8 +110,7 @@ export function buildAccountInvitationEmail(input: { token: string; recipientEma
 <tr>
 <td style="padding:18px 22px;">
 <table role="presentation" border="0" cellpadding="0" cellspacing="0">
-<tr><td style="font-family:Arial,Helvetica,sans-serif;font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:#617084;padding:3px 0;white-space:nowrap;vertical-align:top;">Conta</td><td style="padding:3px 0 3px 18px;font-family:Arial,Helvetica,sans-serif;font-size:14px;font-weight:bold;color:#152133;">${accountName}</td></tr>
-<tr><td style="font-family:Arial,Helvetica,sans-serif;font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:#617084;padding:3px 0;white-space:nowrap;vertical-align:top;">Validade do link</td><td style="padding:3px 0 3px 18px;font-family:Arial,Helvetica,sans-serif;font-size:14px;font-weight:bold;color:#152133;">${expiresAt} UTC</td></tr>
+${metaRows}
 </table>
 </td>
 </tr>
@@ -75,23 +121,23 @@ export function buildAccountInvitationEmail(input: { token: string; recipientEma
 <td style="background-color:#FFFFFF;padding:26px 36px 6px;">
 <table role="presentation" border="0" cellpadding="0" cellspacing="0">
 <tr>
-<td align="center" bgcolor="#277E76" style="border-radius:10px;"><a href="${acceptUrlHtml}" target="_blank" style="display:inline-block;padding:15px 34px;font-family:Arial,Helvetica,sans-serif;font-size:15px;font-weight:bold;color:#FFFFFF;text-decoration:none;">Ativar conta e criar senha</a></td>
+<td align="center" bgcolor="#277E76" style="border-radius:10px;"><a href="${actionUrlHtml}" target="_blank" style="display:inline-block;padding:15px 34px;font-family:Arial,Helvetica,sans-serif;font-size:15px;font-weight:bold;color:#FFFFFF;text-decoration:none;">${escapeHtml(input.actionLabel)}</a></td>
 </tr>
 </table>
-<p style="margin:18px 0 0;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:18px;color:#617084;">Se o botão não funcionar, copie e cole este endereço no navegador:</p>
-<p style="margin:6px 0 0;font-family:'Courier New',Courier,monospace;font-size:12px;line-height:18px;color:#277E76;word-break:break-all;">${acceptUrlHtml}</p>
+<p style="margin:18px 0 0;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:18px;color:#617084;">${chrome.fallbackHint}</p>
+<p style="margin:6px 0 0;font-family:'Courier New',Courier,monospace;font-size:12px;line-height:18px;color:#277E76;word-break:break-all;">${actionUrlHtml}</p>
 </td>
 </tr>
 <tr>
 <td style="background-color:#FFFFFF;border-radius:0 0 18px 18px;padding:18px 36px 36px;">
-<p style="margin:0;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:18px;color:#617084;">Este link é pessoal e de uso único. Se você não esperava receber este e-mail, pode ignorá-lo — nenhuma ação será realizada.</p>
+<p style="margin:0;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:18px;color:#617084;">${input.securityNote}</p>
 </td>
 </tr>
 <tr>
-<td align="center" style="padding:26px 24px 6px;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:18px;color:#617084;">Enviado para ${recipientEmail}. Você recebeu este e-mail porque este endereço foi cadastrado como acesso da conta ${accountName}.</td>
+<td align="center" style="padding:26px 24px 6px;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:18px;color:#617084;">${chrome.sentTo(recipientEmail)} ${input.footerWhy}</td>
 </tr>
 <tr>
-<td align="center" style="padding:0 24px 32px;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:18px;color:#8CA0B0;">© ${year} Trama Editorial · Plataforma editorial para publicações independentes</td>
+<td align="center" style="padding:0 24px 32px;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:18px;color:#8CA0B0;">${chrome.brandLine(input.year)}</td>
 </tr>
 </table>
 </td>
@@ -99,6 +145,29 @@ export function buildAccountInvitationEmail(input: { token: string; recipientEma
 </table>
 </body>
 </html>`;
+}
+
+export function buildAccountInvitationEmail(input: { token: string; recipientEmail: string; accountName: string; expiresAt: Date; appUrl: string }) {
+  const acceptUrl = new URL("/accept-invitation", input.appUrl);
+  acceptUrl.searchParams.set("token", input.token);
+  const accountName = escapeHtml(input.accountName);
+  const year = String(input.expiresAt.getUTCFullYear());
+  const expiresAt = formatUtc(input.expiresAt, "pt-BR");
+  const html = renderTramaEmailShell({
+    language: "pt-BR",
+    headTitle: "Ative seu acesso · Trama Editorial",
+    previewText: `Ative seu acesso à conta ${input.accountName} criando uma senha segura.`,
+    eyebrow: "Ativação de acesso",
+    title: "Sua conta está quase pronta.",
+    introHtml: `A conta <strong>${accountName}</strong> foi criada na plataforma Trama Editorial e este endereço foi cadastrado como responsável pela operação editorial. Para ativar o acesso, crie uma senha segura — o processo leva menos de um minuto.`,
+    metaRows: [["Conta", accountName], ["Validade do link", `${escapeHtml(expiresAt)} UTC`]],
+    actionUrl: acceptUrl.toString(),
+    actionLabel: "Ativar conta e criar senha",
+    securityNote: "Este link é pessoal e de uso único. Se você não esperava receber este e-mail, pode ignorá-lo — nenhuma ação será realizada.",
+    recipientEmail: input.recipientEmail,
+    footerWhy: `Você recebeu este e-mail porque este endereço foi cadastrado como acesso da conta ${accountName}.`,
+    year,
+  });
   const text = [
     "Trama Editorial · Ativação de acesso",
     "",
@@ -109,7 +178,7 @@ export function buildAccountInvitationEmail(input: { token: string; recipientEma
     `Ative em: ${acceptUrl}`,
     "",
     `Conta: ${input.accountName}`,
-    `Validade do link: ${new Intl.DateTimeFormat("pt-BR", { dateStyle: "long", timeStyle: "short", timeZone: "UTC" }).format(input.expiresAt)} UTC`,
+    `Validade do link: ${expiresAt} UTC`,
     "",
     "Este link é pessoal e de uso único. Se você não esperava receber este e-mail, pode ignorá-lo — nenhuma ação será realizada.",
     "",
@@ -117,6 +186,160 @@ export function buildAccountInvitationEmail(input: { token: string; recipientEma
     `© ${year} Trama Editorial · Plataforma editorial para publicações independentes`,
   ].join("\n");
   return { subject: `Ative seu acesso à conta ${input.accountName} · Trama Editorial`, html, text, acceptUrl: acceptUrl.toString() };
+}
+
+export function buildPasswordResetEmail(input: { token: string; recipientEmail: string; expiresAt: Date; language: EmailLanguage; appUrl: string }) {
+  const resetUrl = new URL("/reset-password", input.appUrl);
+  resetUrl.searchParams.set("token", input.token);
+  const year = String(input.expiresAt.getUTCFullYear());
+  const expiresAt = formatUtc(input.expiresAt, input.language);
+  const isPortuguese = input.language === "pt-BR";
+  const content = isPortuguese
+    ? {
+        subject: "Redefina sua senha · Trama Editorial",
+        previewText: "Crie uma nova senha para voltar a acessar o Trama Editorial.",
+        eyebrow: "Segurança da conta",
+        title: "Redefina sua senha.",
+        introHtml: "Recebemos um pedido para criar uma nova senha para sua conta no Trama Editorial. Para continuar, escolha uma nova senha segura pelo link abaixo.",
+        actionLabel: "Criar nova senha",
+        securityNote: "Este link é pessoal e de uso único. Se você não fez este pedido, pode ignorar este e-mail — sua senha atual continuará valendo.",
+        footerWhy: "Você recebeu este e-mail porque foi feito um pedido de redefinição de senha para o seu endereço.",
+        text: [
+          "Trama Editorial · Segurança da conta",
+          "",
+          "Redefina sua senha.",
+          "",
+          "Recebemos um pedido para criar uma nova senha para sua conta no Trama Editorial. Para continuar, escolha uma nova senha segura pelo link abaixo.",
+          "",
+          `Redefina em: ${resetUrl}`,
+          "",
+          `Validade do link: ${expiresAt} UTC`,
+          "",
+          "Este link é pessoal e de uso único. Se você não fez este pedido, pode ignorar este e-mail — sua senha atual continuará valendo.",
+          "",
+          `Enviado para ${normalizeEmail(input.recipientEmail)}. Você recebeu este e-mail porque foi feito um pedido de redefinição de senha para o seu endereço.`,
+          `© ${year} Trama Editorial · Plataforma editorial para publicações independentes`,
+        ].join("\n"),
+      }
+    : {
+        subject: "Reset your password · Trama Editorial",
+        previewText: "Create a new password to get back into Trama Editorial.",
+        eyebrow: "Account security",
+        title: "Reset your password.",
+        introHtml: "We received a request to create a new password for your Trama Editorial account. To continue, choose a new secure password using the link below.",
+        actionLabel: "Create new password",
+        securityNote: "This link is personal and can be used once. If you did not request this, you can ignore this email — your current password will keep working.",
+        footerWhy: "You received this email because a password reset was requested for your address.",
+        text: [
+          "Trama Editorial · Account security",
+          "",
+          "Reset your password.",
+          "",
+          "We received a request to create a new password for your Trama Editorial account. To continue, choose a new secure password using the link below.",
+          "",
+          `Reset at: ${resetUrl}`,
+          "",
+          `Link expires: ${expiresAt} UTC`,
+          "",
+          "This link is personal and can be used once. If you did not request this, you can ignore this email — your current password will keep working.",
+          "",
+          `Sent to ${normalizeEmail(input.recipientEmail)}. You received this email because a password reset was requested for your address.`,
+          `© ${year} Trama Editorial · Editorial platform for independent publications`,
+        ].join("\n"),
+      };
+  const html = renderTramaEmailShell({
+    language: input.language,
+    headTitle: content.subject,
+    previewText: content.previewText,
+    eyebrow: content.eyebrow,
+    title: content.title,
+    introHtml: content.introHtml,
+    metaRows: [[emailChrome[input.language].linkExpiresLabel, `${escapeHtml(expiresAt)} UTC`]],
+    actionUrl: resetUrl.toString(),
+    actionLabel: content.actionLabel,
+    securityNote: content.securityNote,
+    recipientEmail: input.recipientEmail,
+    footerWhy: content.footerWhy,
+    year,
+  });
+  return { subject: content.subject, html, text: content.text };
+}
+
+export function buildEmailVerificationEmail(input: { token: string; recipientEmail: string; expiresAt: Date; language: EmailLanguage; appUrl: string }) {
+  const verifyUrl = new URL("/verify-email", input.appUrl);
+  verifyUrl.searchParams.set("token", input.token);
+  const year = String(input.expiresAt.getUTCFullYear());
+  const expiresAt = formatUtc(input.expiresAt, input.language);
+  const isPortuguese = input.language === "pt-BR";
+  const content = isPortuguese
+    ? {
+        subject: "Confirme seu e-mail · Trama Editorial",
+        previewText: "Confirme seu endereço para publicar conteúdo no Trama Editorial.",
+        eyebrow: "Confirmação de e-mail",
+        title: "Confirme seu e-mail.",
+        introHtml: "Seu portfólio gratuito já foi criado no Trama Editorial. Confirme este endereço para habilitar a publicação externa do seu conteúdo — leva menos de um minuto.",
+        actionLabel: "Confirmar e-mail",
+        securityNote: "Este link é pessoal e de uso único. Se você não criou esta conta, pode ignorar este e-mail.",
+        footerWhy: "Você recebeu este e-mail porque este endereço foi usado no cadastro gratuito do Trama Editorial.",
+        text: [
+          "Trama Editorial · Confirmação de e-mail",
+          "",
+          "Confirme seu e-mail.",
+          "",
+          "Seu portfólio gratuito já foi criado no Trama Editorial. Confirme este endereço para habilitar a publicação externa do seu conteúdo — leva menos de um minuto.",
+          "",
+          `Confirme em: ${verifyUrl}`,
+          "",
+          `Validade do link: ${expiresAt} UTC`,
+          "",
+          "Este link é pessoal e de uso único. Se você não criou esta conta, pode ignorar este e-mail.",
+          "",
+          `Enviado para ${normalizeEmail(input.recipientEmail)}. Você recebeu este e-mail porque este endereço foi usado no cadastro gratuito do Trama Editorial.`,
+          `© ${year} Trama Editorial · Plataforma editorial para publicações independentes`,
+        ].join("\n"),
+      }
+    : {
+        subject: "Verify your email · Trama Editorial",
+        previewText: "Verify your address to publish content with Trama Editorial.",
+        eyebrow: "Email confirmation",
+        title: "Verify your email.",
+        introHtml: "Your free portfolio has been created on Trama Editorial. Verify this address to enable publishing your content externally — it takes less than a minute.",
+        actionLabel: "Verify email",
+        securityNote: "This link is personal and can be used once. If you did not create this account, you can ignore this email.",
+        footerWhy: "You received this email because this address was used to sign up for Trama Editorial.",
+        text: [
+          "Trama Editorial · Email confirmation",
+          "",
+          "Verify your email.",
+          "",
+          "Your free portfolio has been created on Trama Editorial. Verify this address to enable publishing your content externally — it takes less than a minute.",
+          "",
+          `Verify at: ${verifyUrl}`,
+          "",
+          `Link expires: ${expiresAt} UTC`,
+          "",
+          "This link is personal and can be used once. If you did not create this account, you can ignore this email.",
+          "",
+          `Sent to ${normalizeEmail(input.recipientEmail)}. You received this email because this address was used to sign up for Trama Editorial.`,
+          `© ${year} Trama Editorial · Editorial platform for independent publications`,
+        ].join("\n"),
+      };
+  const html = renderTramaEmailShell({
+    language: input.language,
+    headTitle: content.subject,
+    previewText: content.previewText,
+    eyebrow: content.eyebrow,
+    title: content.title,
+    introHtml: content.introHtml,
+    metaRows: [[emailChrome[input.language].linkExpiresLabel, `${escapeHtml(expiresAt)} UTC`]],
+    actionUrl: verifyUrl.toString(),
+    actionLabel: content.actionLabel,
+    securityNote: content.securityNote,
+    recipientEmail: input.recipientEmail,
+    footerWhy: content.footerWhy,
+    year,
+  });
+  return { subject: content.subject, html, text: content.text };
 }
 
 export type InvitationDelivery =
@@ -168,33 +391,13 @@ export async function sendPasswordResetEmail(input: {
   const delivery = await prepareDelivery(input.recipientEmail);
   if (delivery.status !== "ready") return delivery;
 
-  const isPortuguese = input.language === "pt-BR";
-  const resetUrl = new URL("/reset-password", ENV.appUrl);
-  resetUrl.searchParams.set("token", input.token);
-  const expiresAt = new Intl.DateTimeFormat(isPortuguese ? "pt-BR" : "en-US", { dateStyle: "long", timeStyle: "short", timeZone: "UTC" }).format(input.expiresAt);
-  const content = isPortuguese
-    ? {
-        subject: "Redefina sua senha · Trama Editorial",
-        heading: "Redefina sua senha.",
-        body: `Recebemos um pedido para criar uma nova senha para sua conta. Este link é de uso único e expira em ${expiresAt} UTC.`,
-        action: "Criar nova senha",
-        ignore: "Se você não fez este pedido, pode ignorar esta mensagem.",
-        text: `Redefina sua senha do Trama Editorial em ${resetUrl}. Este link expira em ${expiresAt} UTC.`,
-      }
-    : {
-        subject: "Reset your password · Trama Editorial",
-        heading: "Reset your password.",
-        body: `We received a request to create a new password for your account. This link can be used once and expires on ${expiresAt} UTC.`,
-        action: "Create new password",
-        ignore: "If you did not request this, you can ignore this message.",
-        text: `Reset your Trama Editorial password at ${resetUrl}. This link expires on ${expiresAt} UTC.`,
-      };
+  const email = buildPasswordResetEmail({ token: input.token, recipientEmail: input.recipientEmail, expiresAt: input.expiresAt, language: input.language, appUrl: ENV.appUrl });
   const result = await new Resend(ENV.resendApiKey).emails.send({
     from: delivery.from,
     to: input.recipientEmail,
-    subject: content.subject,
-    html: `<main style="font-family:Arial,sans-serif;color:#152133;max-width:560px;margin:0 auto"><p style="font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:#277E76">Trama Editorial</p><h1>${content.heading}</h1><p>${content.body}</p><p><a href="${escapeHtml(resetUrl.toString())}" style="display:inline-block;background:#277E76;color:#fff;padding:14px 20px;border-radius:8px;text-decoration:none;font-weight:700">${content.action}</a></p><p>${content.ignore}</p></main>`,
-    text: content.text,
+    subject: email.subject,
+    html: email.html,
+    text: email.text,
     tags: [{ name: "category", value: "password-reset" }, { name: "reset_id", value: String(input.resetId) }],
   }, { idempotencyKey: `password-reset/${input.resetId}` });
   if (result.error) return { status: "failed", message: result.error.message };
@@ -212,33 +415,13 @@ export async function sendEmailVerificationEmail(input: {
   const delivery = await prepareDelivery(input.recipientEmail);
   if (delivery.status !== "ready") return delivery;
 
-  const isPortuguese = input.language === "pt-BR";
-  const verifyUrl = new URL("/verify-email", ENV.appUrl);
-  verifyUrl.searchParams.set("token", input.token);
-  const expiresAt = new Intl.DateTimeFormat(isPortuguese ? "pt-BR" : "en-US", { dateStyle: "long", timeStyle: "short", timeZone: "UTC" }).format(input.expiresAt);
-  const content = isPortuguese
-    ? {
-        subject: "Confirme seu e-mail · Trama Editorial",
-        heading: "Confirme seu e-mail.",
-        body: `Seu portfólio gratuito já foi criado. Confirme este endereço para publicar conteúdo externamente. Este link é de uso único e expira em ${expiresAt} UTC.`,
-        action: "Confirmar e-mail",
-        ignore: "Se você não criou esta conta, pode ignorar esta mensagem.",
-        text: `Confirme seu e-mail do Trama Editorial em ${verifyUrl}. Este link expira em ${expiresAt} UTC.`,
-      }
-    : {
-        subject: "Verify your email · Trama Editorial",
-        heading: "Verify your email.",
-        body: `Your free portfolio is ready. Verify this address before publishing content externally. This one-time link expires on ${expiresAt} UTC.`,
-        action: "Verify email",
-        ignore: "If you did not create this account, you can ignore this message.",
-        text: `Verify your Trama Editorial email at ${verifyUrl}. This link expires on ${expiresAt} UTC.`,
-      };
+  const email = buildEmailVerificationEmail({ token: input.token, recipientEmail: input.recipientEmail, expiresAt: input.expiresAt, language: input.language, appUrl: ENV.appUrl });
   const result = await new Resend(ENV.resendApiKey).emails.send({
     from: delivery.from,
     to: input.recipientEmail,
-    subject: content.subject,
-    html: `<main style="font-family:Arial,sans-serif;color:#152133;max-width:560px;margin:0 auto"><p style="font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:#277E76">Trama Editorial</p><h1>${content.heading}</h1><p>${content.body}</p><p><a href="${escapeHtml(verifyUrl.toString())}" style="display:inline-block;background:#277E76;color:#fff;padding:14px 20px;border-radius:8px;text-decoration:none;font-weight:700">${content.action}</a></p><p>${content.ignore}</p></main>`,
-    text: content.text,
+    subject: email.subject,
+    html: email.html,
+    text: email.text,
     tags: [{ name: "category", value: "email-verification" }, { name: "verification_id", value: String(input.verificationId) }],
   }, { idempotencyKey: `email-verification/${input.verificationId}` });
   if (result.error) return { status: "failed", message: result.error.message };
