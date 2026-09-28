@@ -37,6 +37,7 @@ No plano Grátis, a conta possui atualmente limite de uma publicação e uma pro
 ## Temas editoriais independentes
 
 O repositório do Trama **não contém contas, publicações ou conteúdo demo**. Um banco novo deve nascer apenas com o schema, o superadministrador configurado e nenhum tenant editorial. As migrations não devem inserir nenhuma publicação, conta técnica ou tenant.
+A estrutura inicial está consolidada em `drizzle/0000_initial_trama_schema.sql`; o superadministrador é provisionado em runtime a partir das variáveis secretas, nunca por seed SQL.
 
 Os antigos blogs foram extraídos como temas independentes:
 

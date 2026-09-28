@@ -1,1 +1,0 @@
-ALTER TABLE `publications` MODIFY COLUMN `accountId` int NOT NULL;

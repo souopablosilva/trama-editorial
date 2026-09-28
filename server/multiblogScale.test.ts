@@ -75,8 +75,8 @@ describe("invariantes de escala multiblog", () => {
 
   it("declara escopos obrigatórios e índices compostos para as leituras críticas", () => {
     const schema = fs.readFileSync(path.resolve(process.cwd(), "drizzle/schema.ts"), "utf8");
-    const migration = fs.readFileSync(path.resolve(process.cwd(), "drizzle/0016_wealthy_mandroid.sql"), "utf8");
-    const publicationTagMigration = fs.readFileSync(path.resolve(process.cwd(), "drizzle/0033_dark_sersi.sql"), "utf8");
+    const migration = fs.readFileSync(path.resolve(process.cwd(), "drizzle/0000_initial_trama_schema.sql"), "utf8");
+    const publicationTagMigration = fs.readFileSync(path.resolve(process.cwd(), "drizzle/0000_initial_trama_schema.sql"), "utf8");
 
     expect(schema).toMatch(/publicationId:\s*int\("publicationId"\)\.notNull\(\)/);
     expect(schema).toMatch(/export const contentTags[\s\S]{0,260}publicationId:\s*int\("publicationId"\)\.notNull\(\)/);

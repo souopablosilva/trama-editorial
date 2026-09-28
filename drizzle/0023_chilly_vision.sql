@@ -1,1 +1,0 @@
-ALTER TABLE `readerLibraryItems` MODIFY COLUMN `status` enum('saved','reading','completed') NOT NULL DEFAULT 'saved';

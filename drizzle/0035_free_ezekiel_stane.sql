@@ -1,1 +1,0 @@
-CREATE INDEX `content_items_status_scheduled_for_idx` ON `contentItems` (`status`,`scheduledFor`);
