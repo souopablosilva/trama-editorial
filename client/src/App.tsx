@@ -42,6 +42,11 @@ const PlatformHealth = lazy(() => import("./pages/PlatformHealth"));
 const PlatformTeam = lazy(() => import("./pages/PlatformTeam"));
 const PlatformSchedule = lazy(() => import("./pages/PlatformSchedule"));
 const RootRouteEntry = lazy(() => import("./pages/RootRouteEntry"));
+const AccountOverviewPage = lazy(() => import("./pages/AccountOverviewPage"));
+const AccountTeamPage = lazy(() => import("./pages/AccountTeamPage"));
+const AccountLicensePage = lazy(() => import("./pages/AccountLicensePage"));
+const AccountAuditPage = lazy(() => import("./pages/AccountAuditPage"));
+const AccountClosurePage = lazy(() => import("./pages/AccountClosurePage"));
 const PublicationSchedule = lazy(() => import("./pages/PublicationSchedule"));
 const ReaderLibrary = lazy(() => import("./pages/ReaderLibrary"));
 const ReaderNewsletterPreferences = lazy(() => import("./pages/ReaderNewsletterPreferences"));
@@ -69,6 +74,11 @@ function Router() {
       <Route path={"/admin/team"} component={PlatformTeam} />
       <Route path={"/admin/schedule"} component={PlatformSchedule} />
       <Route path={"/admin"} component={PlatformDashboard} />
+      <Route path={"/:accountSlug/admin"}>{({ accountSlug }) => <AccountOverviewPage accountSlug={accountSlug} />}</Route>
+      <Route path={"/:accountSlug/admin/team"}>{({ accountSlug }) => <AccountTeamPage accountSlug={accountSlug} />}</Route>
+      <Route path={"/:accountSlug/admin/license"}>{({ accountSlug }) => <AccountLicensePage accountSlug={accountSlug} />}</Route>
+      <Route path={"/:accountSlug/admin/audit"}>{({ accountSlug }) => <AccountAuditPage accountSlug={accountSlug} />}</Route>
+      <Route path={"/:accountSlug/admin/closure"}>{({ accountSlug }) => <AccountClosurePage accountSlug={accountSlug} />}</Route>
       <Route path={"/:accountSlug/:publicationSlug/admin"} component={PublicationWorkspace} />
       <Route path={"/:accountSlug/:publicationSlug/admin/content"}>{({ accountSlug, publicationSlug }) => <PublicationRouteScope accountSlug={accountSlug} publicationSlug={publicationSlug}><PublicationContentManager /></PublicationRouteScope>}</Route>
       <Route path={"/:accountSlug/:publicationSlug/admin/schedule"}>{({ accountSlug, publicationSlug }) => <PublicationRouteScope accountSlug={accountSlug} publicationSlug={publicationSlug}><PlanFeatureGate accountSlug={accountSlug} publicationSlug={publicationSlug} capability="scheduling" featureName="Agenda"><PublicationSchedule /></PlanFeatureGate></PublicationRouteScope>}</Route>
