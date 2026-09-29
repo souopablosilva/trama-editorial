@@ -14,6 +14,7 @@ vi.mock("@/lib/trpc", () => ({
       content: { useQuery: () => ({ data: [], isLoading: false }) },
       navigation: { useQuery: () => ({ data: [], isLoading: false }) },
     },
+    themes: { activeFor: { useQuery: () => ({ data: null, isLoading: false }) } },
   },
 }));
 

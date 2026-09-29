@@ -36,6 +36,8 @@ import {
   publicationAccessOffers,
   publicationApiKeys,
   publicationPaymentSubscriptions,
+  publicationThemes,
+  publicationThemeSettings,
   publicationWebhookDeliveries,
   publicationWebhookEndpoints,
   publicationWebhookEvents,
@@ -51,6 +53,8 @@ import {
 } from "../drizzle/schema";
 import { DEFAULT_NAVIGATION_ITEMS, type NavigationItemKey } from "../shared/navigation";
 import { getPlanDefinition, type AccountPlan } from "../shared/plans";
+import { getBuiltinTheme } from "../shared/builtinThemes";
+import { themeManifestSchema, type ThemeManifest } from "../shared/themeManifest";
 import { isPublicationWebhookEventType, type PublicationWebhookEventType } from "../shared/webhooks";
 import { ENV } from './_core/env';
 
@@ -3262,4 +3266,120 @@ export async function listNavigationItemsForAdmin() {
 export async function updateNavigationItems(input: Array<{ key: NavigationItemKey; status: "draft" | "published"; sortOrder: number }>) {
   void input;
   return { success: true as const };
+}
+
+export async function listPublicationThemes(publicationId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  return db.select().from(publicationThemes).where(eq(publicationThemes.publicationId, publicationId)).orderBy(asc(publicationThemes.name));
+}
+
+export async function getPublicationTheme(publicationId: number, themeId: string) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const result = await db.select().from(publicationThemes).where(and(eq(publicationThemes.publicationId, publicationId), eq(publicationThemes.themeId, themeId))).limit(1);
+  return result[0];
+}
+
+export async function upsertPublicationTheme(publicationId: number, input: { themeId: string; name: string; version: string; description?: string | null; manifest: string; storageKey?: string | null; source?: string }) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  await db.insert(publicationThemes).values({ publicationId, themeId: input.themeId, name: input.name, version: input.version, description: input.description ?? null, manifest: input.manifest, storageKey: input.storageKey ?? null, source: input.source ?? "upload" }).onDuplicateKeyUpdate({ set: { name: input.name, version: input.version, description: input.description ?? null, manifest: input.manifest, storageKey: input.storageKey ?? null } });
+  const saved = await getPublicationTheme(publicationId, input.themeId);
+  if (!saved) throw new Error("Não foi possível salvar o tema.");
+  return saved;
+}
+
+export async function deletePublicationTheme(publicationId: number, themeId: string) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const existing = await getPublicationTheme(publicationId, themeId);
+  if (!existing) return null;
+  await db.delete(publicationThemes).where(and(eq(publicationThemes.publicationId, publicationId), eq(publicationThemes.themeId, themeId)));
+  return existing;
+}
+
+export async function getThemeSettings(publicationId: number, themeId: string) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const rows = await db.select().from(publicationThemeSettings).where(and(eq(publicationThemeSettings.publicationId, publicationId), eq(publicationThemeSettings.themeId, themeId)));
+  return Object.fromEntries(rows.map(row => [row.key, row.value]));
+}
+
+export async function saveThemeSettings(publicationId: number, themeId: string, values: Record<string, string>) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  await Promise.all(Object.entries(values).map(([key, value]) => db.insert(publicationThemeSettings).values({ publicationId, themeId, key, value }).onDuplicateKeyUpdate({ set: { value } })));
+  return getThemeSettings(publicationId, themeId);
+}
+
+export async function deleteThemeSettings(publicationId: number, themeId: string) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  await db.delete(publicationThemeSettings).where(and(eq(publicationThemeSettings.publicationId, publicationId), eq(publicationThemeSettings.themeId, themeId)));
+}
+
+export async function setPublicationActiveTheme(publicationId: number, theme: { themeId: string; version: string } | null) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  await db.update(publications).set({ theme: theme ? JSON.stringify({ themeId: theme.themeId, version: theme.version }) : null }).where(eq(publications.id, publicationId));
+}
+
+export type ActivePublicationTheme = {
+  themeId: string;
+  version: string;
+  source: "builtin" | "upload";
+  manifest: ThemeManifest;
+  settings: Record<string, string>;
+} | null;
+
+function parseStoredManifest(raw: string): ThemeManifest | null {
+  try {
+    const parsed = themeManifestSchema.safeParse(JSON.parse(raw));
+    return parsed.success ? parsed.data : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Resolve o tema ativo da publicação: embutido ou instalado, com defaults do manifest mesclados aos valores salvos. */
+export async function getActiveTheme(publicationId: number): Promise<ActivePublicationTheme> {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const publication = await db.select({ theme: publications.theme }).from(publications).where(eq(publications.id, publicationId)).limit(1);
+  const raw = publication[0]?.theme;
+  if (!raw) return null;
+  let parsed: { themeId?: unknown; version?: unknown };
+  try {
+    parsed = JSON.parse(raw) as { themeId?: unknown; version?: unknown };
+  } catch {
+    return null;
+  }
+  const themeId = typeof parsed.themeId === "string" ? parsed.themeId : "";
+  if (!themeId) return null;
+
+  let source: "builtin" | "upload";
+  let manifest: ThemeManifest | null = null;
+  let version: string | null = null;
+  const builtin = getBuiltinTheme(themeId);
+  if (builtin) {
+    source = "builtin";
+    manifest = builtin.manifest;
+    version = builtin.manifest.version;
+  } else {
+    const row = await getPublicationTheme(publicationId, themeId);
+    if (!row) return null;
+    source = "upload";
+    manifest = parseStoredManifest(row.manifest);
+    version = row.version;
+  }
+  if (!manifest || !version) return null;
+
+  const saved = await getThemeSettings(publicationId, themeId);
+  const settings: Record<string, string> = {};
+  for (const def of manifest.trama?.settings ?? []) {
+    const stored = saved[def.key];
+    settings[def.key] = stored ?? String(def.default ?? "");
+  }
+  return { themeId, version, source, manifest, settings };
 }

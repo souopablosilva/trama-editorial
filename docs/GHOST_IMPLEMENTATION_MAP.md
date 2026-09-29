@@ -15,6 +15,7 @@ O portal manterá **posts** como News, guias e workflows; **páginas** continuam
 | Analytics | `contentEvents`, agregados por conteúdo e origem | Eventos públicos mínimos | Decisões sobre leitura, cópia, download e continuidade. |
 | Pro | `accessTiers`, `userAccess`, regras de acesso de conteúdo | Usuários; pagamento em etapa separada | Benefícios gratuitos, Pro e equipes sem misturar acesso com conteúdo. |
 | Newsletter | Preferências em `newsletterSubscribers`, `newsletterCampaigns`, `newsletterDeliveries` | Provedor de e-mail a configurar | Opt-in, segmentos e campanhas com histórico. |
+| Temas | `publicationThemes`, `publicationThemeSettings` e `publications.theme` como tema ativo | Upload de zip validado (`server/themeValidation.ts`) | Paridade com Ghost Themes: builtins `trama-default`/`trama-noir`/`trama-papel`, upload versionado, um ativo por vez, settings customizados com formulário gerado e home estilizada por CSS vars. |
 
 ## Ordem técnica
 

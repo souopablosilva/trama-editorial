@@ -3,6 +3,7 @@
 // backend retained only as a compatibility fallback for the managed environment.
 
 import {
+  DeleteObjectCommand,
   GetObjectCommand,
   PutObjectCommand,
   S3Client,
@@ -118,6 +119,17 @@ export async function storageGet(
 ): Promise<{ key: string; url: string }> {
   const key = normalizeKey(relKey);
   return { key, url: `/manus-storage/${key}` };
+}
+
+/** Best-effort delete; no-op when S3 is not configured (managed Forge mode has no delete API). */
+export async function storageDelete(relKey: string): Promise<void> {
+  const client = getS3Client();
+  if (!client) return;
+  try {
+    await client.send(new DeleteObjectCommand({ Bucket: ENV.storageS3Bucket, Key: normalizeKey(relKey) }));
+  } catch {
+    // Best-effort cleanup: the theme row is already removed.
+  }
 }
 
 export async function storageGetSignedUrl(relKey: string): Promise<string> {

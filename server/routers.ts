@@ -76,6 +76,14 @@ import {
   getPlatformEmailDeliverySnapshot,
   getReaderNewsletterPreferences,
   listPublicationTemplates,
+  listPublicationThemes,
+  getPublicationTheme,
+  getActiveTheme,
+  getThemeSettings,
+  saveThemeSettings,
+  setPublicationActiveTheme,
+  upsertPublicationTheme,
+  deletePublicationTheme,
   restoreContentRevision,
   listPublicationNavigationItems,
   listPublicationLearningPaths,
@@ -173,7 +181,10 @@ import { sendAccountAccessGrantedEmail, sendAccountInvitationEmail, sendEmailVer
 import { consumeTransactionalEmailQuota, getRequestIp, type TransactionalEmailAction } from "./emailAbuseProtection";
 import { isNewsletterDeliveryConfigured } from "./newsletterDelivery";
 import { assertVerifiedForExternalDelivery, assertVerifiedForPublishing, getPublicationPlanAccess, requireAccountCapability, requirePublicationCapability } from "./planAccess";
-import { storagePut } from "./storage";
+import { storageDelete, storagePut } from "./storage";
+import { assertThemeZipSize, inspectThemeZip } from "./themeValidation";
+import { BUILTIN_THEMES, getBuiltinTheme } from "../shared/builtinThemes";
+import { themeManifestSchema, type ThemeManifest } from "../shared/themeManifest";
 import { verifyTurnstileRequest } from "./turnstile";
 import { assertSafePublicationWebhookUrl, derivePublicationWebhookSecret, publicationWebhooksConfigured } from "./publicationWebhooks";
 import { cancelStripeSubscriptions, createStripeCheckoutSession, createStripeCustomerPortalSession, stripeBillingStatus } from "./stripeBilling";
@@ -463,6 +474,46 @@ async function requireAccountRole(userId: number, accountSlug: string, allowed: 
   return membership;
 }
 
+const THEME_SETTING_HEX = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
+
+function persistedThemeWarnings(raw: string): string[] {
+  try {
+    const parsed = JSON.parse(raw) as { warnings?: unknown };
+    return Array.isArray(parsed?.warnings) ? parsed.warnings.filter((warning): warning is string => typeof warning === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+function parseInstalledManifest(raw: string): ThemeManifest | null {
+  try {
+    const parsed = themeManifestSchema.safeParse(JSON.parse(raw));
+    return parsed.success ? parsed.data : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Valida valores enviados contra as chaves declaradas no manifest do tema ativo. */
+function validateThemeSettingValues(manifest: ThemeManifest, values: Record<string, string>) {
+  const defs = manifest.trama?.settings ?? [];
+  const validated: Record<string, string> = {};
+  for (const [key, value] of Object.entries(values)) {
+    const def = defs.find(entry => entry.key === key);
+    if (!def) throw new Error(`O tema não declara o campo "${key}".`);
+    if (def.type === "boolean") {
+      if (value !== "true" && value !== "false") throw new Error(`O campo "${def.label}" precisa ser verdadeiro ou falso.`);
+    } else if (def.type === "color") {
+      if (!THEME_SETTING_HEX.test(value)) throw new Error(`O campo "${def.label}" precisa ser uma cor hexadecimal (#RRGGBB).`);
+    } else {
+      if (value.length > (def.maxLen ?? 500)) throw new Error(`O campo "${def.label}" excede o tamanho máximo permitido.`);
+      if (def.type === "select" && def.options && !def.options.includes(value)) throw new Error(`O valor de "${def.label}" não está entre as opções do tema.`);
+    }
+    validated[key] = value;
+  }
+  return validated;
+}
+
 async function createPublicationSchedule(contentId: number, scheduledFor: Date, cookieHeader: string | undefined) {
   void cookieHeader;
   const taskUid = `local-${contentId}-${scheduledFor.getTime()}-${randomUUID()}`;
@@ -737,6 +788,125 @@ export const appRouter = router({
         const { publicationSlug: _publicationSlug, ...lead } = input;
         return createTeamInterestLead(publication.id, lead);
       }),
+  }),
+  themes: router({
+    list: protectedProcedure.input(z.object({ publicationSlug: publicationSlugSchema })).query(async ({ ctx, input }) => {
+      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor"]);
+      const publication = await getPublicationBySlug(input.publicationSlug);
+      if (!publication) throw new Error("Publicação não encontrada.");
+      const access = await getPublicationPlanAccess(input.publicationSlug);
+      const [uploads, active] = await Promise.all([listPublicationThemes(publication.id), getActiveTheme(publication.id)]);
+      return {
+        activeThemeId: active?.themeId ?? null,
+        active: active
+          ? { themeId: active.themeId, version: active.version, source: active.source, colors: active.manifest.trama?.colors ?? null, settings: active.settings, settingDefs: active.manifest.trama?.settings ?? [] }
+          : null,
+        canUpload: Boolean(access.definition.capabilities.customTheme),
+        canActivate: Boolean(access.definition.capabilities.presetThemes),
+        themes: [
+          ...BUILTIN_THEMES.map(builtin => ({
+            themeId: builtin.themeId,
+            name: builtin.manifest.name,
+            version: builtin.manifest.version,
+            description: builtin.manifest.description ?? null,
+            source: "builtin" as const,
+            active: active?.themeId === builtin.themeId,
+            warnings: [] as string[],
+            installedAt: null as Date | null,
+            colors: builtin.manifest.trama?.colors ?? null,
+            settingDefs: builtin.manifest.trama?.settings ?? [],
+          })),
+          ...uploads.map(row => {
+            const installed = parseInstalledManifest(row.manifest);
+            return {
+              themeId: row.themeId,
+              name: row.name,
+              version: row.version,
+              description: row.description,
+              source: "upload" as const,
+              active: active?.themeId === row.themeId,
+              warnings: persistedThemeWarnings(row.manifest),
+              installedAt: row.createdAt,
+              colors: installed?.trama?.colors ?? null,
+              settingDefs: installed?.trama?.settings ?? [],
+            };
+          }),
+        ],
+      };
+    }),
+    upload: protectedProcedure.input(z.object({ publicationSlug: publicationSlugSchema, fileName: z.string().trim().min(1).max(255), fileBase64: z.string().min(1) })).mutation(async ({ ctx, input }) => {
+      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor"]);
+      await requirePublicationCapability(input.publicationSlug, "customTheme");
+      const publication = await getPublicationBySlug(input.publicationSlug);
+      if (!publication) throw new Error("Publicação não encontrada.");
+      if (!/\.zip$/i.test(input.fileName)) throw new Error("Envie um tema compactado em .zip.");
+      const bytes = Buffer.from(input.fileBase64, "base64");
+      assertThemeZipSize(bytes.length);
+      const inspection = inspectThemeZip(new Uint8Array(bytes));
+      const safeVersion = inspection.manifest.version.replace(/[^0-9A-Za-z.+-]/g, "-");
+      const stored = await storagePut(`publications/${publication.id}/themes/${inspection.themeId}/${safeVersion}.zip`, bytes, "application/zip");
+      const row = await upsertPublicationTheme(publication.id, { themeId: inspection.themeId, name: inspection.manifest.name, version: inspection.manifest.version, description: inspection.manifest.description ?? null, manifest: JSON.stringify({ ...inspection.manifest, warnings: inspection.warnings }), storageKey: stored.key });
+      await createPublicationAdminAuditEvent({ publicationId: publication.id, actorUserId: ctx.user.id, action: "theme.upload", entityType: "theme", entityId: row.id, summary: `Tema ${inspection.manifest.name} ${inspection.manifest.version} enviado.` });
+      return { themeId: row.themeId, name: row.name, version: row.version, warnings: inspection.warnings };
+    }),
+    activate: protectedProcedure.input(z.object({ publicationSlug: publicationSlugSchema, themeId: z.string().trim().min(1).max(80) })).mutation(async ({ ctx, input }) => {
+      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor"]);
+      await requirePublicationCapability(input.publicationSlug, "presetThemes");
+      const publication = await getPublicationBySlug(input.publicationSlug);
+      if (!publication) throw new Error("Publicação não encontrada.");
+      const builtin = getBuiltinTheme(input.themeId);
+      const row = builtin ? null : await getPublicationTheme(publication.id, input.themeId);
+      if (!builtin && !row) throw new Error("Tema não encontrado nesta publicação.");
+      const manifest = builtin ? builtin.manifest : parseInstalledManifest(row!.manifest);
+      if (!manifest) throw new Error("O tema instalado está corrompido; envie-o novamente.");
+      const version = builtin ? builtin.manifest.version : row!.version;
+      await setPublicationActiveTheme(publication.id, { themeId: input.themeId, version });
+      const saved = await getThemeSettings(publication.id, input.themeId);
+      const defaults: Record<string, string> = {};
+      for (const def of manifest.trama?.settings ?? []) {
+        if (!(def.key in saved)) defaults[def.key] = String(def.default ?? "");
+      }
+      if (Object.keys(defaults).length) await saveThemeSettings(publication.id, input.themeId, defaults);
+      await createPublicationAdminAuditEvent({ publicationId: publication.id, actorUserId: ctx.user.id, action: "publication.theme.activate", entityType: "theme", entityId: null, summary: `Tema ${manifest.name} ${version} ativado.` });
+      return { themeId: input.themeId, version };
+    }),
+    remove: protectedProcedure.input(z.object({ publicationSlug: publicationSlugSchema, themeId: z.string().trim().min(1).max(80) })).mutation(async ({ ctx, input }) => {
+      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor"]);
+      const publication = await getPublicationBySlug(input.publicationSlug);
+      if (!publication) throw new Error("Publicação não encontrada.");
+      if (getBuiltinTheme(input.themeId)) throw new Error("Temas padrão do Trama não podem ser excluídos.");
+      const row = await getPublicationTheme(publication.id, input.themeId);
+      if (!row) throw new Error("Tema não encontrado nesta publicação.");
+      await deletePublicationTheme(publication.id, input.themeId);
+      if (row.storageKey) await storageDelete(row.storageKey);
+      const active = await getActiveTheme(publication.id);
+      let activeThemeId = active?.themeId ?? null;
+      if (activeThemeId === input.themeId) {
+        const fallback = getBuiltinTheme("trama-default");
+        await setPublicationActiveTheme(publication.id, { themeId: "trama-default", version: fallback?.manifest.version ?? "1.0.0" });
+        activeThemeId = "trama-default";
+      }
+      await createPublicationAdminAuditEvent({ publicationId: publication.id, actorUserId: ctx.user.id, action: "theme.remove", entityType: "theme", entityId: row.id, summary: `Tema ${row.name} excluído da publicação.` });
+      return { removed: true as const, activeThemeId };
+    }),
+    saveSettings: protectedProcedure.input(z.object({ publicationSlug: publicationSlugSchema, themeId: z.string().trim().min(1).max(80), values: z.record(z.string().trim().min(1).max(120), z.string().max(2000)) })).mutation(async ({ ctx, input }) => {
+      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor"]);
+      const publication = await getPublicationBySlug(input.publicationSlug);
+      if (!publication) throw new Error("Publicação não encontrada.");
+      const active = await getActiveTheme(publication.id);
+      if (!active || active.themeId !== input.themeId) throw new Error("Este tema não é o tema ativo desta publicação.");
+      const validated = validateThemeSettingValues(active.manifest, input.values);
+      const settings = await saveThemeSettings(publication.id, input.themeId, validated);
+      await createPublicationAdminAuditEvent({ publicationId: publication.id, actorUserId: ctx.user.id, action: "theme.settings.save", entityType: "theme", entityId: null, summary: `Configurações do tema ${active.manifest.name} atualizadas.` });
+      return { settings };
+    }),
+    activeFor: publicProcedure.input(z.object({ slug: publicationSlugSchema })).query(async ({ input }) => {
+      const publication = await getPublicationBySlug(input.slug);
+      if (!publication) return null;
+      const active = await getActiveTheme(publication.id);
+      if (!active) return null;
+      return { themeId: active.themeId, version: active.version, source: active.source, colors: active.manifest.trama?.colors ?? null, settings: active.settings };
+    }),
   }),
   publications: router({
     getBySlug: publicProcedure.input(z.object({ slug: publicationSlugSchema })).query(({ input }) => getPublicationBySlug(input.slug)),

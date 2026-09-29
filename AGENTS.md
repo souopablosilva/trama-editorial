@@ -48,20 +48,18 @@ Esses repositórios contêm somente apresentação. Contas, publicações, autor
 
 ## Temas e identidade visual
 
-O campo `publications.theme` armazena JSON específico de cada publicação. O core mantém apenas o contrato neutro em `client/src/components/PublicationHomeRegistry.tsx`; ele não importa componentes React dos blogs. A seleção usa, por exemplo:
+O campo `publications.theme` armazena o tema **ativo** da publicação (`{"themeId": "...", "version": "..."}`). O ciclo de vida é o mesmo conceito do Ghost Themes:
 
-```json
-{"themeId": "theme-o-cafe", "version": "0.1.0"}
-```
+- **Temas embutidos** (`shared/builtinThemes.ts`, constantes de código — nunca seed em migration): `trama-default`, `trama-noir`, `trama-papel`. Não ocupam storage e não são excluíveis.
+- **Upload de temas** (zip, máx. 5 MB) exige a capability `customTheme`; ativar tema exige `presetThemes`. Re-upload do mesmo nome sobrescreve a versão (unique `(publicationId, themeId)` em `publicationThemes`).
+- **Validação no upload** (`server/themeValidation.ts`, mini-gscan com `fflate`): erros fatais bloqueiam (zip inválido, `package.json` ausente/inválido, `name`/`version` ausentes, cor não-hex, select sem `options`, mais de 20 settings); warnings são persistidos e exibidos.
+- **Manifesto** (`shared/themeManifest.ts`): o `package.json` do zip traz `name`, `version`, `description`, `author`, `license` e o bloco `trama: { colors: {background, foreground, accent}, settings: [...] }`. Cada setting declara `key`, `type` (`color` | `text` | `select` | `boolean`), `label`, `default` e, para `select`, `options`; o formulário da página de Temas é gerado a partir dessas definições e os valores efetivos vivem em `publicationThemeSettings`. Convenção: settings `accent_color`/`background_color`/`foreground_color` (quando declaradas) vencem `trama.colors`.
+- **Uma única fonte de verdade**: a seleção de tema saiu de `admin/settings` e vive em `/:accountSlug/:publicationSlug/admin/themes` (router `themes`: `list`, `upload`, `activate`, `remove`, `saveSettings`, e `activeFor` público para a home). Ao excluir o tema ativo, a publicação volta para `trama-default`.
+- **Runtime visual**: o tema ativo estiliza a home genérica via CSS vars (`--pub-bg`, `--pub-fg`, `--pub-accent` etc., derivadas em `buildPublicationThemeVars` em `PublicationPublic.tsx`); sem tema ativo o fallback é pixel-a-pixel a paleta editorial atual. Settings efetivos sobrescrevem as cores do manifest.
 
-Presets do core:
+A distribuição de bundles remotos/URLs dos temas é uma etapa posterior do adaptador de runtime. Enquanto ela não estiver habilitada, um `themeId` externo cai na home editorial genérica estilizada pelas CSS vars; isso é intencional e evita acoplamento de deploy entre os repositórios. O contrato neutro em `client/src/components/PublicationHomeRegistry.tsx` permanece: o core não importa componentes React dos blogs.
 
-- `trama-default`: tema editorial padrão;
-- `custom`: paleta própria, quando o plano permitir.
-
-A distribuição de bundles remotos/URLs dos temas é uma etapa posterior do adaptador de runtime. Enquanto ela não estiver habilitada, um `themeId` externo cai na home editorial genérica; isso é intencional e evita acoplamento de deploy entre os repositórios.
-
-A tela administrativa para alterar nome, descrição, logo, capa, domínio e tema é:
+A tela administrativa para alterar nome, descrição, logo, capa e domínio é:
 
 ```text
 /:accountSlug/:publicationSlug/admin/settings

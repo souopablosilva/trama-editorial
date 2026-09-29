@@ -17,6 +17,7 @@ const PublicationWorkspace = lazy(() => import("./pages/PublicationManager").the
 const PublicationEditor = lazy(() => import("./pages/PublicationEditor"));
 const PublicationContentManager = lazy(() => import("./pages/PublicationContentManager"));
 const PublicationNavigation = lazy(() => import("./pages/PublicationNavigation"));
+const PublicationThemes = lazy(() => import("./pages/PublicationThemes"));
 const PublicationLearningPaths = lazy(() => import("./pages/PublicationLearningPaths"));
 const PublicationSettings = lazy(() => import("./pages/PublicationSettings"));
 const PublicationSearch = lazy(() => import("./pages/PublicationSearch"));
@@ -84,6 +85,7 @@ function Router() {
       <Route path={"/:accountSlug/:publicationSlug/admin/schedule"}>{({ accountSlug, publicationSlug }) => <PublicationRouteScope accountSlug={accountSlug} publicationSlug={publicationSlug}><PlanFeatureGate accountSlug={accountSlug} publicationSlug={publicationSlug} capability="scheduling" featureName="Agenda"><PublicationSchedule /></PlanFeatureGate></PublicationRouteScope>}</Route>
       <Route path={"/:accountSlug/:publicationSlug/admin/editor"}>{({ accountSlug, publicationSlug }) => <PublicationRouteScope accountSlug={accountSlug} publicationSlug={publicationSlug}><PublicationEditor /></PublicationRouteScope>}</Route>
       <Route path={"/:accountSlug/:publicationSlug/admin/navigation"}>{({ accountSlug, publicationSlug }) => <PublicationRouteScope accountSlug={accountSlug} publicationSlug={publicationSlug}><PublicationNavigation /></PublicationRouteScope>}</Route>
+      <Route path={"/:accountSlug/:publicationSlug/admin/themes"}>{({ accountSlug, publicationSlug }) => <PublicationRouteScope accountSlug={accountSlug} publicationSlug={publicationSlug}><PublicationThemes /></PublicationRouteScope>}</Route>
       <Route path={"/:accountSlug/:publicationSlug/admin/settings"}>{({ accountSlug, publicationSlug }) => <PublicationRouteScope accountSlug={accountSlug} publicationSlug={publicationSlug}><PublicationSettings /></PublicationRouteScope>}</Route>
       <Route path={"/:accountSlug/:publicationSlug/admin/paths"}>{({ accountSlug, publicationSlug }) => <PublicationRouteScope accountSlug={accountSlug} publicationSlug={publicationSlug}><PublicationPathsAdmin /></PublicationRouteScope>}</Route>
       <Route path={"/:accountSlug/:publicationSlug/admin/templates"}>{({ accountSlug, publicationSlug }) => <PublicationRouteScope accountSlug={accountSlug} publicationSlug={publicationSlug}><PlanFeatureGate accountSlug={accountSlug} publicationSlug={publicationSlug} capability="templates" featureName="Templates"><PublicationTemplates /></PlanFeatureGate></PublicationRouteScope>}</Route>

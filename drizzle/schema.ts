@@ -663,6 +663,32 @@ export const siteNavigationItems = mysqlTable("siteNavigationItems", {
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
 }, (table) => [uniqueIndex("site_navigation_publication_key_unique").on(table.publicationId, table.key), index("site_navigation_publication_order_idx").on(table.publicationId, table.sortOrder)]);
 
+/** Uploaded theme packages (zip) installed in one publication; re-upload of the same name overwrites the version. Built-in themes live only in code. */
+export const publicationThemes = mysqlTable("publicationThemes", {
+  id: int("id").autoincrement().primaryKey(),
+  publicationId: int("publicationId").notNull(),
+  themeId: varchar("themeId", { length: 80 }).notNull(),
+  name: varchar("name", { length: 160 }).notNull(),
+  version: varchar("version", { length: 40 }).notNull(),
+  description: text("description"),
+  manifest: longtext("manifest").notNull(),
+  storageKey: varchar("storageKey", { length: 500 }),
+  source: varchar("source", { length: 20 }).default("upload").notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, (table) => [uniqueIndex("publication_themes_publication_theme_unique").on(table.publicationId, table.themeId), index("publication_themes_publication_idx").on(table.publicationId)]);
+
+/** Effective values for theme-declared custom settings, matched by key per (publication, theme). */
+export const publicationThemeSettings = mysqlTable("publicationThemeSettings", {
+  id: int("id").autoincrement().primaryKey(),
+  publicationId: int("publicationId").notNull(),
+  themeId: varchar("themeId", { length: 80 }).notNull(),
+  key: varchar("key", { length: 120 }).notNull(),
+  value: text("value").notNull(),
+}, (table) => [uniqueIndex("publication_theme_settings_unique").on(table.publicationId, table.themeId, table.key)]);
+
+export type PublicationTheme = typeof publicationThemes.$inferSelect;
+export type PublicationThemeSetting = typeof publicationThemeSettings.$inferSelect;
 export type ContentTag = typeof contentTags.$inferSelect;
 export type SiteNavigationItem = typeof siteNavigationItems.$inferSelect;
 export type Publication = typeof publications.$inferSelect;

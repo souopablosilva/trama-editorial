@@ -15,6 +15,13 @@
       "when": 1790558276271,
       "tag": "0001_platform_user_roles",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "5",
+      "when": 1790645627762,
+      "tag": "0002_cool_infant_terrible",
+      "breakpoints": true
     }
   ]
 }

@@ -5,7 +5,7 @@ import { startLogin } from "@/const";
 import { SidebarSessionFooter } from "@/components/SidebarSessionFooter";
 import { publicationRouteKey } from "@/lib/publicationRoutes";
 import { trpc } from "@/lib/trpc";
-import { Activity, ArrowLeft, ArrowRight, BarChart3, CalendarClock, ChevronDown, ClipboardList, Download, ExternalLink, FileText, FolderKanban, KeyRound, LayoutDashboard, LockKeyhole, Menu, Navigation, PenLine, Settings2, ShieldCheck, Tags, Users, Workflow } from "lucide-react";
+import { Activity, ArrowLeft, ArrowRight, BarChart3, CalendarClock, ChevronDown, ClipboardList, Download, ExternalLink, FileText, FolderKanban, KeyRound, LayoutDashboard, LockKeyhole, Menu, Navigation, Palette, PenLine, Settings2, ShieldCheck, Tags, Users, Workflow } from "lucide-react";
 import type { PlanCapabilities, PlanCapability } from "@shared/plans";
 import { toast } from "sonner";
 import { useLocation, useRoute } from "wouter";
@@ -27,6 +27,7 @@ export function WorkspaceSidebarContent({ publication, accountSlug, active = "Vi
     { label: "Trilhas", href: `${workspaceRoot}/paths`, icon: <Workflow size={17} /> },
     { label: "Templates", href: `${workspaceRoot}/templates`, icon: <FolderKanban size={17} />, capability: "templates" },
     { label: t("Navegação"), href: `${workspaceRoot}/navigation`, icon: <Navigation size={17} /> },
+    { label: "Temas", href: `${workspaceRoot}/themes`, icon: <Palette size={17} /> },
     { label: "Analytics", href: `${workspaceRoot}/analytics`, icon: <BarChart3 size={17} />, capability: "advancedAnalytics" },
     { label: t("Audiência"), href: `${workspaceRoot}/audience`, icon: <Users size={17} />, capability: "newsletter" },
     { label: t("Saúde"), href: `${workspaceRoot}/health`, icon: <Activity size={17} />, capability: "advancedOperations" },
