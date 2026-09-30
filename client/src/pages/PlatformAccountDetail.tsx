@@ -1,6 +1,6 @@
 import { t } from "@/lib/i18n";
 import { useAuth } from "@/_core/hooks/useAuth";
-import { startLogin } from "@/const";
+import { PlatformRoleRedirect } from "@/components/PlatformRoleRedirect";
 import { trpc } from "@/lib/trpc";
 import { PlatformHeader } from "@/components/PlatformHeader";
 import { PlatformSidebar } from "@/components/PlatformSidebar";
@@ -13,10 +13,6 @@ type AccountStatus = "active" | "suspended" | "archived";
 
 const accountStatus = { active: "Ativa", suspended: "Suspensa", archived: "Arquivada" } as const;
 const licenseStatus = { trial: "Em avaliação", active: "Ativa", past_due: "Pagamento pendente", suspended: "Suspensa", canceled: "Cancelada" } as const;
-
-function PlatformGate() {
-  return <div className="grid min-h-screen place-items-center bg-[#101827] p-5 text-white"><div className="max-w-md rounded-[28px] border border-white/10 bg-white/[.04] p-8"><div className="font-mono-brand text-[10px] uppercase tracking-[.16em] text-[#9FE7D7]">{t("Trama Editorial · operação SaaS")}</div><h1 className="mt-3 font-display text-4xl font-bold tracking-[-.06em]">{t("Entre para operar a plataforma.")}</h1><button onClick={() => startLogin("/admin")} className="mt-6 rounded-xl bg-[#5EE0C2] px-5 py-3 font-semibold text-[#0D1724]">{t("Entrar no Trama")}</button></div></div>;
-}
 
 function StatusControl({ accountSlug, status }: { accountSlug: string; status: AccountStatus }) {
   const utils = trpc.useUtils();
@@ -58,7 +54,7 @@ export default function PlatformAccountDetail() {
 
   if (loading) return <div className="min-h-screen bg-[#F3F5F7]" />;
   if (!isAuthenticated) return <div className="min-h-screen bg-[#F3F5F7]" />;
-  if (user?.role !== "admin") return <PlatformGate />;
+  if (user?.role !== "admin") return <PlatformRoleRedirect />;
   if (detail.isLoading) return <div className="min-h-screen bg-[#F3F5F7]" />;
   if (!detail.data) return <div className="grid min-h-screen place-items-center bg-[#F3F5F7] p-6"><div className="rounded-[28px] bg-white p-8 text-center"><h1 className="font-display text-3xl font-bold">{t("Conta não encontrada")}</h1><button onClick={() => setLocation("/admin/accounts")} className="mt-6 rounded-xl bg-[#152133] px-5 py-3 text-sm font-semibold text-white">{t("Voltar para contas")}</button></div></div>;
 

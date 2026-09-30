@@ -59,7 +59,7 @@ describe("acesso próprio do Trama", () => {
     await user.type(screen.getByLabelText("Senha"), "uma-senha-local-segura");
     await user.click(screen.getByRole("button", { name: "Entrar" }));
 
-    expect(state.login).toHaveBeenCalledWith({ email: "admin@trama.test", password: "uma-senha-local-segura" });
+    expect(state.login).toHaveBeenCalledWith({ email: "admin@trama.test", password: "uma-senha-local-segura", scope: "platform" });
     expect(document.documentElement.lang).toBe("pt-BR");
   });
 

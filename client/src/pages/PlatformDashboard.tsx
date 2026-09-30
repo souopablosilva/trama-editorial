@@ -2,7 +2,7 @@ import { t } from "@/lib/i18n";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { PlatformHeader } from "@/components/PlatformHeader";
 import { PlatformSidebar } from "@/components/PlatformSidebar";
-import { startLogin } from "@/const";
+import { PlatformRoleRedirect } from "@/components/PlatformRoleRedirect";
 import { trpc } from "@/lib/trpc";
 import { Activity, ArrowRight, Building2, CalendarClock, ChartNoAxesCombined, CircleAlert, FileText, UsersRound } from "lucide-react";
 import { useState } from "react";
@@ -13,10 +13,6 @@ const healthCopy = {
   attention: { label: "Acompanhamento", classes: "bg-[#FFF1D7] text-[#9A6318]" },
   critical: { label: t("Crítica"), classes: "bg-[#FDE8E6] text-[#B8473A]" },
 } as const;
-
-function PlatformGate() {
-  return <div className="grid min-h-screen place-items-center bg-[#101827] p-5 text-white"><div className="max-w-md rounded-[28px] border border-white/10 bg-white/[.04] p-8"><div className="font-mono-brand text-[10px] uppercase tracking-[.16em] text-[#9FE7D7]">{t("Trama Editorial · operação SaaS")}</div><h1 className="mt-3 font-display text-4xl font-bold tracking-[-.06em]">{t("Entre para operar a plataforma.")}</h1><button onClick={() => startLogin("/admin")} className="mt-6 rounded-xl bg-[#5EE0C2] px-5 py-3 font-semibold text-[#0D1724]">{t("Entrar no Trama")}</button></div></div>;
-}
 
 function Metric({ label, value, detail, icon: Icon }: { label: string; value: string | number; detail: string; icon: typeof Building2 }) {
   return <article className="rounded-[24px] border border-[#152133]/10 bg-white p-5 sm:p-6"><div className="flex items-start justify-between"><div className="font-mono-brand text-[9px] font-bold uppercase tracking-[.14em] text-[#617084]">{label}</div><span className="grid size-9 place-items-center rounded-xl bg-[#E6F6F1] text-[#277E76]"><Icon size={17} /></span></div><div className="mt-7 font-display text-4xl sm:text-5xl font-bold tracking-[-.075em]">{value}</div><p className="mt-2 text-sm text-[#617084]">{detail}</p></article>;
@@ -36,7 +32,7 @@ export default function PlatformDashboard() {
   const audit = trpc.platform.auditEvents.useQuery(undefined, { enabled: Boolean(isAuthenticated && user?.role === "admin") });
   if (loading) return <div className="min-h-screen bg-[#F3F5F7]" />;
   if (!isAuthenticated) return <div className="min-h-screen bg-[#F3F5F7]" />;
-  if (user?.role !== "admin") return <PlatformGate />;
+  if (user?.role !== "admin") return <PlatformRoleRedirect />;
   if (snapshot.isLoading || audit.isLoading) return <div className="min-h-screen bg-[#F3F5F7]" />;
 
   const health = snapshot.data?.health ?? [];

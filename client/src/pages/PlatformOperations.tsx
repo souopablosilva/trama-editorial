@@ -1,6 +1,6 @@
 import { t } from "@/lib/i18n";
 import { useAuth } from "@/_core/hooks/useAuth";
-import { startLogin } from "@/const";
+import { PlatformRoleRedirect } from "@/components/PlatformRoleRedirect";
 import { trpc } from "@/lib/trpc";
 import { PlatformSidebar } from "@/components/PlatformSidebar";
 import {
@@ -46,24 +46,6 @@ const slugify = (value: string) =>
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/(^-|-$)/g, "");
-
-function PlatformGate() {
-  return (
-    <div className="grid min-h-screen place-items-center bg-[#101827] p-5 text-white">
-      <div className="max-w-md rounded-[28px] border border-white/10 bg-white/[.04] p-8">
-        <div className="font-mono-brand text-[10px] uppercase tracking-[.16em] text-[#9FE7D7]">
-          {t("Trama Editorial · operação SaaS")}</div>
-        <h1 className="mt-3 font-display text-4xl font-bold tracking-[-.06em]">
-          {t("Entre para operar a plataforma.")}</h1>
-        <button
-          onClick={() => startLogin("/admin")}
-          className="mt-6 rounded-xl bg-[#5EE0C2] px-5 py-3 font-semibold text-[#0D1724]"
-        >
-          {t("Entrar no Trama")}</button>
-      </div>
-    </div>
-  );
-}
 
 function Metric({ label, value }: { label: string; value: number }) {
   return (
@@ -156,7 +138,7 @@ export default function PlatformOperations() {
 
   if (loading) return <div className="min-h-screen bg-[#F3F5F7]" />;
   if (!isAuthenticated) return <div className="min-h-screen bg-[#F3F5F7]" />;
-  if (user?.role !== "admin") return <PlatformGate />;
+  if (user?.role !== "admin") return <PlatformRoleRedirect />;
 
   return (
     <div className="min-h-screen bg-[#F3F5F7] text-[#152133]"><PlatformSidebar active="Contas" />

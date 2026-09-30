@@ -2,7 +2,7 @@ import { t } from "@/lib/i18n";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { PlatformHeader } from "@/components/PlatformHeader";
 import { PlatformSidebar } from "@/components/PlatformSidebar";
-import { startLogin } from "@/const";
+import { PlatformRoleRedirect } from "@/components/PlatformRoleRedirect";
 import { trpc } from "@/lib/trpc";
 import { Activity, ArrowRight, CircleAlert, ShieldCheck } from "lucide-react";
 import { useState } from "react";
@@ -14,10 +14,6 @@ const healthCopy = {
   critical: { label: t("Crítica"), classes: "bg-[#FDE8E6] text-[#B8473A]" },
 } as const;
 
-function PlatformGate() {
-  return <div className="grid min-h-screen place-items-center bg-[#101827] p-5 text-white"><div className="max-w-md rounded-[28px] border border-white/10 bg-white/[.04] p-8"><div className="font-mono-brand text-[10px] uppercase tracking-[.16em] text-[#9FE7D7]">{t("Trama Editorial · operação SaaS")}</div><h1 className="mt-3 font-display text-4xl font-bold tracking-[-.06em]">{t("Entre para operar a plataforma.")}</h1><button onClick={() => startLogin("/admin/health")} className="mt-6 rounded-xl bg-[#5EE0C2] px-5 py-3 font-semibold text-[#0D1724]">{t("Entrar no Trama")}</button></div></div>;
-}
-
 export default function PlatformHealth() {
   const { user, loading, isAuthenticated } = useAuth({ redirectOnUnauthenticated: true });
   const [, setLocation] = useLocation();
@@ -25,7 +21,7 @@ export default function PlatformHealth() {
   const snapshot = trpc.platform.operationsSnapshot.useQuery({ days }, { enabled: Boolean(isAuthenticated && user?.role === "admin") });
   if (loading) return <div className="min-h-screen bg-[#F3F5F7]" />;
   if (!isAuthenticated) return <div className="min-h-screen bg-[#F3F5F7]" />;
-  if (user?.role !== "admin") return <PlatformGate />;
+  if (user?.role !== "admin") return <PlatformRoleRedirect />;
   if (snapshot.isLoading) return <div className="min-h-screen bg-[#F3F5F7]" />;
   const accounts = snapshot.data?.health ?? [];
   const counts = accounts.reduce((total, account) => ({ ...total, [account.health]: total[account.health] + 1 }), { healthy: 0, attention: 0, critical: 0 });

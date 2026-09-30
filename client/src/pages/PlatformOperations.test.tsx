@@ -14,7 +14,7 @@ const state = vi.hoisted(() => ({
 
 vi.mock("@/_core/hooks/useAuth", () => ({ useAuth: () => state.auth }));
 vi.mock("@/const", () => ({ startLogin: vi.fn() }));
-vi.mock("@/lib/trpc", () => ({ trpc: { useUtils: () => ({ platform: { accounts: { invalidate: state.invalidate } } }), platform: { accounts: { useQuery: () => state.accounts }, auditEvents: { useQuery: () => state.audit }, emailDelivery: { useQuery: () => state.emailDelivery } }, accounts: { create: { useMutation: () => ({ mutate: state.create, isPending: false }) } } } }));
+vi.mock("@/lib/trpc", () => ({ trpc: { useUtils: () => ({ platform: { accounts: { invalidate: state.invalidate } } }), platform: { accounts: { useQuery: () => state.accounts }, auditEvents: { useQuery: () => state.audit }, emailDelivery: { useQuery: () => state.emailDelivery } }, accounts: { mine: { useQuery: () => ({ data: [{ account: { id: 9, slug: "minha-conta", name: "Minha Conta" } }], isLoading: false }) }, create: { useMutation: () => ({ mutate: state.create, isPending: false }) } } } }));
 
 import PlatformOperations from "./PlatformOperations";
 
@@ -31,10 +31,11 @@ describe("PlatformOperations", () => {
     expect(window.location.pathname).toBe("/admin/accounts/pablo-silva");
   });
 
-  it("bloqueia a visão global para uma pessoa sem papel de plataforma", () => {
+  it("redireciona pessoa sem papel de plataforma para o painel da própria conta", () => {
     state.auth.user = { role: "user" };
     render(<PlatformOperations />);
-    expect(screen.getByRole("heading", { name: /entre para operar a plataforma/i })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: /contas da plataforma/i })).not.toBeInTheDocument();
+    expect(window.location.pathname).toBe("/minha-conta/admin");
   });
 
   it("provisiona uma conta com proprietária, plano e limites iniciais", async () => {
