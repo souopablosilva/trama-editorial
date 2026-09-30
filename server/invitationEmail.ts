@@ -1,3 +1,4 @@
+import { createHash } from "crypto";
 import { Resend } from "resend";
 import { ENV } from "./_core/env";
 import { isEmailSuppressed } from "./db";
@@ -5,6 +6,10 @@ import { isEmailSuppressed } from "./db";
 type EmailLanguage = "pt-BR" | "en-US";
 
 const normalizeEmail = (email: string) => email.trim().toLowerCase();
+
+/** Identifica o token na chave de idempotência sem expô-lo: tokens diferentes nunca colidem,
+ *  mas reenvios do mesmo token continuam deduplicados na Resend. */
+const tokenFingerprint = (token: string) => createHash("sha256").update(token).digest("hex").slice(0, 16);
 
 function escapeHtml(value: string) {
   return value.replace(/[&<>'"]/g, character => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;" })[character] ?? character);
@@ -188,14 +193,41 @@ export function buildAccountInvitationEmail(input: { token: string; recipientEma
   return { subject: `Ative seu acesso à conta ${input.accountName} · Trama Editorial`, html, text, acceptUrl: acceptUrl.toString() };
 }
 
-export function buildPasswordResetEmail(input: { token: string; recipientEmail: string; expiresAt: Date; language: EmailLanguage; appUrl: string }) {
+export function buildPasswordResetEmail(input: { token: string; recipientEmail: string; expiresAt: Date; language: EmailLanguage; appUrl: string; firstPassword?: boolean }) {
   const resetUrl = new URL("/reset-password", input.appUrl);
   resetUrl.searchParams.set("token", input.token);
   const year = String(input.expiresAt.getUTCFullYear());
   const expiresAt = formatUtc(input.expiresAt, input.language);
   const isPortuguese = input.language === "pt-BR";
   const content = isPortuguese
-    ? {
+    ? input.firstPassword
+      ? {
+          subject: "Crie sua senha · Trama Editorial",
+          previewText: "Defina uma senha para começar a usar o Trama Editorial.",
+          eyebrow: "Acesso à conta",
+          title: "Crie sua senha.",
+          introHtml: "Sua conta no Trama Editorial foi criada e está quase pronta. Para acessar pela primeira vez, defina uma senha segura pelo link abaixo.",
+          actionLabel: "Criar senha",
+          securityNote: "Este link é pessoal e de uso único. Se você não esperava este e-mail, pode ignorá-lo.",
+          footerWhy: "Você recebeu este e-mail porque este endereço foi cadastrado em uma conta do Trama Editorial.",
+          text: [
+            "Trama Editorial · Acesso à conta",
+            "",
+            "Crie sua senha.",
+            "",
+            "Sua conta no Trama Editorial foi criada e está quase pronta. Para acessar pela primeira vez, defina uma senha segura pelo link abaixo.",
+            "",
+            `Crie em: ${resetUrl}`,
+            "",
+            `Validade do link: ${expiresAt} UTC`,
+            "",
+            "Este link é pessoal e de uso único. Se você não esperava este e-mail, pode ignorá-lo.",
+            "",
+            `Enviado para ${normalizeEmail(input.recipientEmail)}. Você recebeu este e-mail porque este endereço foi cadastrado em uma conta do Trama Editorial.`,
+            `© ${year} Trama Editorial · Plataforma editorial para publicações independentes`,
+          ].join("\n"),
+        }
+      : {
         subject: "Redefina sua senha · Trama Editorial",
         previewText: "Crie uma nova senha para voltar a acessar o Trama Editorial.",
         eyebrow: "Segurança da conta",
@@ -221,7 +253,34 @@ export function buildPasswordResetEmail(input: { token: string; recipientEmail: 
           `© ${year} Trama Editorial · Plataforma editorial para publicações independentes`,
         ].join("\n"),
       }
-    : {
+    : input.firstPassword
+      ? {
+          subject: "Create your password · Trama Editorial",
+          previewText: "Set a password to start using Trama Editorial.",
+          eyebrow: "Account access",
+          title: "Create your password.",
+          introHtml: "Your Trama Editorial account has been created and is almost ready. To sign in for the first time, set a secure password using the link below.",
+          actionLabel: "Create password",
+          securityNote: "This link is personal and can be used once. If you were not expecting this email, you can ignore it.",
+          footerWhy: "You received this email because this address was registered on a Trama Editorial account.",
+          text: [
+            "Trama Editorial · Account access",
+            "",
+            "Create your password.",
+            "",
+            "Your Trama Editorial account has been created and is almost ready. To sign in for the first time, set a secure password using the link below.",
+            "",
+            `Create at: ${resetUrl}`,
+            "",
+            `Link expires: ${expiresAt} UTC`,
+            "",
+            "This link is personal and can be used once. If you were not expecting this email, you can ignore it.",
+            "",
+            `Sent to ${normalizeEmail(input.recipientEmail)}. You received this email because this address was registered on a Trama Editorial account.`,
+            `© ${year} Trama Editorial · Editorial platform for independent publications`,
+          ].join("\n"),
+        }
+      : {
         subject: "Reset your password · Trama Editorial",
         previewText: "Create a new password to get back into Trama Editorial.",
         eyebrow: "Account security",
@@ -415,7 +474,7 @@ export async function sendAccountInvitationEmail(input: {
     html: email.html,
     text: email.text,
     tags: [{ name: "category", value: "account-invite" }, { name: "invitation_id", value: String(input.invitationId) }],
-  }, { idempotencyKey: `account-invite/${input.invitationId}` });
+  }, { idempotencyKey: `account-invite/${input.invitationId}/${tokenFingerprint(input.token)}` });
   if (result.error) return { status: "failed", message: result.error.message };
   if (!result.data?.id) return { status: "failed", message: "A Resend não retornou o identificador de entrega." };
   return { status: "sent", id: result.data.id };
@@ -450,11 +509,12 @@ export async function sendPasswordResetEmail(input: {
   recipientEmail: string;
   expiresAt: Date;
   language: EmailLanguage;
+  firstPassword?: boolean;
 }): Promise<InvitationDelivery> {
   const delivery = await prepareDelivery(input.recipientEmail);
   if (delivery.status !== "ready") return delivery;
 
-  const email = buildPasswordResetEmail({ token: input.token, recipientEmail: input.recipientEmail, expiresAt: input.expiresAt, language: input.language, appUrl: ENV.appUrl });
+  const email = buildPasswordResetEmail({ token: input.token, recipientEmail: input.recipientEmail, expiresAt: input.expiresAt, language: input.language, appUrl: ENV.appUrl, firstPassword: input.firstPassword });
   const result = await new Resend(ENV.resendApiKey).emails.send({
     from: delivery.from,
     to: input.recipientEmail,
@@ -462,7 +522,7 @@ export async function sendPasswordResetEmail(input: {
     html: email.html,
     text: email.text,
     tags: [{ name: "category", value: "password-reset" }, { name: "reset_id", value: String(input.resetId) }],
-  }, { idempotencyKey: `password-reset/${input.resetId}` });
+  }, { idempotencyKey: `password-reset/${input.resetId}/${tokenFingerprint(input.token)}` });
   if (result.error) return { status: "failed", message: result.error.message };
   if (!result.data?.id) return { status: "failed", message: "A Resend não retornou o identificador de entrega." };
   return { status: "sent", id: result.data.id };
@@ -486,7 +546,7 @@ export async function sendEmailVerificationEmail(input: {
     html: email.html,
     text: email.text,
     tags: [{ name: "category", value: "email-verification" }, { name: "verification_id", value: String(input.verificationId) }],
-  }, { idempotencyKey: `email-verification/${input.verificationId}` });
+  }, { idempotencyKey: `email-verification/${input.verificationId}/${tokenFingerprint(input.token)}` });
   if (result.error) return { status: "failed", message: result.error.message };
   if (!result.data?.id) return { status: "failed", message: "A Resend não retornou o identificador de entrega." };
   return { status: "sent", id: result.data.id };

@@ -29,7 +29,7 @@ describe("entrega de convite pela Resend", () => {
     const result = await sendAccountInvitationEmail({ invitationId: 1, token: "token", recipientEmail: "dona@resend.test", accountName: "Cliente", expiresAt: new Date("2030-01-01T12:00:00Z") });
 
     expect(result).toEqual({ status: "sent", id: "email_123" });
-    expect(send).toHaveBeenCalledWith(expect.objectContaining({ from: "onboarding@resend.dev", to: "dona@resend.test" }), { idempotencyKey: "account-invite/1" });
+    expect(send).toHaveBeenCalledWith(expect.objectContaining({ from: "onboarding@resend.dev", to: "dona@resend.test" }), { idempotencyKey: expect.stringMatching(/^account-invite\/1\/[a-f0-9]{16}$/) });
     expect(send.mock.calls[0]?.[0]).toEqual(expect.objectContaining({ text: expect.stringContaining("https://trama.example/accept-invitation?token=token") }));
   });
 
@@ -38,7 +38,27 @@ describe("entrega de convite pela Resend", () => {
     const result = await sendPasswordResetEmail({ resetId: 17, token: "reset-token", recipientEmail: "dona@resend.test", expiresAt: new Date("2030-01-01T12:00:00Z"), language: "pt-BR" });
 
     expect(result).toEqual({ status: "sent", id: "email_reset_123" });
-    expect(send).toHaveBeenCalledWith(expect.objectContaining({ subject: "Redefina sua senha · Trama Editorial", text: expect.stringContaining("https://trama.example/reset-password?token=reset-token") }), { idempotencyKey: "password-reset/17" });
+    expect(send).toHaveBeenCalledWith(expect.objectContaining({ subject: "Redefina sua senha · Trama Editorial", text: expect.stringContaining("https://trama.example/reset-password?token=reset-token") }), { idempotencyKey: expect.stringMatching(/^password-reset\/17\/[a-f0-9]{16}$/) });
+  });
+
+  it("gera chaves de idempotência distintas para tokens diferentes", async () => {
+    send.mockResolvedValue({ data: { id: "email_a" }, error: null });
+    await sendPasswordResetEmail({ resetId: 17, token: "reset-token-a", recipientEmail: "dona@resend.test", expiresAt: new Date("2030-01-01T12:00:00Z"), language: "pt-BR" });
+    await sendPasswordResetEmail({ resetId: 17, token: "reset-token-b", recipientEmail: "dona@resend.test", expiresAt: new Date("2030-01-01T12:00:00Z"), language: "pt-BR" });
+
+    const [first, second] = send.mock.calls.map(call => call[1].idempotencyKey);
+    expect(first).not.toBe(second);
+    expect(first).toMatch(/^password-reset\/17\//);
+  });
+
+  it("envia a variante de primeira senha quando a conta ainda não tem senha", async () => {
+    send.mockResolvedValue({ data: { id: "email_first" }, error: null });
+    const result = await sendPasswordResetEmail({ resetId: 20, token: "first-token", recipientEmail: "dona@resend.test", expiresAt: new Date("2030-01-01T12:00:00Z"), language: "pt-BR", firstPassword: true });
+
+    expect(result).toEqual({ status: "sent", id: "email_first" });
+    expect(send.mock.calls[0]?.[0]).toEqual(expect.objectContaining({ subject: "Crie sua senha · Trama Editorial" }));
+    expect(send.mock.calls[0]?.[0].html).toContain("Crie sua senha.");
+    expect(send.mock.calls[0]?.[0].html).not.toContain("sua senha atual continuará valendo");
   });
 
   it("envia o link de recuperação em inglês", async () => {
@@ -53,7 +73,7 @@ describe("entrega de convite pela Resend", () => {
     const result = await sendEmailVerificationEmail({ verificationId: 31, token: "verify-token", recipientEmail: "dona@resend.test", expiresAt: new Date("2030-01-01T12:00:00Z"), language: "pt-BR" });
 
     expect(result).toEqual({ status: "sent", id: "email_verify_31" });
-    expect(send).toHaveBeenCalledWith(expect.objectContaining({ subject: "Confirme seu e-mail · Trama Editorial", text: expect.stringContaining("https://trama.example/verify-email?token=verify-token") }), { idempotencyKey: "email-verification/31" });
+    expect(send).toHaveBeenCalledWith(expect.objectContaining({ subject: "Confirme seu e-mail · Trama Editorial", text: expect.stringContaining("https://trama.example/verify-email?token=verify-token") }), { idempotencyKey: expect.stringMatching(/^email-verification\/31\/[a-f0-9]{16}$/) });
   });
 
   it("monta o email de acesso liberado com CTA de login e sem link de token", async () => {

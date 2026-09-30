@@ -589,10 +589,10 @@ export const appRouter = router({
       try {
         await verifyTurnstileRequest(ctx.req, input.challengeToken, "password-reset");
         if (!await canDispatchTransactionalEmail(ctx.req, "password-reset", input.email)) return { accepted: true } as const;
-        const created = await createPasswordResetToken(input.email, input.language);
+        const created = await createPasswordResetToken(input.email, input.language, { allowPasswordless: true });
         if (!created) return { accepted: true } as const;
         try {
-          const delivery = await sendPasswordResetEmail({ resetId: created.reset.id, token: created.token, recipientEmail: created.user.email!, expiresAt: created.reset.expiresAt, language: input.language });
+          const delivery = await sendPasswordResetEmail({ resetId: created.reset.id, token: created.token, recipientEmail: created.user.email!, expiresAt: created.reset.expiresAt, language: input.language, firstPassword: !created.user.passwordHash });
           if (delivery.status === "sent") await markPasswordResetDelivered(created.reset.id, delivery.id);
           if (delivery.status === "failed") console.error("[Auth] Password reset email failed", delivery.message);
         } catch (error) {
@@ -644,7 +644,7 @@ export const appRouter = router({
         const activation = await createPasswordResetToken(input.email, "pt-BR", { allowPasswordless: true, durationMs: 7 * 24 * 60 * 60 * 1000 });
         if (activation) {
           try {
-            const delivery = await sendPasswordResetEmail({ resetId: activation.reset.id, token: activation.token, recipientEmail: input.email, expiresAt: activation.reset.expiresAt, language: "pt-BR" });
+            const delivery = await sendPasswordResetEmail({ resetId: activation.reset.id, token: activation.token, recipientEmail: input.email, expiresAt: activation.reset.expiresAt, language: "pt-BR", firstPassword: true });
             if (delivery.status === "sent") await markPasswordResetDelivered(activation.reset.id, delivery.id);
             activationDelivery = { status: delivery.status };
           } catch (error) {
