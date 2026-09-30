@@ -187,7 +187,7 @@ describe("acesso próprio do Trama", () => {
     await user.type(screen.getByLabelText("Senha"), "uma-senha-local-segura");
     await user.click(screen.getByRole("button", { name: "Entrar" }));
 
-    await waitFor(() => expect(state.setMeData).toHaveBeenCalledWith(undefined, { role: "admin" }));
+    await waitFor(() => expect(state.setMeData).toHaveBeenCalledWith(undefined, { role: "admin", activeImpersonation: null }));
     expect(window.location.pathname).toBe("/admin/accounts");
   });
 });

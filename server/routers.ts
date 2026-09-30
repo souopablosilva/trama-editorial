@@ -44,6 +44,12 @@ import {
   getUserByEmail,
   getOrCreateLocalUser,
   getAccountMembership,
+  getActiveAccountImpersonation,
+  getActiveAccountImpersonationForAccountSlug,
+  getActiveAccountImpersonationForPublicationSlug,
+  getActiveImpersonationForUser,
+  startAccountImpersonation,
+  stopAccountImpersonation,
   resolveRootRoute,
   getPublicationMembership,
   getPublicationContentBySlug,
@@ -462,16 +468,26 @@ async function requireEditorialCapabilities(user: { emailVerifiedAt: Date | null
   if (input.accessLevel !== "public") await requirePublicationCapability(publicationSlug, "proAccess");
 }
 
-async function requirePublicationRole(userId: number, publicationSlug: string, allowed: Array<"owner" | "editor" | "author">) {
-  const membership = await getPublicationMembership(publicationSlug, userId);
-  if (!membership || !allowed.includes(membership.role)) throw new Error("Você não tem permissão para operar esta publicação.");
-  return membership;
+type GuardUser = { id: number; role: string };
+
+async function requirePublicationRole(user: GuardUser, publicationSlug: string, allowed: Array<"owner" | "editor" | "author">) {
+  const membership = await getPublicationMembership(publicationSlug, user.id);
+  if (membership && allowed.includes(membership.role)) return { ...membership, impersonated: false as const };
+  if (user.role === "admin" && (allowed.includes("editor") || allowed.includes("author"))) {
+    const impersonation = await getActiveAccountImpersonationForPublicationSlug(publicationSlug, user.id);
+    if (impersonation) return { publication: null, role: "admin" as const, impersonated: true as const };
+  }
+  throw new Error("Você não tem permissão para operar esta publicação.");
 }
 
-async function requireAccountRole(userId: number, accountSlug: string, allowed: Array<"owner" | "admin" | "member">) {
-  const membership = await getAccountMembership(accountSlug, userId);
-  if (!membership || !allowed.includes(membership.role)) throw new Error("Você não tem permissão para operar esta conta.");
-  return membership;
+async function requireAccountRole(user: GuardUser, accountSlug: string, allowed: Array<"owner" | "admin" | "member">) {
+  const membership = await getAccountMembership(accountSlug, user.id);
+  if (membership && allowed.includes(membership.role)) return { ...membership, impersonated: false as const };
+  if (user.role === "admin" && allowed.includes("admin")) {
+    const impersonation = await getActiveAccountImpersonationForAccountSlug(accountSlug, user.id);
+    if (impersonation) return { account: null, role: "admin" as const, impersonated: true as const };
+  }
+  throw new Error("Você não tem permissão para operar esta conta.");
 }
 
 const THEME_SETTING_HEX = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
@@ -531,7 +547,14 @@ export const appRouter = router({
     // if you need to use socket.io, read and register route in server/_core/index.ts, all api should start with '/api/' so that the gateway can route correctly
   system: systemRouter,
   auth: router({
-    me: publicProcedure.query(opts => opts.ctx.user),
+    me: publicProcedure.query(async ({ ctx }) => {
+      if (!ctx.user) return null;
+      const activeImpersonation = ctx.user.role === "admin" ? await getActiveImpersonationForUser(ctx.user.id) : undefined;
+      return {
+        ...ctx.user,
+        activeImpersonation: activeImpersonation ? { accountSlug: activeImpersonation.account.slug, accountName: activeImpersonation.account.name, startedAt: activeImpersonation.impersonation.startedAt } : null,
+      };
+    }),
     signup: publicProcedure.input(z.object({
       name: z.string().trim().min(2).max(160),
       email: emailSchema,
@@ -670,15 +693,28 @@ export const appRouter = router({
       const account = await getAccountBySlug(input.accountSlug);
       if (!account) return undefined;
       const membership = await getAccountMembership(input.accountSlug, ctx.user.id);
-      if (ctx.user.role !== "admin" && !membership) throw new Error("Você não tem acesso a esta conta.");
-      const isPlatformOperator = ctx.user.role === "admin";
+      const activeImpersonation = ctx.user.role === "admin" ? await getActiveAccountImpersonation(account.id, ctx.user.id) : undefined;
+      const impersonating = Boolean(activeImpersonation);
+      if (!membership && !impersonating) throw new Error("Você não tem acesso a esta conta.");
+      const effectiveRole = membership?.role ?? (impersonating ? "admin" : null);
       const license = await getAccountLicense(account.id);
       const licenseAllowsOperation = !license || (license.status !== "suspended" && license.status !== "canceled");
-      const isOperational = isPlatformOperator || (account.status === "active" && licenseAllowsOperation);
-      const canManageMembers = ctx.user.role === "admin" || membership?.role === "owner" || membership?.role === "admin";
-      const [publications, members, auditEvents] = await Promise.all([isOperational ? listAccountPublications(account.id) : Promise.resolve([]), isOperational && canManageMembers ? listAccountMembers(account.id) : Promise.resolve([]), isOperational && canManageMembers ? listAccountAuditEvents(account.id, 40) : Promise.resolve([])]);
+      const isOperational = account.status === "active" && licenseAllowsOperation;
+      const canManageMembers = effectiveRole === "owner" || effectiveRole === "admin";
+      const loadWorkspaceData = isOperational || impersonating;
+      const [publications, members, auditEvents] = await Promise.all([loadWorkspaceData ? listAccountPublications(account.id) : Promise.resolve([]), loadWorkspaceData && canManageMembers ? listAccountMembers(account.id) : Promise.resolve([]), loadWorkspaceData && canManageMembers ? listAccountAuditEvents(account.id, 40) : Promise.resolve([])]);
       const operationalBlock = !isOperational ? (account.status !== "active" ? "account_status" : "license_status") : null;
-      return { account, role: membership?.role ?? null, license, publications, members, auditEvents, isOperational, operationalBlock };
+      return { account, role: effectiveRole, license, publications, members, auditEvents, isOperational, operationalBlock, impersonating };
+    }),
+    impersonate: adminProcedure.input(z.object({ accountSlug: accountSlugSchema })).mutation(async ({ ctx, input }) => {
+      const account = await getAccountBySlug(input.accountSlug);
+      if (!account) throw new Error("Conta não encontrada.");
+      await startAccountImpersonation({ accountId: account.id, actorUserId: ctx.user.id });
+      return { accountSlug: account.slug };
+    }),
+    stopImpersonation: adminProcedure.mutation(async ({ ctx }) => {
+      const accountSlugs = await stopAccountImpersonation(ctx.user.id);
+      return { accountSlugs };
     }),
     create: adminProcedure.input(z.object({ name: z.string().trim().min(2).max(160), slug: accountSlugSchema, ownerEmail: emailSchema.optional(), plan: z.enum(ACCOUNT_PLANS).optional(), publicationLimit: z.number().int().min(1).max(1000).optional(), seatLimit: z.number().int().min(1).max(10000).optional() })).mutation(async ({ ctx, input }) => {
       const { ownerEmail, ...accountInput } = input;
@@ -710,24 +746,22 @@ export const appRouter = router({
       return purgeAccountData(prepared.id, new Date(), { force: true });
     }),
     requestDeletion: protectedProcedure.input(z.object({ accountSlug: accountSlugSchema, confirmation: z.string().trim().min(1).max(120) })).mutation(async ({ ctx, input }) => {
-      await requireAccountRole(ctx.user.id, input.accountSlug, ["owner"]);
+      await requireAccountRole(ctx.user, input.accountSlug, ["owner"]);
       return requestAccountDeletion(input.accountSlug, ctx.user.id, input.confirmation);
     }),
     cancelDeletion: protectedProcedure.input(z.object({ accountSlug: accountSlugSchema })).mutation(async ({ ctx, input }) => {
-      await requireAccountRole(ctx.user.id, input.accountSlug, ["owner"]);
+      await requireAccountRole(ctx.user, input.accountSlug, ["owner"]);
       return cancelAccountDeletion(input.accountSlug, ctx.user.id);
     }),
     assignMemberRole: protectedProcedure.input(z.object({ accountSlug: accountSlugSchema, email: emailSchema, role: z.enum(["owner", "admin", "member"]) })).mutation(async ({ ctx, input }) => {
-      if (ctx.user.role !== "admin") {
-        const membership = await requireAccountRole(ctx.user.id, input.accountSlug, ["owner", "admin"]);
-        if (input.role === "owner" && membership.role !== "owner") throw new Error("Somente uma proprietária pode atribuir a propriedade da conta.");
-      }
       const account = await getAccountBySlug(input.accountSlug);
       if (!account) throw new Error("Conta não encontrada.");
-      if (ctx.user.role !== "admin" && account.status !== "active") throw new Error("Esta conta está suspensa ou arquivada e não pode alterar sua equipe.");
-      if (ctx.user.role !== "admin") await requireAccountCapability(account.id, "team");
+      const membership = await requireAccountRole(ctx.user, input.accountSlug, ["owner", "admin"]);
+      if (input.role === "owner" && membership.role !== "owner") throw new Error("Somente uma proprietária pode atribuir a propriedade da conta.");
+      if (!membership.impersonated && account.status !== "active") throw new Error("Esta conta está suspensa ou arquivada e não pode alterar sua equipe.");
+      if (!membership.impersonated) await requireAccountCapability(account.id, "team");
       const license = await getAccountLicense(account.id);
-      if (ctx.user.role !== "admin" && (license?.status === "suspended" || license?.status === "canceled")) throw new Error("A licença desta conta está suspensa ou cancelada e não permite alterar a equipe.");
+      if (!membership.impersonated && (license?.status === "suspended" || license?.status === "canceled")) throw new Error("A licença desta conta está suspensa ou cancelada e não permite alterar a equipe.");
       const existingUser = await getUserByEmail(input.email);
       const members = await listAccountMembers(account.id);
       const memberAlreadyExists = existingUser ? members.some(({ user }) => user.id === existingUser.id) : false;
@@ -791,7 +825,7 @@ export const appRouter = router({
   }),
   themes: router({
     list: protectedProcedure.input(z.object({ publicationSlug: publicationSlugSchema })).query(async ({ ctx, input }) => {
-      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor"]);
+      await requirePublicationRole(ctx.user, input.publicationSlug, ["owner", "editor"]);
       const publication = await getPublicationBySlug(input.publicationSlug);
       if (!publication) throw new Error("Publicação não encontrada.");
       const access = await getPublicationPlanAccess(input.publicationSlug);
@@ -835,7 +869,7 @@ export const appRouter = router({
       };
     }),
     upload: protectedProcedure.input(z.object({ publicationSlug: publicationSlugSchema, fileName: z.string().trim().min(1).max(255), fileBase64: z.string().min(1) })).mutation(async ({ ctx, input }) => {
-      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor"]);
+      await requirePublicationRole(ctx.user, input.publicationSlug, ["owner", "editor"]);
       await requirePublicationCapability(input.publicationSlug, "customTheme");
       const publication = await getPublicationBySlug(input.publicationSlug);
       if (!publication) throw new Error("Publicação não encontrada.");
@@ -850,7 +884,7 @@ export const appRouter = router({
       return { themeId: row.themeId, name: row.name, version: row.version, warnings: inspection.warnings };
     }),
     activate: protectedProcedure.input(z.object({ publicationSlug: publicationSlugSchema, themeId: z.string().trim().min(1).max(80) })).mutation(async ({ ctx, input }) => {
-      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor"]);
+      await requirePublicationRole(ctx.user, input.publicationSlug, ["owner", "editor"]);
       await requirePublicationCapability(input.publicationSlug, "presetThemes");
       const publication = await getPublicationBySlug(input.publicationSlug);
       if (!publication) throw new Error("Publicação não encontrada.");
@@ -871,7 +905,7 @@ export const appRouter = router({
       return { themeId: input.themeId, version };
     }),
     remove: protectedProcedure.input(z.object({ publicationSlug: publicationSlugSchema, themeId: z.string().trim().min(1).max(80) })).mutation(async ({ ctx, input }) => {
-      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor"]);
+      await requirePublicationRole(ctx.user, input.publicationSlug, ["owner", "editor"]);
       const publication = await getPublicationBySlug(input.publicationSlug);
       if (!publication) throw new Error("Publicação não encontrada.");
       if (getBuiltinTheme(input.themeId)) throw new Error("Temas padrão do Trama não podem ser excluídos.");
@@ -890,7 +924,7 @@ export const appRouter = router({
       return { removed: true as const, activeThemeId };
     }),
     saveSettings: protectedProcedure.input(z.object({ publicationSlug: publicationSlugSchema, themeId: z.string().trim().min(1).max(80), values: z.record(z.string().trim().min(1).max(120), z.string().max(2000)) })).mutation(async ({ ctx, input }) => {
-      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor"]);
+      await requirePublicationRole(ctx.user, input.publicationSlug, ["owner", "editor"]);
       const publication = await getPublicationBySlug(input.publicationSlug);
       if (!publication) throw new Error("Publicação não encontrada.");
       const active = await getActiveTheme(publication.id);
@@ -918,7 +952,8 @@ export const appRouter = router({
     contentBySlug: publicProcedure.input(z.object({ publicationSlug: z.string().trim().min(1).max(255), slug: z.string().trim().min(1).max(255) })).query(async ({ ctx, input }) => {
       const publication = await getPublicationBySlug(input.publicationSlug);
       if (!publication) return undefined;
-      const content = await getPublicationContentBySlug(publication.id, input.slug, ctx.user?.id, ctx.user?.role === "admin");
+      const canSeeMemberContent = ctx.user ? Boolean(await getPublicationMembership(input.publicationSlug, ctx.user.id)) || Boolean(await getActiveAccountImpersonationForPublicationSlug(input.publicationSlug, ctx.user.id)) : false;
+      const content = await getPublicationContentBySlug(publication.id, input.slug, ctx.user?.id, canSeeMemberContent);
       const author = content?.authorUserId ? await getPublicationAuthor(publication.id, content.authorUserId) : undefined;
       return content ? { ...content, author: author ?? null } : undefined;
     }),
@@ -972,13 +1007,13 @@ export const appRouter = router({
       return publication ? listPublicationAccessOffers(publication.id, true) : [];
     }),
     adminAccessOffers: protectedProcedure.input(z.object({ publicationSlug: publicationSlugSchema })).query(async ({ ctx, input }) => {
-      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner"]);
+      await requirePublicationRole(ctx.user, input.publicationSlug, ["owner"]);
       await requirePublicationCapability(input.publicationSlug, "proAccess");
       const publication = await getPublicationBySlug(input.publicationSlug);
       return publication ? listPublicationAccessOffers(publication.id) : [];
     }),
     upsertAccessOffer: protectedProcedure.input(z.object({ publicationSlug: publicationSlugSchema, offer: z.object({ level: z.enum(["member", "pro"]), name: z.string().trim().min(2).max(120), summary: z.string().trim().min(10).max(500), priceLabel: z.string().trim().max(80).optional(), currency: z.string().trim().length(3).default("brl"), unitAmount: z.number().int().positive().nullable().optional(), billingPeriod: z.enum(["monthly", "yearly"]).nullable().optional(), stripePriceId: z.string().trim().regex(/^price_[A-Za-z0-9]+$/).nullable().optional(), benefits: z.array(z.string().trim().min(2).max(200)).min(1).max(16), status: z.enum(["draft", "published"]) }) })).mutation(async ({ ctx, input }) => {
-      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner"]);
+      await requirePublicationRole(ctx.user, input.publicationSlug, ["owner"]);
       await requirePublicationCapability(input.publicationSlug, "proAccess");
       const publication = await getPublicationBySlug(input.publicationSlug);
       if (!publication) throw new Error("Publicação não encontrada.");
@@ -987,7 +1022,7 @@ export const appRouter = router({
       return offer;
     }),
     paymentSubscriptions: protectedProcedure.input(z.object({ publicationSlug: publicationSlugSchema })).query(async ({ ctx, input }) => {
-      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor"]);
+      await requirePublicationRole(ctx.user, input.publicationSlug, ["owner", "editor"]);
       await requirePublicationCapability(input.publicationSlug, "proAccess");
       const publication = await getPublicationBySlug(input.publicationSlug);
       return publication ? listPublicationPaymentSubscriptions(publication.id) : [];
@@ -1024,13 +1059,13 @@ export const appRouter = router({
       return replaceReaderNewsletterPreferences(publication.id, ctx.user.email, input.preferences);
     }),
     readerEntitlements: protectedProcedure.input(z.object({ publicationSlug: publicationSlugSchema })).query(async ({ ctx, input }) => {
-      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor"]);
+      await requirePublicationRole(ctx.user, input.publicationSlug, ["owner", "editor"]);
       await requirePublicationCapability(input.publicationSlug, "proAccess");
       const publication = await getPublicationBySlug(input.publicationSlug);
       return publication ? listPublicationReaderEntitlements(publication.id) : [];
     }),
     setReaderEntitlement: protectedProcedure.input(z.object({ publicationSlug: publicationSlugSchema, entitlement: readerEntitlementSchema })).mutation(async ({ ctx, input }) => {
-      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor"]);
+      await requirePublicationRole(ctx.user, input.publicationSlug, ["owner", "editor"]);
       await requirePublicationCapability(input.publicationSlug, "proAccess");
       const publication = await getPublicationBySlug(input.publicationSlug);
       if (!publication) throw new Error("Publicação não encontrada.");
@@ -1048,49 +1083,49 @@ export const appRouter = router({
       return publication ? getPublicationLearningPathBySlug(publication.id, input.slug) : undefined;
     }),
     adminLearningPaths: protectedProcedure.input(z.object({ publicationSlug: publicationSlugSchema })).query(async ({ ctx, input }) => {
-      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor", "author"]);
+      await requirePublicationRole(ctx.user, input.publicationSlug, ["owner", "editor", "author"]);
       const publication = await getPublicationBySlug(input.publicationSlug);
       return publication ? listPublicationLearningPathsForAdmin(publication.id) : [];
     }),
     createLearningPath: protectedProcedure.input(z.object({ publicationSlug: publicationSlugSchema, path: learningPathSchema })).mutation(async ({ ctx, input }) => {
-      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor"]);
+      await requirePublicationRole(ctx.user, input.publicationSlug, ["owner", "editor"]);
       const publication = await getPublicationBySlug(input.publicationSlug);
       if (!publication) throw new Error("Publicação não encontrada.");
       return createPublicationLearningPath(publication.id, input.path);
     }),
     duplicateLearningPath: protectedProcedure.input(z.object({ publicationSlug: publicationSlugSchema, id: z.number().int().positive() })).mutation(async ({ ctx, input }) => {
-      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor"]);
+      await requirePublicationRole(ctx.user, input.publicationSlug, ["owner", "editor"]);
       const publication = await getPublicationBySlug(input.publicationSlug);
       if (!publication) throw new Error("Publicação não encontrada.");
       return duplicatePublicationLearningPath(publication.id, input.id);
     }),
     updateLearningPath: protectedProcedure.input(z.object({ publicationSlug: publicationSlugSchema, id: z.number().int().positive(), path: learningPathSchema })).mutation(async ({ ctx, input }) => {
-      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor"]);
+      await requirePublicationRole(ctx.user, input.publicationSlug, ["owner", "editor"]);
       const publication = await getPublicationBySlug(input.publicationSlug);
       if (!publication) throw new Error("Publicação não encontrada.");
       return updatePublicationLearningPath(publication.id, input.id, input.path);
     }),
     archiveLearningPath: protectedProcedure.input(z.object({ publicationSlug: publicationSlugSchema, id: z.number().int().positive() })).mutation(async ({ ctx, input }) => {
-      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor"]);
+      await requirePublicationRole(ctx.user, input.publicationSlug, ["owner", "editor"]);
       const publication = await getPublicationBySlug(input.publicationSlug);
       if (!publication) throw new Error("Publicação não encontrada.");
       return archivePublicationLearningPath(publication.id, input.id);
     }),
     relations: protectedProcedure.input(z.object({ publicationSlug: publicationSlugSchema, sourceContentId: z.number().int().positive() })).query(async ({ ctx, input }) => {
-      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor", "author"]);
+      await requirePublicationRole(ctx.user, input.publicationSlug, ["owner", "editor", "author"]);
       const publication = await getPublicationBySlug(input.publicationSlug);
       if (!publication) throw new Error("Publicação não encontrada.");
       return listPublicationContentRelationsForAdmin(publication.id, input.sourceContentId);
     }),
     replaceRelations: protectedProcedure.input(z.object({ publicationSlug: publicationSlugSchema, relations: contentRelationsSchema })).mutation(async ({ ctx, input }) => {
-      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor"]);
+      await requirePublicationRole(ctx.user, input.publicationSlug, ["owner", "editor"]);
       const publication = await getPublicationBySlug(input.publicationSlug);
       if (!publication) throw new Error("Publicação não encontrada.");
       return replacePublicationContentRelations(publication.id, input.relations);
     }),
     mine: protectedProcedure.query(({ ctx }) => listPublicationsForUser(ctx.user.id)),
     planAccess: protectedProcedure.input(z.object({ publicationSlug: publicationSlugSchema })).query(async ({ ctx, input }) => {
-      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor", "author"]);
+      await requirePublicationRole(ctx.user, input.publicationSlug, ["owner", "editor", "author"]);
       const access = await getPublicationPlanAccess(input.publicationSlug);
       return {
         publication: { id: access.publication.id, name: access.publication.name, slug: access.publication.slug },
@@ -1101,13 +1136,13 @@ export const appRouter = router({
       };
     }),
     teamMembers: protectedProcedure.input(z.object({ publicationSlug: publicationSlugSchema })).query(async ({ ctx, input }) => {
-      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner"]);
+      await requirePublicationRole(ctx.user, input.publicationSlug, ["owner"]);
       await requirePublicationCapability(input.publicationSlug, "team");
       const publication = await getPublicationBySlug(input.publicationSlug);
       return publication ? listPublicationMembers(publication.id) : [];
     }),
     assignTeamRole: protectedProcedure.input(z.object({ publicationSlug: publicationSlugSchema, email: z.string().trim().toLowerCase().email().max(320), role: z.enum(["owner", "editor", "author"]) })).mutation(async ({ ctx, input }) => {
-      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner"]);
+      await requirePublicationRole(ctx.user, input.publicationSlug, ["owner"]);
       await requirePublicationCapability(input.publicationSlug, "team");
       const publication = await getPublicationBySlug(input.publicationSlug);
       if (!publication) throw new Error("Publicação não encontrada.");
@@ -1117,13 +1152,13 @@ export const appRouter = router({
       return member;
     }),
     authorProfiles: protectedProcedure.input(z.object({ publicationSlug: publicationSlugSchema })).query(async ({ ctx, input }) => {
-      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor", "author"]);
+      await requirePublicationRole(ctx.user, input.publicationSlug, ["owner", "editor", "author"]);
       const publication = await getPublicationBySlug(input.publicationSlug);
       return publication ? listPublicationAuthorProfiles(publication.id) : [];
     }),
     upsertAuthorProfile: protectedProcedure.input(z.object({ publicationSlug: publicationSlugSchema, profile: publicationAuthorProfileSchema })).mutation(async ({ ctx, input }) => {
-      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor", "author"]);
-      if (input.profile.userId !== ctx.user.id) await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor"]);
+      await requirePublicationRole(ctx.user, input.publicationSlug, ["owner", "editor", "author"]);
+      if (input.profile.userId !== ctx.user.id) await requirePublicationRole(ctx.user, input.publicationSlug, ["owner", "editor"]);
       const publication = await getPublicationBySlug(input.publicationSlug);
       if (!publication) throw new Error("Publicação não encontrada.");
       const profile = await upsertPublicationAuthorProfile(publication.id, input.profile.userId, input.profile);
@@ -1136,13 +1171,13 @@ export const appRouter = router({
       if (account.status !== "active") throw new Error("Esta conta está suspensa ou arquivada e não pode criar novas publicações.");
       const license = await getAccountLicense(account.id);
       if (license?.status === "suspended" || license?.status === "canceled") throw new Error("A licença desta conta está suspensa ou cancelada e não permite criar novas publicações.");
-      if (ctx.user.role !== "admin") await requireAccountRole(ctx.user.id, input.accountSlug, ["owner", "admin"]);
+      await requireAccountRole(ctx.user, input.accountSlug, ["owner", "admin"]);
       const publicationCount = (await listAccountPublications(account.id)).length;
       if (license && publicationCount >= license.publicationLimit) throw new Error(`O limite de ${license.publicationLimit} publicação(ões) desta licença foi atingido.`);
       return createPublication(input.publication, account.id, ctx.user.id);
     }),
     update: protectedProcedure.input(z.object({ publicationSlug: publicationSlugSchema, publication: publicationInputSchema.omit({ slug: true }) })).mutation(async ({ ctx, input }) => {
-      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner"]);
+      await requirePublicationRole(ctx.user, input.publicationSlug, ["owner"]);
       const publication = await getPublicationBySlug(input.publicationSlug);
       if (!publication) throw new Error("Publicação não encontrada.");
       if (input.publication.customDomain && input.publication.customDomain !== publication.customDomain) await requirePublicationCapability(input.publicationSlug, "customDomain");
@@ -1157,13 +1192,13 @@ export const appRouter = router({
       return updated;
     }),
     adminContent: protectedProcedure.input(z.object({ publicationSlug: publicationSlugSchema })).query(async ({ ctx, input }) => {
-      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor", "author"]);
+      await requirePublicationRole(ctx.user, input.publicationSlug, ["owner", "editor", "author"]);
       const publication = await getPublicationBySlug(input.publicationSlug);
       if (!publication) return [];
       return listPublicationContentForAdmin(publication.id);
     }),
     scheduleTasks: protectedProcedure.input(z.object({ publicationSlug: publicationSlugSchema })).query(async ({ ctx, input }) => {
-      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor", "author"]);
+      await requirePublicationRole(ctx.user, input.publicationSlug, ["owner", "editor", "author"]);
       await requirePublicationCapability(input.publicationSlug, "scheduling");
       const publication = await getPublicationBySlug(input.publicationSlug);
       if (!publication) return [];
@@ -1182,7 +1217,7 @@ export const appRouter = router({
       }));
     }),
     adminAudience: protectedProcedure.input(z.object({ publicationSlug: publicationSlugSchema })).query(async ({ ctx, input }) => {
-      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor"]);
+      await requirePublicationRole(ctx.user, input.publicationSlug, ["owner", "editor"]);
       await requirePublicationCapability(input.publicationSlug, "newsletter");
       const publication = await getPublicationBySlug(input.publicationSlug);
       if (!publication) return { teamLeads: [], subscribers: [], segments: [], preferences: [] };
@@ -1195,39 +1230,39 @@ export const appRouter = router({
       return { teamLeads, subscribers, segments, preferences };
     }),
     audienceReport: protectedProcedure.input(z.object({ publicationSlug: publicationSlugSchema })).query(async ({ ctx, input }) => {
-      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor"]);
+      await requirePublicationRole(ctx.user, input.publicationSlug, ["owner", "editor"]);
       await requirePublicationCapability(input.publicationSlug, "newsletter");
       const publication = await getPublicationBySlug(input.publicationSlug);
       return publication ? getPublicationAudienceReport(publication.id) : { periodStart: new Date().toISOString(), totals: { subscribers: 0, activeSubscribers: 0, newSubscribersLast30Days: 0, consentedSubscribers: 0, unsubscribedSubscribers: 0 }, interests: [], segments: [], campaigns: { total: 0, byStatus: [], recipientsPrepared: 0, pendingDeliveries: 0, acceptedDeliveries: 0, deliveredDeliveries: 0, failedDeliveries: 0, skippedDeliveries: 0, acceptedRecipients: 0, deliveredRecipients: 0, uniqueOpenedRecipients: 0, openEvents: 0, uniqueClickedRecipients: 0, clickEvents: 0, uniqueOpenRate: 0, uniqueClickRate: 0 } };
     }),
     editorialAnalytics: protectedProcedure.input(z.object({ publicationSlug: publicationSlugSchema })).query(async ({ ctx, input }) => {
-      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor", "author"]);
+      await requirePublicationRole(ctx.user, input.publicationSlug, ["owner", "editor", "author"]);
       await requirePublicationCapability(input.publicationSlug, "advancedAnalytics");
       const publication = await getPublicationBySlug(input.publicationSlug);
       return publication ? getPublicationEditorialAnalytics(publication.id) : { totals: { views: 0, relatedOpens: 0, librarySaves: 0 }, funnel: { viewEvents: 0, relatedOpenEvents: 0, librarySaveEvents: 0, actionEvents: 0, actionRate: 0, librarySaveRate: 0 }, topContent: [], pathMetrics: [] };
     }),
     healthSummary: protectedProcedure.input(z.object({ publicationSlug: publicationSlugSchema })).query(async ({ ctx, input }) => {
-      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor", "author"]);
+      await requirePublicationRole(ctx.user, input.publicationSlug, ["owner", "editor", "author"]);
       await requirePublicationCapability(input.publicationSlug, "advancedOperations");
       const publication = await getPublicationBySlug(input.publicationSlug);
       return publication ? getPublicationHealthSummary(publication.id) : { status: "attention" as const, content: { total: 0, published: 0, drafts: 0, scheduled: 0 }, audience: { activeSubscribers: 0, campaignDrafts: 0, pendingDeliveries: 0 }, lastAuditAt: null, alerts: [] };
     }),
     exportEditorialData: protectedProcedure.input(z.object({ publicationSlug: publicationSlugSchema })).query(async ({ ctx, input }) => {
-      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner"]);
+      await requirePublicationRole(ctx.user, input.publicationSlug, ["owner"]);
       await requirePublicationCapability(input.publicationSlug, "portability");
       const publication = await getPublicationBySlug(input.publicationSlug);
       if (!publication) throw new Error("Publicação não encontrada.");
       return exportPublicationEditorialData(publication);
     }),
     previewEditorialImport: protectedProcedure.input(z.object({ publicationSlug: publicationSlugSchema, packageJson: z.string().min(20).max(3_000_000) })).mutation(async ({ ctx, input }) => {
-      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner"]);
+      await requirePublicationRole(ctx.user, input.publicationSlug, ["owner"]);
       await requirePublicationCapability(input.publicationSlug, "portability");
       const publication = await getPublicationBySlug(input.publicationSlug);
       if (!publication) throw new Error("Publicação não encontrada.");
       return previewPublicationEditorialImport(publication.id, parseEditorialImport(input.packageJson));
     }),
     applyEditorialImport: protectedProcedure.input(z.object({ publicationSlug: publicationSlugSchema, packageJson: z.string().min(20).max(3_000_000) })).mutation(async ({ ctx, input }) => {
-      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner"]);
+      await requirePublicationRole(ctx.user, input.publicationSlug, ["owner"]);
       await requirePublicationCapability(input.publicationSlug, "portability");
       const publication = await getPublicationBySlug(input.publicationSlug);
       if (!publication) throw new Error("Publicação não encontrada.");
@@ -1237,13 +1272,13 @@ export const appRouter = router({
       return result;
     }),
     apiKeys: protectedProcedure.input(z.object({ publicationSlug: publicationSlugSchema })).query(async ({ ctx, input }) => {
-      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner"]);
+      await requirePublicationRole(ctx.user, input.publicationSlug, ["owner"]);
       await requirePublicationCapability(input.publicationSlug, "integrations");
       const publication = await getPublicationBySlug(input.publicationSlug);
       return publication ? listPublicationApiKeys(publication.id) : [];
     }),
     createApiKey: protectedProcedure.input(z.object({ publicationSlug: publicationSlugSchema, label: z.string().trim().min(2).max(120), expiresAt: z.string().datetime().nullable().optional() })).mutation(async ({ ctx, input }) => {
-      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner"]);
+      await requirePublicationRole(ctx.user, input.publicationSlug, ["owner"]);
       await requirePublicationCapability(input.publicationSlug, "integrations");
       const publication = await getPublicationBySlug(input.publicationSlug);
       if (!publication) throw new Error("Publicação não encontrada.");
@@ -1254,7 +1289,7 @@ export const appRouter = router({
       return result;
     }),
     revokeApiKey: protectedProcedure.input(z.object({ publicationSlug: publicationSlugSchema, keyId: z.number().int().positive() })).mutation(async ({ ctx, input }) => {
-      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner"]);
+      await requirePublicationRole(ctx.user, input.publicationSlug, ["owner"]);
       await requirePublicationCapability(input.publicationSlug, "integrations");
       const publication = await getPublicationBySlug(input.publicationSlug);
       if (!publication) throw new Error("Publicação não encontrada.");
@@ -1263,13 +1298,13 @@ export const appRouter = router({
       return result;
     }),
     webhookEndpoints: protectedProcedure.input(z.object({ publicationSlug: publicationSlugSchema })).query(async ({ ctx, input }) => {
-      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner"]);
+      await requirePublicationRole(ctx.user, input.publicationSlug, ["owner"]);
       await requirePublicationCapability(input.publicationSlug, "integrations");
       const publication = await getPublicationBySlug(input.publicationSlug);
       return publication ? listPublicationWebhookEndpoints(publication.id) : [];
     }),
     webhookDeliveries: protectedProcedure.input(z.object({ publicationSlug: publicationSlugSchema, limit: z.number().int().min(1).max(100).optional() })).query(async ({ ctx, input }) => {
-      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner"]);
+      await requirePublicationRole(ctx.user, input.publicationSlug, ["owner"]);
       await requirePublicationCapability(input.publicationSlug, "integrations");
       const publication = await getPublicationBySlug(input.publicationSlug);
       return publication ? listPublicationWebhookDeliveries(publication.id, input.limit) : [];
@@ -1280,7 +1315,7 @@ export const appRouter = router({
       url: z.string().trim().url().max(1200),
       subscribedEvents: z.array(z.enum(PUBLICATION_WEBHOOK_EVENT_TYPES)).min(1).max(PUBLICATION_WEBHOOK_EVENT_TYPES.length),
     })).mutation(async ({ ctx, input }) => {
-      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner"]);
+      await requirePublicationRole(ctx.user, input.publicationSlug, ["owner"]);
       await requirePublicationCapability(input.publicationSlug, "integrations");
       if (!publicationWebhooksConfigured()) throw new Error("A assinatura de webhooks não está configurada neste ambiente.");
       const publication = await getPublicationBySlug(input.publicationSlug);
@@ -1292,7 +1327,7 @@ export const appRouter = router({
       return { endpoint: result.endpoint, secret };
     }),
     rotateWebhookSecret: protectedProcedure.input(z.object({ publicationSlug: publicationSlugSchema, endpointId: z.number().int().positive() })).mutation(async ({ ctx, input }) => {
-      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner"]);
+      await requirePublicationRole(ctx.user, input.publicationSlug, ["owner"]);
       await requirePublicationCapability(input.publicationSlug, "integrations");
       if (!publicationWebhooksConfigured()) throw new Error("A assinatura de webhooks não está configurada neste ambiente.");
       const publication = await getPublicationBySlug(input.publicationSlug);
@@ -1303,7 +1338,7 @@ export const appRouter = router({
       return { endpointId: input.endpointId, secret };
     }),
     disableWebhookEndpoint: protectedProcedure.input(z.object({ publicationSlug: publicationSlugSchema, endpointId: z.number().int().positive() })).mutation(async ({ ctx, input }) => {
-      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner"]);
+      await requirePublicationRole(ctx.user, input.publicationSlug, ["owner"]);
       await requirePublicationCapability(input.publicationSlug, "integrations");
       const publication = await getPublicationBySlug(input.publicationSlug);
       if (!publication) throw new Error("Publicação não encontrada.");
@@ -1312,13 +1347,13 @@ export const appRouter = router({
       return result;
     }),
     auditTrail: protectedProcedure.input(z.object({ publicationSlug: publicationSlugSchema, limit: z.number().int().min(1).max(200).optional() })).query(async ({ ctx, input }) => {
-      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor"]);
+      await requirePublicationRole(ctx.user, input.publicationSlug, ["owner", "editor"]);
       await requirePublicationCapability(input.publicationSlug, "advancedOperations");
       const publication = await getPublicationBySlug(input.publicationSlug);
       return publication ? listPublicationAdminAuditEvents(publication.id, input.limit) : [];
     }),
     createAudienceSegment: protectedProcedure.input(z.object({ publicationSlug: publicationSlugSchema, segment: audienceSegmentSchema })).mutation(async ({ ctx, input }) => {
-      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor"]);
+      await requirePublicationRole(ctx.user, input.publicationSlug, ["owner", "editor"]);
       await requirePublicationCapability(input.publicationSlug, "newsletter");
       const publication = await getPublicationBySlug(input.publicationSlug);
       if (!publication) throw new Error("Publicação não encontrada.");
@@ -1331,7 +1366,7 @@ export const appRouter = router({
         if (new Set(subscriberIds).size !== subscriberIds.length) ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Assinantes duplicados não são permitidos." });
       }),
     })).mutation(async ({ ctx, input }) => {
-      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor"]);
+      await requirePublicationRole(ctx.user, input.publicationSlug, ["owner", "editor"]);
       await requirePublicationCapability(input.publicationSlug, "newsletter");
       const publication = await getPublicationBySlug(input.publicationSlug);
       if (!publication) throw new Error("Publicação não encontrada.");
@@ -1345,20 +1380,20 @@ export const appRouter = router({
         if (new Set(topics).size !== topics.length) ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Tópicos duplicados não são permitidos." });
       }),
     })).mutation(async ({ ctx, input }) => {
-      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor"]);
+      await requirePublicationRole(ctx.user, input.publicationSlug, ["owner", "editor"]);
       await requirePublicationCapability(input.publicationSlug, "newsletter");
       const publication = await getPublicationBySlug(input.publicationSlug);
       if (!publication) throw new Error("Publicação não encontrada.");
       return replacePublicationNewsletterSubscriberPreferences(publication.id, input.subscriberId, input.preferences);
     }),
     newsletterCampaigns: protectedProcedure.input(z.object({ publicationSlug: publicationSlugSchema })).query(async ({ ctx, input }) => {
-      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor"]);
+      await requirePublicationRole(ctx.user, input.publicationSlug, ["owner", "editor"]);
       await requirePublicationCapability(input.publicationSlug, "newsletter");
       const publication = await getPublicationBySlug(input.publicationSlug);
       return publication ? listPublicationNewsletterCampaigns(publication.id) : [];
     }),
     createNewsletterCampaign: protectedProcedure.input(z.object({ publicationSlug: publicationSlugSchema, campaign: newsletterCampaignSchema })).mutation(async ({ ctx, input }) => {
-      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor"]);
+      await requirePublicationRole(ctx.user, input.publicationSlug, ["owner", "editor"]);
       await requirePublicationCapability(input.publicationSlug, "newsletter");
       const publication = await getPublicationBySlug(input.publicationSlug);
       if (!publication) throw new Error("Publicação não encontrada.");
@@ -1367,7 +1402,7 @@ export const appRouter = router({
       return campaign;
     }),
     updateNewsletterCampaign: protectedProcedure.input(z.object({ publicationSlug: publicationSlugSchema, campaignId: z.number().int().positive(), campaign: newsletterCampaignSchema })).mutation(async ({ ctx, input }) => {
-      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor"]);
+      await requirePublicationRole(ctx.user, input.publicationSlug, ["owner", "editor"]);
       await requirePublicationCapability(input.publicationSlug, "newsletter");
       const publication = await getPublicationBySlug(input.publicationSlug);
       if (!publication) throw new Error("Publicação não encontrada.");
@@ -1376,7 +1411,7 @@ export const appRouter = router({
       return result;
     }),
     archiveNewsletterCampaign: protectedProcedure.input(z.object({ publicationSlug: publicationSlugSchema, campaignId: z.number().int().positive() })).mutation(async ({ ctx, input }) => {
-      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor"]);
+      await requirePublicationRole(ctx.user, input.publicationSlug, ["owner", "editor"]);
       await requirePublicationCapability(input.publicationSlug, "newsletter");
       const publication = await getPublicationBySlug(input.publicationSlug);
       if (!publication) throw new Error("Publicação não encontrada.");
@@ -1385,14 +1420,14 @@ export const appRouter = router({
       return result;
     }),
     prepareNewsletterCampaignRecipients: protectedProcedure.input(z.object({ publicationSlug: publicationSlugSchema, campaignId: z.number().int().positive() })).mutation(async ({ ctx, input }) => {
-      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor"]);
+      await requirePublicationRole(ctx.user, input.publicationSlug, ["owner", "editor"]);
       await requirePublicationCapability(input.publicationSlug, "newsletter");
       const publication = await getPublicationBySlug(input.publicationSlug);
       if (!publication) throw new Error("Publicação não encontrada.");
       return preparePublicationNewsletterCampaignRecipients(publication.id, input.campaignId);
     }),
     queueNewsletterCampaign: protectedProcedure.input(z.object({ publicationSlug: publicationSlugSchema, campaignId: z.number().int().positive() })).mutation(async ({ ctx, input }) => {
-      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor"]);
+      await requirePublicationRole(ctx.user, input.publicationSlug, ["owner", "editor"]);
       await requirePublicationCapability(input.publicationSlug, "newsletter");
       assertVerifiedForExternalDelivery(ctx.user);
       if (!(await isNewsletterDeliveryConfigured())) throw new Error("Configure a entrega de newsletters antes de confirmar a campanha.");
@@ -1404,7 +1439,7 @@ export const appRouter = router({
       return result;
     }),
     resetNewsletterCampaignPreparation: protectedProcedure.input(z.object({ publicationSlug: publicationSlugSchema, campaignId: z.number().int().positive() })).mutation(async ({ ctx, input }) => {
-      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor"]);
+      await requirePublicationRole(ctx.user, input.publicationSlug, ["owner", "editor"]);
       await requirePublicationCapability(input.publicationSlug, "newsletter");
       const publication = await getPublicationBySlug(input.publicationSlug);
       if (!publication) throw new Error("Publicação não encontrada.");
@@ -1413,7 +1448,7 @@ export const appRouter = router({
       return result;
     }),
     retryNewsletterCampaignFailures: protectedProcedure.input(z.object({ publicationSlug: publicationSlugSchema, campaignId: z.number().int().positive() })).mutation(async ({ ctx, input }) => {
-      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor"]);
+      await requirePublicationRole(ctx.user, input.publicationSlug, ["owner", "editor"]);
       await requirePublicationCapability(input.publicationSlug, "newsletter");
       assertVerifiedForExternalDelivery(ctx.user);
       if (!(await isNewsletterDeliveryConfigured())) throw new Error("Configure a entrega de newsletters antes de reenfileirar falhas.");
@@ -1424,14 +1459,14 @@ export const appRouter = router({
       return result;
     }),
     newsletterCampaignRecipients: protectedProcedure.input(z.object({ publicationSlug: publicationSlugSchema, campaignId: z.number().int().positive() })).query(async ({ ctx, input }) => {
-      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner"]);
+      await requirePublicationRole(ctx.user, input.publicationSlug, ["owner"]);
       await requirePublicationCapability(input.publicationSlug, "newsletter");
       const publication = await getPublicationBySlug(input.publicationSlug);
       if (!publication) throw new Error("Publicação não encontrada.");
       return listPublicationNewsletterCampaignRecipients(publication.id, input.campaignId);
     }),
     createContent: protectedProcedure.input(z.object({ publicationSlug: publicationSlugSchema, content: contentInputSchema })).mutation(async ({ ctx, input }) => {
-      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor", "author"]);
+      await requirePublicationRole(ctx.user, input.publicationSlug, ["owner", "editor", "author"]);
       await requireEditorialCapabilities(ctx.user, input.publicationSlug, input.content);
       const publication = await getPublicationBySlug(input.publicationSlug);
       if (!publication) throw new Error("Publicação não encontrada.");
@@ -1444,7 +1479,7 @@ export const appRouter = router({
       return content;
     }),
     duplicateContent: protectedProcedure.input(z.object({ publicationSlug: publicationSlugSchema, contentId: z.number().int().positive() })).mutation(async ({ ctx, input }) => {
-      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor", "author"]);
+      await requirePublicationRole(ctx.user, input.publicationSlug, ["owner", "editor", "author"]);
       const publication = await getPublicationBySlug(input.publicationSlug);
       if (!publication) throw new Error("Publicação não encontrada.");
       const source = await getPublicationContentForAdmin(publication.id, input.contentId);
@@ -1479,12 +1514,12 @@ export const appRouter = router({
       return content;
     }),
     contentForAdmin: protectedProcedure.input(z.object({ publicationSlug: publicationSlugSchema, contentId: z.number().int().positive() })).query(async ({ ctx, input }) => {
-      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor", "author"]);
+      await requirePublicationRole(ctx.user, input.publicationSlug, ["owner", "editor", "author"]);
       const publication = await getPublicationBySlug(input.publicationSlug);
       return publication ? getPublicationContentForAdmin(publication.id, input.contentId) : undefined;
     }),
     updateContent: protectedProcedure.input(z.object({ publicationSlug: publicationSlugSchema, contentId: z.number().int().positive(), content: contentInputSchema })).mutation(async ({ ctx, input }) => {
-      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor"]);
+      await requirePublicationRole(ctx.user, input.publicationSlug, ["owner", "editor"]);
       await requireEditorialCapabilities(ctx.user, input.publicationSlug, input.content);
       const publication = await getPublicationBySlug(input.publicationSlug);
       if (!publication) throw new Error("Publicação não encontrada.");
@@ -1501,7 +1536,7 @@ export const appRouter = router({
       return updated;
     }),
     archiveContent: protectedProcedure.input(z.object({ publicationSlug: publicationSlugSchema, contentId: z.number().int().positive() })).mutation(async ({ ctx, input }) => {
-      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor"]);
+      await requirePublicationRole(ctx.user, input.publicationSlug, ["owner", "editor"]);
       const publication = await getPublicationBySlug(input.publicationSlug);
       if (!publication) throw new Error("Publicação não encontrada.");
       const existing = await getPublicationContentForAdmin(publication.id, input.contentId);
@@ -1514,59 +1549,59 @@ export const appRouter = router({
       return result;
     }),
     revisions: protectedProcedure.input(z.object({ publicationSlug: publicationSlugSchema, contentId: z.number().int().positive() })).query(async ({ ctx, input }) => {
-      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor", "author"]);
+      await requirePublicationRole(ctx.user, input.publicationSlug, ["owner", "editor", "author"]);
       await requirePublicationCapability(input.publicationSlug, "editorialGovernance");
       const publication = await getPublicationBySlug(input.publicationSlug);
       return publication ? listContentRevisions(publication.id, input.contentId) : [];
     }),
     restoreRevision: protectedProcedure.input(z.object({ publicationSlug: publicationSlugSchema, contentId: z.number().int().positive(), revisionId: z.number().int().positive() })).mutation(async ({ ctx, input }) => {
-      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor"]);
+      await requirePublicationRole(ctx.user, input.publicationSlug, ["owner", "editor"]);
       await requirePublicationCapability(input.publicationSlug, "editorialGovernance");
       const publication = await getPublicationBySlug(input.publicationSlug);
       if (!publication) throw new Error("Publicação não encontrada.");
       return restoreContentRevision(publication.id, input.contentId, input.revisionId);
     }),
     createNote: protectedProcedure.input(z.object({ publicationSlug: publicationSlugSchema, contentId: z.number().int().positive(), message: z.string().trim().min(2).max(5000) })).mutation(async ({ ctx, input }) => {
-      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor", "author"]);
+      await requirePublicationRole(ctx.user, input.publicationSlug, ["owner", "editor", "author"]);
       await requirePublicationCapability(input.publicationSlug, "editorialGovernance");
       const publication = await getPublicationBySlug(input.publicationSlug);
       if (!publication) throw new Error("Publicação não encontrada.");
       return createEditorialNote({ publicationId: publication.id, contentItemId: input.contentId, authorUserId: ctx.user.id, message: input.message });
     }),
     notes: protectedProcedure.input(z.object({ publicationSlug: publicationSlugSchema, contentId: z.number().int().positive() })).query(async ({ ctx, input }) => {
-      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor", "author"]);
+      await requirePublicationRole(ctx.user, input.publicationSlug, ["owner", "editor", "author"]);
       await requirePublicationCapability(input.publicationSlug, "editorialGovernance");
       const publication = await getPublicationBySlug(input.publicationSlug);
       return publication ? listEditorialNotes(publication.id, input.contentId) : [];
     }),
     reviewStatus: protectedProcedure.input(z.object({ publicationSlug: publicationSlugSchema, contentId: z.number().int().positive() })).query(async ({ ctx, input }) => {
-      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor", "author"]);
+      await requirePublicationRole(ctx.user, input.publicationSlug, ["owner", "editor", "author"]);
       await requirePublicationCapability(input.publicationSlug, "editorialGovernance");
       const publication = await getPublicationBySlug(input.publicationSlug);
       return publication ? getEditorialReview(publication.id, input.contentId) : undefined;
     }),
     review: protectedProcedure.input(z.object({ publicationSlug: publicationSlugSchema, contentId: z.number().int().positive(), status: z.enum(["needs_review", "changes_requested", "approved"]), feedback: z.string().trim().max(5000).optional() })).mutation(async ({ ctx, input }) => {
-      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor"]);
+      await requirePublicationRole(ctx.user, input.publicationSlug, ["owner", "editor"]);
       await requirePublicationCapability(input.publicationSlug, "editorialGovernance");
       const publication = await getPublicationBySlug(input.publicationSlug);
       if (!publication) throw new Error("Publicação não encontrada.");
       return updateEditorialReview({ publicationId: publication.id, contentItemId: input.contentId, status: input.status, requestedByUserId: ctx.user.id, reviewerUserId: ctx.user.id, feedback: input.feedback ?? null, reviewedAt: input.status === "needs_review" ? null : new Date() });
     }),
     templates: protectedProcedure.input(z.object({ publicationSlug: publicationSlugSchema })).query(async ({ ctx, input }) => {
-      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor", "author"]);
+      await requirePublicationRole(ctx.user, input.publicationSlug, ["owner", "editor", "author"]);
       await requirePublicationCapability(input.publicationSlug, "templates");
       const publication = await getPublicationBySlug(input.publicationSlug);
       return publication ? listPublicationTemplates(publication.id) : [];
     }),
     createTemplate: protectedProcedure.input(z.object({ publicationSlug: publicationSlugSchema, title: z.string().trim().min(2).max(160), description: z.string().trim().min(2).max(2000), contentType: z.enum(["news", "guide", "workflow"]), snapshot: z.string().min(2).max(250000) })).mutation(async ({ ctx, input }) => {
-      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor"]);
+      await requirePublicationRole(ctx.user, input.publicationSlug, ["owner", "editor"]);
       await requirePublicationCapability(input.publicationSlug, "templates");
       const publication = await getPublicationBySlug(input.publicationSlug);
       if (!publication) throw new Error("Publicação não encontrada.");
       return createPublicationTemplate({ publicationId: publication.id, title: input.title, description: input.description, contentType: input.contentType, snapshot: input.snapshot, createdByUserId: ctx.user.id });
     }),
     uploadMedia: protectedProcedure.input(z.object({ publicationSlug: publicationSlugSchema, fileName: z.string().trim().min(1).max(255), mimeType: z.enum(["image/jpeg", "image/png", "image/webp", "image/gif"]), dataBase64: z.string().min(1) })).mutation(async ({ ctx, input }) => {
-      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor", "author"]);
+      await requirePublicationRole(ctx.user, input.publicationSlug, ["owner", "editor", "author"]);
       const publication = await getPublicationBySlug(input.publicationSlug);
       if (!publication) throw new Error("Publicação não encontrada.");
       const bytes = Buffer.from(input.dataBase64, "base64");
@@ -1579,7 +1614,7 @@ export const appRouter = router({
       return publication ? listPublicationContentTags(publication.id) : [];
     }),
     createTag: protectedProcedure.input(z.object({ publicationSlug: publicationSlugSchema, name: z.string().trim().min(2).max(100), group: z.string().trim().min(2).max(80) })).mutation(async ({ ctx, input }) => {
-      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor"]);
+      await requirePublicationRole(ctx.user, input.publicationSlug, ["owner", "editor"]);
       const publication = await getPublicationBySlug(input.publicationSlug);
       if (!publication) throw new Error("Publicação não encontrada.");
       return createPublicationContentTag(publication.id, input);
@@ -1589,12 +1624,12 @@ export const appRouter = router({
       return publication ? listPublicationNavigationItems(publication.id) : [];
     }),
     adminNavigation: protectedProcedure.input(z.object({ publicationSlug: publicationSlugSchema })).query(async ({ ctx, input }) => {
-      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor"]);
+      await requirePublicationRole(ctx.user, input.publicationSlug, ["owner", "editor"]);
       const publication = await getPublicationBySlug(input.publicationSlug);
       return publication ? listPublicationNavigationItems(publication.id, true) : [];
     }),
     updateNavigation: protectedProcedure.input(z.object({ publicationSlug: publicationSlugSchema, items: navigationUpdateSchema })).mutation(async ({ ctx, input }) => {
-      await requirePublicationRole(ctx.user.id, input.publicationSlug, ["owner", "editor"]);
+      await requirePublicationRole(ctx.user, input.publicationSlug, ["owner", "editor"]);
       const publication = await getPublicationBySlug(input.publicationSlug);
       if (!publication) throw new Error("Publicação não encontrada.");
       const navigation = await updatePublicationNavigationItems(publication.id, input.items);

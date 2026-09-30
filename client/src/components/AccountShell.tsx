@@ -4,6 +4,7 @@ import { useAuth } from "@/_core/hooks/useAuth";
 import { trpc, type RouterOutputs } from "@/lib/trpc";
 import { AccountMobileNav, AccountSidebar } from "@/components/AccountSidebar";
 import { AccountClosurePending } from "@/components/AccountClosurePanel";
+import { ImpersonationBanner } from "@/components/ImpersonationBanner";
 import { ArrowLeft } from "lucide-react";
 import { useLocation } from "wouter";
 
@@ -97,11 +98,11 @@ export function AccountShell({ accountSlug, active, eyebrow, title, children }: 
   }
 
   const bundle = portfolio.data;
-  const { account, role, license, isOperational, operationalBlock } = bundle;
+  const { account, role, license, isOperational, operationalBlock, impersonating } = bundle;
 
   if (account.deletionScheduledFor && role === "owner") return <AccountClosurePending account={account} />;
 
-  if (!isOperational) {
+  if (!isOperational && !impersonating) {
     return (
       <AccountUnavailable
         accountName={account.name}
@@ -113,12 +114,13 @@ export function AccountShell({ accountSlug, active, eyebrow, title, children }: 
     );
   }
 
-  const canManage = user?.role === "admin" || role === "owner" || role === "admin";
-  const canManageLicense = user?.role === "admin";
+  const canManage = role === "owner" || role === "admin";
+  const canManageLicense = user?.role === "admin" && !impersonating;
 
   return (
     <AccountWorkspaceContext.Provider value={{ bundle, canManage, canManageLicense, role }}>
       <div className="min-h-screen bg-[#F3F5F7] text-[#152133]">
+        <ImpersonationBanner />
         <div className="flex">
           <AccountSidebar accountSlug={accountSlug} accountName={account.name} active={active} isOwner={role === "owner"} />
           <div className="min-w-0 flex-1">

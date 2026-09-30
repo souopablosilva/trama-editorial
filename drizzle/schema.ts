@@ -159,6 +159,17 @@ export const accountAuditEvents = mysqlTable("accountAuditEvents", {
   createdAt: timestamp("createdAt").defaultNow().notNull(),
 }, (table) => [index("account_audit_events_account_created_idx").on(table.accountId, table.createdAt), index("account_audit_events_account_actor_created_idx").on(table.accountId, table.actorUserId, table.createdAt), index("account_audit_events_account_action_created_idx").on(table.accountId, table.action, table.createdAt)]);
 
+/** Acesso de suporte auditado: uma superadmin opera dentro de uma conta apenas com impersonação ativa (endedAt nulo e startedAt dentro do TTL de 8h). */
+export const accountImpersonations = mysqlTable("accountImpersonations", {
+  id: int("id").autoincrement().primaryKey(),
+  accountId: int("accountId").notNull(),
+  actorUserId: int("actorUserId").notNull(),
+  startedAt: timestamp("startedAt").defaultNow().notNull(),
+  endedAt: timestamp("endedAt"),
+}, (table) => [index("account_impersonations_account_actor_ended_idx").on(table.accountId, table.actorUserId, table.endedAt)]);
+
+export type AccountImpersonation = typeof accountImpersonations.$inferSelect;
+
 /** Global route reservation makes account and publication slugs unambiguous at the site root. */
 export const routeSlugs = mysqlTable("routeSlugs", {
   id: int("id").autoincrement().primaryKey(),

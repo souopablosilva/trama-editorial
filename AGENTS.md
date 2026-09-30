@@ -79,3 +79,14 @@ Existem dois fluxos e eles não devem ser confundidos:
 - A administradora geral usa a ação exclusiva de exclusão definitiva no detalhe administrativo para cancelar assinaturas e executar o purge total da conta.
 
 Não existe conta demo protegida no core. A exclusão de contas segue as mesmas regras para qualquer tenant criado pelo usuário; detalhes operacionais estão em `docs/ACCOUNT_CLOSURE.md`.
+
+## Acesso de suporte às contas (impersonation)
+
+`role === "admin"` na plataforma **não** dá acesso implícito ao painel de uma conta. A superadmin só opera dentro de uma conta (painel da conta e workspaces das publicações) com uma **impersonação ativa e auditada** daquele tenant:
+
+- A impersonação é aberta pelo botão "Acessar conta" no detalhe administrativo (`/admin/accounts/:slug`, procedure `accounts.impersonate`) e encerrada pelo banner "Encerrar acesso" (`accounts.stopImpersonation`), que usa `auth.me.activeImpersonation` para aparecer em qualquer tela via `useAuth()`.
+- Cada abertura e encerramento grava `account.impersonation.start` / `account.impersonation.stop` em `accountAuditEvents` (visível também na linha do tempo da plataforma) e abre/fecha linhas em `accountImpersonations` (`endedAt` nulo = ativa).
+- **TTL de 8h** (`IMPERSONATION_TTL_MS` em `server/db.ts`): a linha expira sozinha, sem cron; guards reavaliam o TTL a cada chamada. Uma impersonação por vez: iniciar encerra as demais ativas da mesma administradora.
+- Papel efetivo concedido: `"admin"` — nunca `"owner"`. Ações exclusivas de proprietária (`requireAccountRole(..., ["owner"])`, `requirePublicationRole(..., ["owner"])`) seguem bloqueadas. Licença não é editável sob impersonação (`canManageLicense` falso); edição de licença, status, equipe de plataforma e exclusão permanecem no painel `/admin` (`adminProcedure`).
+- Sob impersonação o `AccountShell` ignora o bloqueio operacional (conta suspensa/arquivada, licença suspensa): suporte precisa enxergar para ajudar.
+- Operações de plataforma (listar contas, criar conta, editar licença/status, exclusão definitiva) continuam `adminProcedure` e não usam impersonação.

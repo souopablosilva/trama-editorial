@@ -111,7 +111,7 @@ export function LoginPage({ adminOnly = false }: { adminOnly?: boolean }) {
   const [challengeAttempt, setChallengeAttempt] = useState(0);
   const publicConfiguration = trpc.system.publicConfiguration.useQuery();
   const utils = trpc.useUtils();
-  const login = trpc.auth.login.useMutation({ onSuccess: result => { utils.auth.me.setData(undefined, result.user); setLocation(safeReturnTo(search.get("returnTo"))); } });
+  const login = trpc.auth.login.useMutation({ onSuccess: result => { utils.auth.me.setData(undefined, { ...result.user, activeImpersonation: null }); setLocation(safeReturnTo(search.get("returnTo"))); } });
   const requestReset = trpc.auth.requestPasswordReset.useMutation({ onSuccess: () => setResetRequested(true), onError: () => { setChallengeToken(undefined); setChallengeAttempt(value => value + 1); } });
 
   if (forgotMode) return <AuthShell language={language} title={copy.resetDocumentTitle}><h1 className="font-display mt-6 text-center text-4xl font-bold leading-tight tracking-[-.06em]">{copy.forgotPasswordHeading}</h1><p className="mt-3 text-center leading-7 text-[#5E6C77]">{resetRequested ? copy.resetInstructionsSent : copy.forgotPasswordDescription}</p>{!resetRequested && <form className="mt-8 space-y-4" onSubmit={event => { event.preventDefault(); requestReset.mutate({ email, language, ...(challengeToken ? { challengeToken } : {}) }); }}><label htmlFor="reset-email" className="sr-only">{copy.emailLabel}</label><input id="reset-email" required type="email" autoComplete="email" placeholder={copy.emailPlaceholder} aria-label={copy.emailLabel} value={email} onChange={event => setEmail(event.target.value)} className={inputClass} /><TurnstileChallenge key={challengeAttempt} siteKey={publicConfiguration.data?.turnstileSiteKey} action="password-reset" onTokenChange={setChallengeToken} />{requestReset.error && <p role="alert" className="rounded-xl bg-[#FFF0ED] p-3 text-sm text-[#A43622]">{requestReset.error.message}</p>}<button disabled={requestReset.isPending || Boolean(publicConfiguration.data?.turnstileSiteKey && !challengeToken)} className="w-full rounded-xl bg-[#277E76] px-5 py-3 font-bold text-white transition hover:bg-[#1E615B] disabled:opacity-50">{requestReset.isPending ? copy.preparing : copy.sendResetInstructions}</button></form>}<button type="button" onClick={() => { setForgotMode(false); setResetRequested(false); }} className="mx-auto mt-6 block text-sm font-semibold text-[#277E76] hover:underline">{copy.backToLogin}</button></AuthShell>;
@@ -134,7 +134,7 @@ export function CreateAccountPage() {
   const [challengeAttempt, setChallengeAttempt] = useState(0);
   const publicConfiguration = trpc.system.publicConfiguration.useQuery();
   const utils = trpc.useUtils();
-  const signup = trpc.auth.signup.useMutation({ onSuccess: result => { utils.auth.me.setData(undefined, result.user); setCreatedAccount({ slug: result.account.slug, deliveryStatus: result.verificationDelivery.status }); }, onError: () => { setChallengeToken(undefined); setChallengeAttempt(value => value + 1); } });
+  const signup = trpc.auth.signup.useMutation({ onSuccess: result => { utils.auth.me.setData(undefined, { ...result.user, activeImpersonation: null }); setCreatedAccount({ slug: result.account.slug, deliveryStatus: result.verificationDelivery.status }); }, onError: () => { setChallengeToken(undefined); setChallengeAttempt(value => value + 1); } });
   const passwordMismatch = passwordConfirmation.length > 0 && password !== passwordConfirmation;
 
   if (createdAccount) {
@@ -153,7 +153,7 @@ export function VerifyEmailPage() {
   const verification = trpc.auth.emailVerification.useQuery({ token }, { enabled: token.length >= 32, retry: false });
   const utils = trpc.useUtils();
   const [accountSlug, setAccountSlug] = useState<string | null | undefined>(undefined);
-  const verify = trpc.auth.verifyEmail.useMutation({ onSuccess: result => { utils.auth.me.setData(undefined, result.user); setAccountSlug(result.accountSlug); } });
+  const verify = trpc.auth.verifyEmail.useMutation({ onSuccess: result => { utils.auth.me.setData(undefined, { ...result.user, activeImpersonation: null }); setAccountSlug(result.accountSlug); } });
 
   if (verification.isLoading) return <AuthShell language={language} title={copy.createAccountDocumentTitle}><p className="mt-14 text-center text-lg text-[#5E6C77]">{copy.verifying}</p></AuthShell>;
   if (!verification.data && accountSlug === undefined) return <AuthShell language={language} title={copy.createAccountDocumentTitle}><h1 className="font-display mt-6 text-center text-4xl font-bold tracking-[-.06em]">{copy.invalidVerificationLink}</h1><p className="mt-3 text-center leading-7 text-[#5E6C77]">{copy.invalidVerificationBody}</p><button type="button" onClick={() => setLocation("/login")} className="mx-auto mt-6 block text-sm font-semibold text-[#277E76] hover:underline">{copy.backToLogin}</button></AuthShell>;
@@ -168,7 +168,7 @@ export function ResetPasswordPage() {
   const token = new URLSearchParams(window.location.search).get("token") ?? "";
   const resetLink = trpc.auth.passwordReset.useQuery({ token }, { enabled: token.length >= 32, retry: false });
   const utils = trpc.useUtils();
-  const reset = trpc.auth.resetPassword.useMutation({ onSuccess: result => { utils.auth.me.setData(undefined, result.user); setLocation("/admin"); } });
+  const reset = trpc.auth.resetPassword.useMutation({ onSuccess: result => { utils.auth.me.setData(undefined, { ...result.user, activeImpersonation: null }); setLocation("/admin"); } });
   const [password, setPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
   const mismatch = confirmation.length > 0 && password !== confirmation;
@@ -188,7 +188,7 @@ export function AcceptInvitationPage() {
   const utils = trpc.useUtils();
   const [name, setName] = useState("");
   const [password, setPassword] = useState("");
-  const accept = trpc.auth.acceptInvitation.useMutation({ onSuccess: result => { utils.auth.me.setData(undefined, result.user); setLocation(`/${result.accountSlug}`); } });
+  const accept = trpc.auth.acceptInvitation.useMutation({ onSuccess: result => { utils.auth.me.setData(undefined, { ...result.user, activeImpersonation: null }); setLocation(`/${result.accountSlug}`); } });
 
   if (invitation.isLoading) return <AuthShell language={language} title={copy.createAccountDocumentTitle}><p className="mt-14 text-center text-lg text-[#5E6C77]">{copy.validatingInvitation}</p></AuthShell>;
   if (!invitation.data) return <AuthShell language={language} title={copy.createAccountDocumentTitle}><h1 className="font-display mt-14 text-center text-4xl font-bold tracking-[-.06em]">{copy.unavailableInvitation}</h1><p className="mt-3 text-center leading-7 text-[#5E6C77]">{copy.unavailableInvitationBody}</p></AuthShell>;

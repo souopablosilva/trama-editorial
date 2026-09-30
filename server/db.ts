@@ -12,6 +12,7 @@ import {
   audienceSegmentMembers,
   audienceSegments,
   accountAuditEvents,
+  accountImpersonations,
   accountInvitations,
   accountLicenses,
   accountMembers,
@@ -812,6 +813,7 @@ export async function purgeAccountData(accountId: number, now = new Date(), opti
       await tx.delete(publications).where(inArray(publications.id, publicationIds));
     }
     await tx.delete(accountInvitations).where(eq(accountInvitations.accountId, accountId));
+    await tx.delete(accountImpersonations).where(eq(accountImpersonations.accountId, accountId));
     await tx.delete(accountLicenses).where(eq(accountLicenses.accountId, accountId));
     await tx.delete(accountAuditEvents).where(eq(accountAuditEvents.accountId, accountId));
     await tx.delete(accountMembers).where(eq(accountMembers.accountId, accountId));
@@ -879,6 +881,80 @@ export async function listAccountAuditEvents(accountId: number, limit = 80) {
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível no momento.");
   return db.select({ event: accountAuditEvents, actor: { id: users.id, name: users.name, email: users.email } }).from(accountAuditEvents).innerJoin(users, eq(accountAuditEvents.actorUserId, users.id)).where(eq(accountAuditEvents.accountId, accountId)).orderBy(desc(accountAuditEvents.createdAt)).limit(Math.min(Math.max(limit, 1), 200));
+}
+
+/** Acesso de suporte às contas expira sozinho após 8h; não há cron, o TTL é avaliado em cada verificação. */
+export const IMPERSONATION_TTL_MS = 8 * 60 * 60 * 1000;
+
+function impersonationSince() {
+  return new Date(Date.now() - IMPERSONATION_TTL_MS);
+}
+
+export async function getActiveAccountImpersonation(accountId: number, userId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const result = await db.select().from(accountImpersonations)
+    .where(and(eq(accountImpersonations.accountId, accountId), eq(accountImpersonations.actorUserId, userId), isNull(accountImpersonations.endedAt), gte(accountImpersonations.startedAt, impersonationSince())))
+    .orderBy(desc(accountImpersonations.startedAt)).limit(1);
+  return result[0];
+}
+
+export async function getActiveAccountImpersonationForAccountSlug(accountSlug: string, userId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const result = await db.select({ impersonation: accountImpersonations }).from(accountImpersonations)
+    .innerJoin(accounts, eq(accountImpersonations.accountId, accounts.id))
+    .where(and(eq(accounts.slug, accountSlug), eq(accountImpersonations.actorUserId, userId), isNull(accountImpersonations.endedAt), gte(accountImpersonations.startedAt, impersonationSince())))
+    .orderBy(desc(accountImpersonations.startedAt)).limit(1);
+  return result[0]?.impersonation;
+}
+
+export async function getActiveAccountImpersonationForPublicationSlug(publicationSlug: string, userId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const result = await db.select({ impersonation: accountImpersonations }).from(accountImpersonations)
+    .innerJoin(publications, eq(accountImpersonations.accountId, publications.accountId))
+    .where(and(eq(publications.slug, publicationSlug), eq(accountImpersonations.actorUserId, userId), isNull(accountImpersonations.endedAt), gte(accountImpersonations.startedAt, impersonationSince())))
+    .orderBy(desc(accountImpersonations.startedAt)).limit(1);
+  return result[0]?.impersonation;
+}
+
+export async function getActiveImpersonationForUser(userId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  const result = await db.select({ impersonation: accountImpersonations, account: accounts }).from(accountImpersonations)
+    .innerJoin(accounts, eq(accountImpersonations.accountId, accounts.id))
+    .where(and(eq(accountImpersonations.actorUserId, userId), isNull(accountImpersonations.endedAt), gte(accountImpersonations.startedAt, impersonationSince())))
+    .orderBy(desc(accountImpersonations.startedAt)).limit(1);
+  return result[0];
+}
+
+export async function startAccountImpersonation({ accountId, actorUserId }: { accountId: number; actorUserId: number }) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  return db.transaction(async tx => {
+    await tx.update(accountImpersonations).set({ endedAt: new Date() }).where(and(eq(accountImpersonations.actorUserId, actorUserId), isNull(accountImpersonations.endedAt)));
+    await tx.insert(accountImpersonations).values({ accountId, actorUserId });
+    await tx.insert(accountAuditEvents).values({ accountId, actorUserId, action: "account.impersonation.start", entityType: "account", entityId: accountId, summary: "Acessou a conta em modo de suporte." });
+  });
+}
+
+export async function stopAccountImpersonation(actorUserId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível no momento.");
+  return db.transaction(async tx => {
+    const active = await tx.select({ impersonation: accountImpersonations, accountSlug: accounts.slug })
+      .from(accountImpersonations)
+      .innerJoin(accounts, eq(accountImpersonations.accountId, accounts.id))
+      .where(and(eq(accountImpersonations.actorUserId, actorUserId), isNull(accountImpersonations.endedAt)));
+    if (!active.length) return [] as string[];
+    const endedAt = new Date();
+    await tx.update(accountImpersonations).set({ endedAt }).where(and(eq(accountImpersonations.actorUserId, actorUserId), isNull(accountImpersonations.endedAt)));
+    for (const row of active) {
+      await tx.insert(accountAuditEvents).values({ accountId: row.impersonation.accountId, actorUserId, action: "account.impersonation.stop", entityType: "account", entityId: row.impersonation.accountId, summary: "Encerrou o acesso de suporte à conta." });
+    }
+    return active.map(row => row.accountSlug);
+  });
 }
 
 export async function listPlatformAccountAuditEvents(limit = 50) {

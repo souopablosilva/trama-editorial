@@ -7,6 +7,12 @@ const dbMocks = vi.hoisted(() => ({
   getAccountLicense: vi.fn(),
   listAccountAuditEvents: vi.fn(),
   getAccountMembership: vi.fn(),
+  getActiveAccountImpersonation: vi.fn(),
+  getActiveAccountImpersonationForAccountSlug: vi.fn(),
+  getActiveAccountImpersonationForPublicationSlug: vi.fn(),
+  getActiveImpersonationForUser: vi.fn(),
+  startAccountImpersonation: vi.fn(),
+  stopAccountImpersonation: vi.fn(),
   getUserByEmail: vi.fn(),
   getOrCreateLocalUser: vi.fn(),
   createAccountInvitation: vi.fn(),
@@ -103,6 +109,10 @@ describe("paridade administrativa contextual", () => {
     vi.clearAllMocks();
     newsletterMocks.isNewsletterDeliveryConfigured.mockResolvedValue(true);
     dbMocks.getPublicationMembership.mockResolvedValue({ role: "owner" });
+    dbMocks.getActiveAccountImpersonation.mockResolvedValue(undefined);
+    dbMocks.getActiveAccountImpersonationForAccountSlug.mockResolvedValue(undefined);
+    dbMocks.getActiveAccountImpersonationForPublicationSlug.mockResolvedValue(undefined);
+    dbMocks.getActiveImpersonationForUser.mockResolvedValue(undefined);
     dbMocks.getPublicationBySlug.mockResolvedValue({ id: 1, slug: "tutoriais-de-ia" });
     dbMocks.createAccountInvitation.mockResolvedValue({ invitation: { id: 901, email: "proprietaria@cliente.test" }, token: "invite-token" });
     dbMocks.getOrCreateLocalUser.mockResolvedValue({ id: 901, email: "convidada@cliente.test", passwordHash: null });
@@ -574,27 +584,31 @@ describe("paridade administrativa contextual", () => {
 
   it("bloqueia a operação de conta suspensa, mas preserva a inspeção da plataforma", async () => {
     dbMocks.getAccountBySlug.mockResolvedValue({ id: 14, slug: "pablo-silva", name: "Pablo Silva", status: "suspended" });
-    dbMocks.getAccountMembership.mockResolvedValue({ role: "owner" });
+    dbMocks.getAccountMembership.mockImplementation((_slug: string, userId: number) => Promise.resolve(userId === 42 ? { role: "owner" } : undefined));
     dbMocks.getAccountLicense.mockResolvedValue({ accountId: 14, plan: "studio", status: "suspended", publicationLimit: 10, seatLimit: 3 });
     dbMocks.listAccountPublications.mockResolvedValue([{ id: 1, accountId: 14, slug: "tutoriais-de-ia" }]);
     const account = appRouter.createCaller({ ...context(), user: { id: 42, role: "user" } } as any);
     const platform = appRouter.createCaller(context());
 
     await expect(account.accounts.getBySlug({ accountSlug: "pablo-silva" })).resolves.toMatchObject({ isOperational: false, publications: [] });
-    await expect(platform.accounts.getBySlug({ accountSlug: "pablo-silva" })).resolves.toMatchObject({ isOperational: true, publications: [{ accountId: 14 }] });
+    await expect(platform.accounts.getBySlug({ accountSlug: "pablo-silva" })).rejects.toThrow("Você não tem acesso a esta conta.");
+    dbMocks.getActiveAccountImpersonation.mockResolvedValue({ id: 9, accountId: 14, actorUserId: 7, startedAt: new Date(), endedAt: null });
+    await expect(platform.accounts.getBySlug({ accountSlug: "pablo-silva" })).resolves.toMatchObject({ impersonating: true, isOperational: false, publications: [{ accountId: 14 }] });
     await expect(account.publications.create({ accountSlug: "pablo-silva", publication: { name: "Bloqueada", slug: "bloqueada", description: "Não deve ser criada numa conta suspensa." } })).rejects.toThrow(/suspensa|arquivada/i);
   });
 
   it("bloqueia a operação por licença restrita, mas preserva a inspeção da plataforma", async () => {
     dbMocks.getAccountBySlug.mockResolvedValue({ id: 14, slug: "pablo-silva", name: "Pablo Silva", status: "active" });
-    dbMocks.getAccountMembership.mockResolvedValue({ role: "owner" });
+    dbMocks.getAccountMembership.mockImplementation((_slug: string, userId: number) => Promise.resolve(userId === 42 ? { role: "owner" } : undefined));
     dbMocks.getAccountLicense.mockResolvedValue({ accountId: 14, plan: "studio", status: "suspended", publicationLimit: 10, seatLimit: 3 });
     dbMocks.listAccountPublications.mockResolvedValue([{ id: 1, accountId: 14, slug: "tutoriais-de-ia" }]);
     const account = appRouter.createCaller({ ...context(), user: { id: 42, role: "user" } } as any);
     const platform = appRouter.createCaller(context());
 
     await expect(account.accounts.getBySlug({ accountSlug: "pablo-silva" })).resolves.toMatchObject({ isOperational: false, operationalBlock: "license_status", publications: [] });
-    await expect(platform.accounts.getBySlug({ accountSlug: "pablo-silva" })).resolves.toMatchObject({ isOperational: true, publications: [{ accountId: 14 }] });
+    await expect(platform.accounts.getBySlug({ accountSlug: "pablo-silva" })).rejects.toThrow("Você não tem acesso a esta conta.");
+    dbMocks.getActiveAccountImpersonation.mockResolvedValue({ id: 9, accountId: 14, actorUserId: 7, startedAt: new Date(), endedAt: null });
+    await expect(platform.accounts.getBySlug({ accountSlug: "pablo-silva" })).resolves.toMatchObject({ impersonating: true, isOperational: false, publications: [{ accountId: 14 }] });
     await expect(account.publications.create({ accountSlug: "pablo-silva", publication: { name: "Bloqueada", slug: "bloqueada", description: "Não deve ser criada com licença suspensa." } })).rejects.toThrow(/licença/i);
     await expect(account.accounts.assignMemberRole({ accountSlug: "pablo-silva", email: "editor@example.com", role: "admin" })).rejects.toThrow(/licença/i);
   });
