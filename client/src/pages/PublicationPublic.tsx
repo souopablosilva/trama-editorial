@@ -4,6 +4,7 @@ import PublicHeader from "@/components/PublicHeader";
 import { publicationRouteKey } from "@/lib/publicationRoutes";
 import { trpc } from "@/lib/trpc";
 import { ArrowRight, BookOpenCheck, Sparkles } from "lucide-react";
+import { useEffect } from "react";
 import { useLocation, useRoute } from "wouter";
 import type { CSSProperties } from "react";
 
@@ -80,6 +81,7 @@ export default function PublicationPublic({ publicationSlug, accountSlug, rootRo
   const adminBase = rootRoute ? "/admin" : `/${resolvedAccountSlug}/${slug}/admin`;
   const publication = trpc.publications.getBySlug.useQuery({ slug: scopedSlug }, { enabled: Boolean(scopedSlug) });
   const content = trpc.publications.content.useQuery({ publicationSlug: scopedSlug }, { enabled: Boolean(scopedSlug && publication.data) });
+  useEffect(() => { if (publication.data?.name) document.title = publication.data.name; }, [publication.data?.name]);
   const activeTheme = trpc.themes.activeFor.useQuery({ slug: scopedSlug }, { enabled: Boolean(scopedSlug) });
   if (publication.isLoading) return <div className="min-h-screen bg-[#FFF9ED]" />;
   if (!publication.data) return <div className="grid min-h-screen place-items-center bg-[#FFF9ED] p-6"><div className="rounded-[28px] bg-white p-8 text-center"><h1 className="font-display text-3xl font-bold">{t("Blog não encontrado")}</h1></div></div>;

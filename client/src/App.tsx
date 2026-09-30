@@ -3,10 +3,11 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { PublicationRouteScope } from "@/components/PublicationRouteScope";
 import { PlanFeatureGate } from "@/components/PlanFeatureGate";
 import NotFound from "@/pages/NotFound";
-import { lazy, Suspense } from "react";
-import { Route, Switch } from "wouter";
+import { lazy, Suspense, useEffect } from "react";
+import { Route, Switch, useLocation } from "wouter";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { ThemeProvider } from "./contexts/ThemeContext";
+import { resolveRouteTitle } from "./lib/routeTitles";
 import TramaHome from "./pages/TramaHome";
 import { AcceptInvitationPage, CreateAccountPage, LoginPage, ResetPasswordPage, VerifyEmailPage } from "./pages/AuthAccess";
 
@@ -56,10 +57,19 @@ const PublicationOffers = lazy(() => import("./pages/PublicationOffers"));
 const PublicationTagArchive = lazy(() => import("./pages/PublicationTagArchive"));
 const BillingResult = lazy(() => import("./pages/BillingResult").then(module => ({ default: module.BillingResult })));
 
+function RouteDocumentTitle() {
+  const [location] = useLocation();
+  useEffect(() => {
+    const title = resolveRouteTitle(location);
+    if (title) document.title = title;
+  }, [location]);
+  return null;
+}
+
 function Router() {
   // make sure to consider if you need authentication for certain routes
   return (
-    <Switch>
+    <><RouteDocumentTitle /><Switch>
       <Route path={"/"} component={TramaHome} />
       <Route path={"/login"}>{() => <LoginPage />}</Route>
       <Route path={"/create-account"} component={CreateAccountPage} />
@@ -115,7 +125,7 @@ function Router() {
       <Route path={"/404"} component={NotFound} />
       {/* Final fallback route */}
       <Route component={NotFound} />
-    </Switch>
+    </Switch></>
   );
 }
 
