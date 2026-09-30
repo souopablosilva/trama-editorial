@@ -48,6 +48,19 @@ describe("PlatformOperations", () => {
     expect(state.create).toHaveBeenCalledWith({ name: "Produto em foco", slug: "produto-em-foco", ownerEmail: "cliente@example.com", plan: "starter", publicationLimit: 4, seatLimit: 3 });
   });
 
+  it("atualiza os limites de publicações e assentos ao trocar o plano", async () => {
+    const user = userEvent.setup();
+    render(<PlatformOperations />);
+    expect(screen.getByLabelText("Limite de publicações")).toHaveValue(1);
+    expect(screen.getByLabelText("Limite de assentos")).toHaveValue(3);
+    await user.selectOptions(screen.getByLabelText("Plano"), "studio");
+    expect(screen.getByLabelText("Limite de publicações")).toHaveValue(10);
+    expect(screen.getByLabelText("Limite de assentos")).toHaveValue(10);
+    await user.selectOptions(screen.getByLabelText("Plano"), "free");
+    expect(screen.getByLabelText("Limite de publicações")).toHaveValue(1);
+    expect(screen.getByLabelText("Limite de assentos")).toHaveValue(1);
+  });
+
   it("busca e filtra contas sem exibir portfólios fora do recorte operacional", async () => {
     const user = userEvent.setup();
     render(<PlatformOperations />);

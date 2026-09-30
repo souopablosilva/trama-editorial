@@ -20,6 +20,7 @@ import { PlatformHeader } from "@/components/PlatformHeader";
 import { type FormEvent, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { useLocation } from "wouter";
+import { PLAN_DEFINITIONS } from "@shared/plans";
 
 type AccountStatus = "active" | "suspended" | "archived";
 type LicensePlan = "free" | "starter" | "studio" | "enterprise";
@@ -91,8 +92,8 @@ export default function PlatformOperations() {
     slug: "",
     ownerEmail: "",
     plan: "starter" as LicensePlan,
-    publicationLimit: 1,
-    seatLimit: 3,
+    publicationLimit: PLAN_DEFINITIONS.starter.publicationLimit,
+    seatLimit: PLAN_DEFINITIONS.starter.seatLimit,
   });
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | AccountStatus>("all");
@@ -183,7 +184,7 @@ export default function PlatformOperations() {
             <label className="text-sm font-semibold">{t("Nome da conta")}<input value={draft.name} onChange={event => setDraft(current => ({ ...current, name: event.target.value, slug: slugify(event.target.value) }))} required className="mt-2 w-full rounded-xl border border-[#152133]/12 bg-[#F3F5F7] px-3 py-3 font-normal outline-none focus:border-[#277E76]" /></label>
             <label className="text-sm font-semibold">{t("Endereço")}<input value={draft.slug} onChange={event => setDraft(current => ({ ...current, slug: slugify(event.target.value) }))} required className="mt-2 w-full rounded-xl border border-[#152133]/12 bg-[#F3F5F7] px-3 py-3 font-normal outline-none focus:border-[#277E76]" /></label>
             <label className="text-sm font-semibold">{t("E-mail da proprietária")}<input type="email" value={draft.ownerEmail} onChange={event => setDraft(current => ({ ...current, ownerEmail: event.target.value }))} required placeholder={t("proprietaria@cliente.com")} className="mt-2 w-full rounded-xl border border-[#152133]/12 bg-[#F3F5F7] px-3 py-3 font-normal outline-none focus:border-[#277E76]" /></label>
-            <label className="text-sm font-semibold">Plano<select value={draft.plan} onChange={event => { const plan = event.target.value as LicensePlan; setDraft(current => ({ ...current, plan, ...(plan === "free" ? { publicationLimit: 1, seatLimit: 1 } : {}) })); }} className="mt-2 w-full rounded-xl border border-[#152133]/12 bg-[#F3F5F7] px-3 py-3 font-normal outline-none focus:border-[#277E76]"><option value="free">{t("Grátis")}</option><option value="starter">Starter</option><option value="studio">Studio</option><option value="enterprise">Enterprise</option></select></label>
+            <label className="text-sm font-semibold">Plano<select value={draft.plan} onChange={event => { const plan = event.target.value as LicensePlan; const definition = PLAN_DEFINITIONS[plan]; setDraft(current => ({ ...current, plan, publicationLimit: definition.publicationLimit, seatLimit: definition.seatLimit })); }} className="mt-2 w-full rounded-xl border border-[#152133]/12 bg-[#F3F5F7] px-3 py-3 font-normal outline-none focus:border-[#277E76]"><option value="free">{t("Grátis")}</option><option value="starter">Starter</option><option value="studio">Studio</option><option value="enterprise">Enterprise</option></select></label>
             <div className="flex items-end"><button disabled={createAccount.isPending} className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#277E76] px-4 py-3 text-sm font-semibold text-white disabled:opacity-50"><ShieldCheck size={16} /> {t("Criar conta")}</button></div>
             <label className="text-sm font-semibold">{t("Limite de publicações")}<input type="number" min="1" value={draft.publicationLimit} onChange={event => setDraft(current => ({ ...current, publicationLimit: Number(event.target.value) }))} className="mt-2 w-full rounded-xl border border-[#152133]/12 bg-[#F3F5F7] px-3 py-3 font-normal outline-none focus:border-[#277E76]" /></label>
             <label className="text-sm font-semibold">{t("Limite de assentos")}<input type="number" min="1" value={draft.seatLimit} onChange={event => setDraft(current => ({ ...current, seatLimit: Number(event.target.value) }))} className="mt-2 w-full rounded-xl border border-[#152133]/12 bg-[#F3F5F7] px-3 py-3 font-normal outline-none focus:border-[#277E76]" /></label>
