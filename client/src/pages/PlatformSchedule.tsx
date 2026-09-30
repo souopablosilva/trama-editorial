@@ -18,11 +18,13 @@ function PlatformGate() {
 }
 
 export default function PlatformSchedule() {
-  const { user, loading, isAuthenticated } = useAuth();
+  const { user, loading, isAuthenticated } = useAuth({ redirectOnUnauthenticated: true });
   const [, setLocation] = useLocation();
   const snapshot = trpc.platform.operationsSnapshot.useQuery({ days: 30 }, { enabled: Boolean(isAuthenticated && user?.role === "admin") });
-  if (loading || snapshot.isLoading) return <div className="min-h-screen bg-[#F3F5F7]" />;
-  if (!isAuthenticated || user?.role !== "admin") return <PlatformGate />;
+  if (loading) return <div className="min-h-screen bg-[#F3F5F7]" />;
+  if (!isAuthenticated) return <div className="min-h-screen bg-[#F3F5F7]" />;
+  if (user?.role !== "admin") return <PlatformGate />;
+  if (snapshot.isLoading) return <div className="min-h-screen bg-[#F3F5F7]" />;
   const schedule = snapshot.data?.schedule ?? [];
   const summary = snapshot.data?.scheduleSummary ?? { upcoming: 0, overdue: 0, failed: 0 };
 

@@ -1,6 +1,5 @@
 import { t } from "@/lib/i18n";
 import { useAuth } from "@/_core/hooks/useAuth";
-import { startLogin } from "@/const";
 import PublicationAccessOffers from "@/components/PublicationAccessOffers";
 import { trpc } from "@/lib/trpc";
 import { WorkspaceMobileNav } from "@/components/WorkspaceMobileNav";
@@ -14,7 +13,7 @@ export default function PublicationAccess() {
   const [, setLocation] = useLocation();
   const accountSlug = params?.accountSlug ?? "";
   const publicationSlug = params?.publicationSlug ?? "";
-  const { loading, isAuthenticated } = useAuth();
+  const { loading, isAuthenticated } = useAuth({ redirectOnUnauthenticated: true });
   const canManage = Boolean(isAuthenticated);
   const publication = trpc.publications.getBySlug.useQuery({ slug: publicationSlug }, { enabled: Boolean(publicationSlug) });
   const entitlements = trpc.publications.readerEntitlements.useQuery({ publicationSlug }, { enabled: Boolean(publicationSlug && canManage) });
@@ -30,7 +29,7 @@ export default function PublicationAccess() {
   };
 
   if (loading) return <div className="min-h-screen bg-[#F3F5F7]" />;
-  if (!isAuthenticated) return <Gate title={t("Entre para gerenciar acessos.")} description={t("Cada entitlement pertence exclusivamente à publicação selecionada.")} onLogin={() => startLogin(`/${accountSlug}/${publicationSlug}/admin/access`)} />;
+  if (!isAuthenticated) return <div className="min-h-screen bg-[#F3F5F7]" />;
   if (publication.isLoading) return <div className="min-h-screen bg-[#F3F5F7]" />;
   if (!publication.data) return <div className="grid min-h-screen place-items-center bg-[#F3F5F7] p-6"><div className="rounded-[28px] bg-white p-8 text-center"><h1 className="font-display text-3xl font-bold text-[#152133]">{t("Publicação não encontrada")}</h1><button onClick={() => setLocation("/admin")} className="mt-5 rounded-xl bg-[#277E76] px-5 py-3 text-sm font-semibold text-white">{t("Voltar ao portfólio")}</button></div></div>;
   const activeEntitlements = entitlements.data?.filter(({ entitlement }) => entitlement.status === "active").length ?? 0;
@@ -41,5 +40,3 @@ export default function PublicationAccess() {
 function PaymentSubscriptionList({ items, loading }: { items: Array<any>; loading: boolean }) {
   return <section className="mt-7 overflow-hidden rounded-[28px] border border-[#152133]/10 bg-white"><div className="border-b border-[#152133]/10 p-6"><div className="font-mono-brand text-[10px] font-bold uppercase tracking-[.13em] text-[#277E76]">{t("Cobrança Stripe")}</div><h2 className="font-display mt-3 text-3xl font-bold tracking-[-.05em]">{t("Assinaturas desta publicação")}</h2></div><div className="divide-y divide-[#152133]/8">{loading ? <div className="p-6 text-sm text-[#617084]">{t("Carregando assinaturas…")}</div> : items.length ? items.map(({ subscription, user, offer }) => <article key={subscription.id} className="flex flex-wrap items-center justify-between gap-3 p-5"><div><div className="font-semibold text-[#152133]">{user.name ?? user.email ?? `Leitor #${user.id}`}</div><div className="mt-1 text-sm text-[#617084]">{offer.name} · {subscription.providerSubscriptionId}</div></div><div className="text-right"><span className={`rounded-full px-3 py-1.5 text-xs font-bold ${["active", "trialing"].includes(subscription.status) ? "bg-[#E6F6F1] text-[#277E76]" : "bg-[#FCE8E7] text-[#A83A32]"}`}>{subscription.status}</span>{subscription.currentPeriodEnd ? <div className="mt-2 text-xs text-[#617084]">{t("Período até")} {new Date(subscription.currentPeriodEnd).toLocaleDateString()}</div> : null}</div></article>) : <div className="p-6 text-sm text-[#617084]">{t("Nenhuma assinatura Stripe foi sincronizada neste blog.")}</div>}</div></section>;
 }
-
-function Gate({ title, description, onLogin }: { title: string; description: string; onLogin?: () => void }) { return <div className="grid min-h-screen place-items-center bg-[#101827] p-5 text-white"><div className="max-w-md rounded-[28px] border border-white/10 bg-white/[.04] p-8"><h1 className="font-display text-4xl font-bold tracking-[-.06em]">{title}</h1><p className="mt-3 leading-7 text-[#B9C5CF]">{description}</p>{onLogin ? <button onClick={onLogin} className="mt-6 rounded-xl bg-[#5EE0C2] px-5 py-3 font-semibold text-[#101827]">{t("Entrar no Trama")}</button> : null}</div></div>; }

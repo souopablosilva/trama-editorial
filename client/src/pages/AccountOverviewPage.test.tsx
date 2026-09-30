@@ -10,6 +10,7 @@ const state = vi.hoisted(() => ({
     user: { id: 7, role: "user", name: "Pablo Silva", email: "pablo@example.com" } as { id: number; role: string; name: string; email: string } | null,
     logout: vi.fn(),
   },
+  login: vi.fn(),
   portfolio: null as any,
   invalidate: vi.fn(),
   createPublication: vi.fn(),
@@ -26,8 +27,15 @@ vi.mock("@/lib/trpc", () => ({
     publications: { create: { useMutation: () => ({ mutate: state.createPublication, isPending: false }) } },
   },
 }));
-vi.mock("@/_core/hooks/useAuth", () => ({ useAuth: () => state.auth }));
-vi.mock("@/const", () => ({ startLogin: vi.fn() }));
+vi.mock("@/_core/hooks/useAuth", () => ({
+  useAuth: (options?: { redirectOnUnauthenticated?: boolean }) => {
+    if (options?.redirectOnUnauthenticated && !state.auth.loading && !state.auth.isAuthenticated) {
+      state.login(`${window.location.pathname}${window.location.search}${window.location.hash}`);
+    }
+    return state.auth;
+  },
+}));
+vi.mock("@/const", () => ({ startLogin: state.login }));
 
 import AccountOverviewPage from "./AccountOverviewPage";
 
@@ -96,12 +104,13 @@ describe("AccountOverviewPage", () => {
     expect(screen.getByRole("button", { name: /Limite atingido/i })).toBeDisabled();
   });
 
-  it("pede login quando não há sessão", () => {
+  it("redireciona para login quando não há sessão", () => {
     state.auth.isAuthenticated = false;
     state.auth.user = null;
     render(<AccountOverviewPage accountSlug="pablo-silva" />);
 
-    expect(screen.getByText("Entre para abrir este portfólio.")).toBeInTheDocument();
+    expect(state.login).toHaveBeenCalledWith("/pablo-silva/admin");
+    expect(screen.queryByText("Crie sua primeira publicação.")).not.toBeInTheDocument();
   });
 
   it("informa quando a conta não é encontrada", () => {

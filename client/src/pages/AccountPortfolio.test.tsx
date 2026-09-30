@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
   auth: { loading: false, isAuthenticated: true, user: { role: "admin" } as { role: string } | null },
+  login: vi.fn(),
   invalidate: vi.fn(),
   create: vi.fn(),
   publications: {
@@ -17,8 +18,15 @@ const state = vi.hoisted(() => ({
   accounts: { data: [{ account: { id: 1, slug: "pablo-silva", name: "Pablo Silva" }, role: "owner" as const }], isLoading: false },
 }));
 
-vi.mock("@/_core/hooks/useAuth", () => ({ useAuth: () => state.auth }));
-vi.mock("@/const", () => ({ startLogin: vi.fn() }));
+vi.mock("@/_core/hooks/useAuth", () => ({
+  useAuth: (options?: { redirectOnUnauthenticated?: boolean }) => {
+    if (options?.redirectOnUnauthenticated && !state.auth.loading && !state.auth.isAuthenticated) {
+      state.login(`${window.location.pathname}${window.location.search}${window.location.hash}`);
+    }
+    return state.auth;
+  },
+}));
+vi.mock("@/const", () => ({ startLogin: state.login }));
 vi.mock("@/lib/trpc", () => ({
   trpc: {
     useUtils: () => ({ publications: { mine: { invalidate: state.invalidate } } }),
@@ -54,12 +62,12 @@ describe("AccountPortfolio", () => {
     expect(window.location.pathname).toBe("/pablo-silva/o-cafe-que-te-dei/admin");
   });
 
-  it("não consulta nem expõe o portfólio sem sessão", () => {
+  it("redireciona para login sem consultar nem expor o portfólio quando não há sessão", () => {
     state.auth.isAuthenticated = false;
     state.auth.user = null;
     render(<AccountPortfolio />);
 
-    expect(screen.getByRole("heading", { name: "Entre para escolher uma publicação." })).toBeInTheDocument();
+    expect(state.login).toHaveBeenCalledWith("/admin");
     expect(screen.queryByRole("button", { name: /administrar publicação/i })).not.toBeInTheDocument();
   });
 });

@@ -35,7 +35,7 @@ function StatusControl({ accountSlug, status }: { accountSlug: string; status: A
 export default function PlatformAccountDetail() {
   const [, params] = useRoute("/admin/accounts/:accountSlug");
   const accountSlug = params?.accountSlug ?? "";
-  const { user, loading, isAuthenticated } = useAuth();
+  const { user, loading, isAuthenticated } = useAuth({ redirectOnUnauthenticated: true });
   const [, setLocation] = useLocation();
   const detail = trpc.accounts.getBySlug.useQuery({ accountSlug }, { enabled: Boolean(accountSlug && isAuthenticated && user?.role === "admin") });
   const [confirmation, setConfirmation] = useState("");
@@ -49,8 +49,10 @@ export default function PlatformAccountDetail() {
     onError: error => toast.error(error.message),
   });
 
-  if (loading || detail.isLoading) return <div className="min-h-screen bg-[#F3F5F7]" />;
-  if (!isAuthenticated || user?.role !== "admin") return <PlatformGate />;
+  if (loading) return <div className="min-h-screen bg-[#F3F5F7]" />;
+  if (!isAuthenticated) return <div className="min-h-screen bg-[#F3F5F7]" />;
+  if (user?.role !== "admin") return <PlatformGate />;
+  if (detail.isLoading) return <div className="min-h-screen bg-[#F3F5F7]" />;
   if (!detail.data) return <div className="grid min-h-screen place-items-center bg-[#F3F5F7] p-6"><div className="rounded-[28px] bg-white p-8 text-center"><h1 className="font-display text-3xl font-bold">{t("Conta não encontrada")}</h1><button onClick={() => setLocation("/admin/accounts")} className="mt-6 rounded-xl bg-[#152133] px-5 py-3 text-sm font-semibold text-white">{t("Voltar para contas")}</button></div></div>;
 
   const { account, license, publications, members, auditEvents } = detail.data;

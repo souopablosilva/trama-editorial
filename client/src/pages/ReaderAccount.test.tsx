@@ -12,7 +12,14 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@/const", () => ({ startLogin: mocks.login }));
-vi.mock("@/_core/hooks/useAuth", () => ({ useAuth: () => mocks.auth }));
+vi.mock("@/_core/hooks/useAuth", () => ({
+  useAuth: (options?: { redirectOnUnauthenticated?: boolean }) => {
+    if (options?.redirectOnUnauthenticated && !mocks.auth.loading && !mocks.auth.isAuthenticated) {
+      mocks.login(`${window.location.pathname}${window.location.search}${window.location.hash}`);
+    }
+    return mocks.auth;
+  },
+}));
 vi.mock("@/lib/trpc", () => ({ trpc: { publications: {
   getBySlug: { useQuery: () => mocks.publication },
   library: { useQuery: () => mocks.library },
@@ -36,10 +43,10 @@ describe("ReaderAccount", () => {
     expect(window.location.pathname).toBe("/account/o-cafe-que-te-dei/library");
   });
 
-  it("pede login e retorna à conta da publicação correta", () => {
+  it("redireciona para login retornando à conta da publicação correta", () => {
     mocks.auth = { isAuthenticated: false, loading: false };
     render(<ReaderAccount />);
-    fireEvent.click(screen.getByRole("button", { name: "Entrar" }));
     expect(mocks.login).toHaveBeenCalledWith("/account/o-cafe-que-te-dei/account");
+    expect(screen.queryByRole("heading", { name: "O café que te dei" })).not.toBeInTheDocument();
   });
 });

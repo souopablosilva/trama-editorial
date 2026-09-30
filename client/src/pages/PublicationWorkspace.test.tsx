@@ -6,6 +6,7 @@ import { PLAN_DEFINITIONS } from "@shared/plans";
 
 const publication = { id: 1, slug: "tutoriais-de-ia", name: "Tutoriais de IA", description: "IA que vira trabalho feito." };
 const auth = { loading: false, isAuthenticated: true, user: { role: "admin" } as { role: string } | null };
+const login = vi.fn();
 
 vi.mock("@/lib/trpc", () => ({
   trpc: {
@@ -20,13 +21,21 @@ vi.mock("@/lib/trpc", () => ({
     },
   },
 }));
-vi.mock("@/_core/hooks/useAuth", () => ({ useAuth: () => auth }));
-vi.mock("@/const", () => ({ startLogin: vi.fn() }));
+vi.mock("@/_core/hooks/useAuth", () => ({
+  useAuth: (options?: { redirectOnUnauthenticated?: boolean }) => {
+    if (options?.redirectOnUnauthenticated && !auth.loading && !auth.isAuthenticated) {
+      login(`${window.location.pathname}${window.location.search}${window.location.hash}`);
+    }
+    return auth;
+  },
+}));
+vi.mock("@/const", () => ({ startLogin: login }));
 
 import { PublicationWorkspace, WorkspaceSidebar } from "./PublicationManager";
 
 describe("PublicationWorkspace", () => {
   beforeEach(() => {
+    login.mockReset();
     auth.loading = false;
     auth.isAuthenticated = true;
     auth.user = { role: "admin" };
@@ -44,12 +53,12 @@ describe("PublicationWorkspace", () => {
     expect(screen.queryByText("O café que te dei")).not.toBeInTheDocument();
   });
 
-  it("não consulta ou apresenta contadores administrativos sem sessão", () => {
+  it("redireciona para login e não consulta contadores administrativos sem sessão", () => {
     auth.isAuthenticated = false;
     auth.user = null;
     render(<PublicationWorkspace />);
 
-    expect(screen.getByRole("heading", { name: "Entre para administrar suas publicações." })).toBeInTheDocument();
+    expect(login).toHaveBeenCalledWith("/account/tutoriais-de-ia/admin");
     expect(screen.queryByText("Itens editoriais")).not.toBeInTheDocument();
   });
 

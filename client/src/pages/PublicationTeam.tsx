@@ -1,6 +1,5 @@
 import { t } from "@/lib/i18n";
 import { useAuth } from "@/_core/hooks/useAuth";
-import { startLogin } from "@/const";
 import { trpc } from "@/lib/trpc";
 import { WorkspaceMobileNav } from "@/components/WorkspaceMobileNav";
 import { WorkspaceSidebar } from "@/pages/PublicationManager";
@@ -17,7 +16,7 @@ export default function PublicationTeam() {
   const [, setLocation] = useLocation();
   const accountSlug = params?.accountSlug ?? "";
   const publicationSlug = params?.publicationSlug ?? "";
-  const { loading, isAuthenticated } = useAuth();
+  const { loading, isAuthenticated } = useAuth({ redirectOnUnauthenticated: true });
   const canManage = Boolean(isAuthenticated);
   const publication = trpc.publications.getBySlug.useQuery({ slug: publicationSlug }, { enabled: Boolean(publicationSlug) });
   const team = trpc.publications.teamMembers.useQuery({ publicationSlug }, { enabled: Boolean(publicationSlug && canManage) });
@@ -37,7 +36,7 @@ export default function PublicationTeam() {
   };
 
   if (loading) return <div className="min-h-screen bg-[#F3F5F7]" />;
-  if (!isAuthenticated) return <LoginGate accountSlug={accountSlug} publicationSlug={publicationSlug} />;
+  if (!isAuthenticated) return <div className="min-h-screen bg-[#F3F5F7]" />;
   if (publication.isLoading) return <div className="min-h-screen bg-[#F3F5F7]" />;
   if (!publication.data) return <div className="grid min-h-screen place-items-center bg-[#F3F5F7] p-6"><div className="rounded-[28px] bg-white p-8 text-center"><h1 className="font-display text-3xl font-bold text-[#152133]">{t("Publicação não encontrada")}</h1><button onClick={() => setLocation("/admin")} className="mt-5 rounded-xl bg-[#277E76] px-5 py-3 text-sm font-semibold text-white">{t("Voltar ao portfólio")}</button></div></div>;
 
@@ -48,6 +47,3 @@ function MemberRow({ member, memberUser, assignRole, disabled }: { member: { id:
   const email = memberUser.email ?? "Conta sem e-mail";
   return <div className="flex flex-wrap items-center justify-between gap-4 p-5"><div><div className="font-semibold text-[#152133]">{memberUser.name ?? email}</div><div className="mt-1 text-sm text-[#617084]">{email}</div></div><select aria-label={`Papel de ${email}`} value={member.role} onChange={event => assignRole(event.target.value as Role)} disabled={disabled} className="rounded-xl border border-[#152133]/12 bg-[#F3F5F7] px-3 py-2.5 text-sm font-semibold outline-none focus:border-[#277E76] disabled:opacity-50">{Object.entries(roleLabel).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></div>;
 }
-
-function LoginGate({ accountSlug, publicationSlug }: { accountSlug: string; publicationSlug: string }) { return <div className="grid min-h-screen place-items-center bg-[#101827] p-5 text-white"><div className="max-w-md rounded-[28px] border border-white/10 bg-white/[.04] p-8"><div className="font-mono-brand text-[10px] uppercase tracking-[.14em] text-[#9FE7D7]">{t("Equipe editorial")}</div><h1 className="font-display mt-3 text-4xl font-bold tracking-[-.06em]">{t("Entre para administrar a equipe.")}</h1><p className="mt-3 leading-7 text-[#B9C5CF]">{t("Papéis pertencem somente à publicação selecionada.")}</p><button onClick={() => startLogin(`/${accountSlug}/${publicationSlug}/admin/team`)} className="mt-6 rounded-xl bg-[#5EE0C2] px-5 py-3 font-semibold text-[#101827]">{t("Entrar no Trama")}</button></div></div>; }
-function RestrictedGate() { return <div className="grid min-h-screen place-items-center bg-[#101827] p-5 text-white"><div className="max-w-md rounded-[28px] border border-white/10 bg-white/[.04] p-8"><h1 className="font-display text-4xl font-bold tracking-[-.06em]">{t("Acesso restrito")}</h1><p className="mt-3 leading-7 text-[#B9C5CF]">{t("Esta tela exige uma conta administradora do Trama.")}</p></div></div>; }

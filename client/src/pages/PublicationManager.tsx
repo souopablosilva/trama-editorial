@@ -1,7 +1,6 @@
 import { WorkspaceMobileNav } from "@/components/WorkspaceMobileNav";
 import { getAppLanguage, t } from "@/lib/i18n";
 import { useAuth } from "@/_core/hooks/useAuth";
-import { startLogin } from "@/const";
 import { SidebarSessionFooter } from "@/components/SidebarSessionFooter";
 import { publicationRouteKey } from "@/lib/publicationRoutes";
 import { trpc } from "@/lib/trpc";
@@ -9,10 +8,6 @@ import { Activity, ArrowLeft, ArrowRight, BarChart3, CalendarClock, ChevronDown,
 import type { PlanCapabilities, PlanCapability } from "@shared/plans";
 import { toast } from "sonner";
 import { useLocation, useRoute } from "wouter";
-
-function AuthGate({ returnTo = "/admin" }: { returnTo?: string }) {
-  return <div className="grid min-h-screen place-items-center bg-[#101827] p-5 text-white"><div className="max-w-md rounded-[28px] border border-white/10 bg-white/[0.04] p-8"><div className="font-mono-brand text-[10px] uppercase tracking-[0.16em] text-[#9FE7D7]">{t("Trama Editorial")}</div><h1 className="font-display mt-3 text-4xl font-bold tracking-[-0.06em]">{t("Entre para administrar suas publicações.")}</h1><button onClick={() => startLogin(returnTo)} className="mt-6 rounded-xl bg-[#5EE0C2] px-5 py-3 font-semibold text-[#0D1724]">{t("Entrar no Trama")}</button></div></div>;
-}
 
 type Module = { title: string; detail: string; icon: React.ReactNode; href: string; group: "publish" | "understand" | "operate" | "configure" };
 
@@ -48,7 +43,7 @@ export function WorkspaceSidebar({ publication, accountSlug, active = "Visão ge
 export function PublicationWorkspace() {
   const [, params] = useRoute("/:accountSlug/:publicationSlug/admin");
   const [, setLocation] = useLocation();
-  const { user, loading, isAuthenticated } = useAuth();
+  const { user, loading, isAuthenticated } = useAuth({ redirectOnUnauthenticated: true });
   const publicationSlug = params?.publicationSlug ?? "";
   const accountSlug = params?.accountSlug ?? "";
   const scopedPublicationSlug = publicationRouteKey(accountSlug, publicationSlug);
@@ -62,7 +57,7 @@ export function PublicationWorkspace() {
   const audience = trpc.publications.adminAudience.useQuery({ publicationSlug: scopedPublicationSlug }, { enabled: Boolean(scopedPublicationSlug && canManage && planAccess.data?.capabilities.newsletter) });
   const resendVerification = trpc.auth.resendEmailVerification.useMutation({ onSuccess: result => result.status === "rate_limited" ? toast.message(t("Aguarde antes de solicitar um novo e-mail.")) : toast.success(t("Verificação enviada.")), onError: error => toast.error(error.message) });
   if (loading) return <div className="min-h-screen bg-[#F3F5F7]" />;
-  if (!isAuthenticated) return <AuthGate returnTo={workspaceRoot} />;
+  if (!isAuthenticated) return <div className="min-h-screen bg-[#F3F5F7]" />;
   if (detail.isLoading) return <div className="min-h-screen bg-[#F3F5F7]" />;
   if (!detail.data) return <div className="grid min-h-screen place-items-center bg-[#F3F5F7] p-6"><div className="rounded-3xl bg-white p-8 text-center"><h1 className="font-display text-3xl font-bold">{t("Publicação não encontrada")}</h1><button onClick={() => setLocation("/admin")} className="mt-6 rounded-xl bg-[#152133] px-5 py-3 text-white">{t("Voltar às publicações")}</button></div></div>;
   const publication = detail.data;

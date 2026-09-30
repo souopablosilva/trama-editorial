@@ -1,6 +1,5 @@
 import { t } from "@/lib/i18n";
 import { useAuth } from "@/_core/hooks/useAuth";
-import { startLogin } from "@/const";
 import CampaignDraftControls from "@/components/CampaignDraftControls";
 import { trpc } from "@/lib/trpc";
 import { WorkspaceMobileNav } from "@/components/WorkspaceMobileNav";
@@ -18,7 +17,7 @@ export default function PublicationAudience() {
   const [, params] = useRoute("/:accountSlug/:publicationSlug/admin/audience");
   const [, setLocation] = useLocation();
   const utils = trpc.useUtils();
-  const { loading: authLoading, isAuthenticated } = useAuth();
+  const { loading: authLoading, isAuthenticated } = useAuth({ redirectOnUnauthenticated: true });
   const accountSlug = params?.accountSlug ?? "";
   const publicationSlug = params?.publicationSlug ?? "";
   const canManage = Boolean(isAuthenticated);
@@ -77,7 +76,7 @@ export default function PublicationAudience() {
   };
 
   if (authLoading) return <div className="min-h-screen bg-[#FFF9ED]" />;
-  if (!isAuthenticated) return <div className="grid min-h-screen place-items-center bg-[#172126] p-5 text-white"><div className="max-w-md rounded-[28px] border border-white/15 bg-white/[0.06] p-8"><div className="font-mono-brand text-[10px] uppercase tracking-[.14em] text-[#D7F052]">{t("Audiência")}</div><h1 className="font-display mt-3 text-4xl font-bold tracking-[-0.06em]">{t("Entre para administrar a audiência.")}</h1><p className="mt-3 leading-7 text-[#C9DDDA]">{t("Segmentos e preferências pertencem exclusivamente ao blog selecionado.")}</p><button onClick={() => startLogin(`/${accountSlug}/${publicationSlug}/admin/audience`)} className="mt-6 rounded-full bg-[#C64C31] px-5 py-3 font-semibold text-white">Entrar</button></div></div>;
+  if (!isAuthenticated) return <div className="min-h-screen bg-[#FFF9ED]" />;
   return <div className="min-h-screen bg-[#F3F5F7] text-[#152133]"><div className="flex">
     <WorkspaceSidebar publication={publication.data ?? { name: "Publicação", slug: publicationSlug }} active="Audiência" />
     <div className="min-w-0 flex-1"><header className="flex min-h-[76px] items-center justify-between border-b border-[#152133]/10 bg-white px-5 sm:px-8"><div><div className="font-mono-brand text-[10px] uppercase tracking-[.13em] text-[#277E76]">{t("Audiência da publicação")}</div><h1 className="font-display text-xl font-bold">{publication.data?.name ?? "Publicação"}</h1></div><div className="flex items-center gap-2"><WorkspaceMobileNav publication={publication.data ?? { name: "Publicação", slug: publicationSlug }} accountSlug={accountSlug} active="Audiência" /><button onClick={() => setLocation(`/${accountSlug}/${publicationSlug}/admin`)} className="inline-flex items-center gap-2 rounded-xl border border-[#152133]/15 px-4 py-2 text-sm font-semibold"><ArrowLeft size={15} /> {t("Visão geral")}</button></div></header>

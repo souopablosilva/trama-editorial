@@ -1,6 +1,5 @@
 import { t } from "@/lib/i18n";
 import { useAuth } from "@/_core/hooks/useAuth";
-import { startLogin } from "@/const";
 import { trpc } from "@/lib/trpc";
 import { WorkspaceMobileNav } from "@/components/WorkspaceMobileNav";
 import { WorkspaceSidebar } from "@/pages/PublicationManager";
@@ -14,7 +13,7 @@ export default function PublicationExport() {
   const [, setLocation] = useLocation();
   const accountSlug = params?.accountSlug ?? "";
   const publicationSlug = params?.publicationSlug ?? "";
-  const { loading, isAuthenticated } = useAuth();
+  const { loading, isAuthenticated } = useAuth({ redirectOnUnauthenticated: true });
   const canManage = Boolean(isAuthenticated);
   const publication = trpc.publications.getBySlug.useQuery({ slug: publicationSlug }, { enabled: Boolean(publicationSlug) });
   const exportQuery = trpc.publications.exportEditorialData.useQuery({ publicationSlug }, { enabled: false });
@@ -53,7 +52,7 @@ export default function PublicationExport() {
   };
 
   if (loading) return <div className="min-h-screen bg-[#F3F5F7]" />;
-  if (!isAuthenticated) return <Gate title={t("Entre para mover o acervo editorial.")} description={t("O pacote pertence à publicação atual e requer permissão administrativa.")} loginPath={`/${accountSlug}/${publicationSlug}/admin/export`} />;
+  if (!isAuthenticated) return <div className="min-h-screen bg-[#F3F5F7]" />;
   if (publication.isLoading) return <div className="min-h-screen bg-[#F3F5F7]" />;
   if (!publication.data) return <div className="grid min-h-screen place-items-center bg-[#F3F5F7] p-6"><div className="rounded-[28px] bg-white p-8 text-center"><h1 className="font-display text-3xl font-bold text-[#152133]">{t("Publicação não encontrada")}</h1><button onClick={() => setLocation("/admin")} className="mt-5 rounded-xl bg-[#277E76] px-5 py-3 text-sm font-semibold text-white">{t("Voltar ao portfólio")}</button></div></div>;
   const conflicts = preview.data?.conflicts.length ?? 0;
@@ -70,4 +69,3 @@ export default function PublicationExport() {
 }
 
 function Conflict({ detail }: { detail: string }) { return <div>{detail}</div>; }
-function Gate({ title, description, loginPath }: { title: string; description: string; loginPath?: string }) { return <div className="grid min-h-screen place-items-center bg-[#101827] p-5 text-white"><div className="max-w-md rounded-[28px] border border-white/10 bg-white/[.04] p-8"><h1 className="font-display text-4xl font-bold tracking-[-.06em]">{title}</h1><p className="mt-3 leading-7 text-[#B9C5CF]">{description}</p>{loginPath ? <button onClick={() => startLogin(loginPath)} className="mt-6 rounded-xl bg-[#5EE0C2] px-5 py-3 font-semibold text-[#101827]">{t("Entrar no Trama")}</button> : null}</div></div>; }

@@ -1,7 +1,6 @@
 import { createContext, useContext, type ReactNode } from "react";
 import { t } from "@/lib/i18n";
 import { useAuth } from "@/_core/hooks/useAuth";
-import { startLogin } from "@/const";
 import { trpc, type RouterOutputs } from "@/lib/trpc";
 import { AccountMobileNav, AccountSidebar } from "@/components/AccountSidebar";
 import { AccountClosurePending } from "@/components/AccountClosurePanel";
@@ -75,24 +74,15 @@ function AccountUnavailable({
 }
 
 export function AccountShell({ accountSlug, active, eyebrow, title, children }: { accountSlug: string; active: string; eyebrow: string; title: string; children: ReactNode }) {
-  const { user, loading, isAuthenticated } = useAuth();
+  const { user, loading, isAuthenticated } = useAuth({ redirectOnUnauthenticated: true });
   const [, setLocation] = useLocation();
   const portfolio = trpc.accounts.getBySlug.useQuery({ accountSlug }, { enabled: Boolean(accountSlug && isAuthenticated) });
 
-  if (loading || portfolio.isLoading) return <div className="min-h-screen bg-[#F3F5F7]" />;
+  if (loading) return <div className="min-h-screen bg-[#F3F5F7]" />;
 
-  if (!isAuthenticated) {
-    return (
-      <div className="grid min-h-screen place-items-center bg-[#101827] p-5 text-white">
-        <div className="max-w-md rounded-[28px] border border-white/10 bg-white/[.04] p-8">
-          <div className="font-mono-brand text-[10px] uppercase tracking-[.16em] text-[#9FE7D7]">{t("Trama Editorial · conta")}</div>
-          <h1 className="mt-3 font-display text-4xl font-bold tracking-[-.06em]">{t("Entre para abrir este portfólio.")}</h1>
-          <button onClick={() => startLogin(`/${accountSlug}/admin`)} className="mt-6 rounded-xl bg-[#5EE0C2] px-5 py-3 font-semibold text-[#0D1724]">
-            {t("Entrar no Trama")}</button>
-        </div>
-      </div>
-    );
-  }
+  if (!isAuthenticated) return <div className="min-h-screen bg-[#F3F5F7]" />;
+
+  if (portfolio.isLoading) return <div className="min-h-screen bg-[#F3F5F7]" />;
 
   if (!portfolio.data) {
     return (

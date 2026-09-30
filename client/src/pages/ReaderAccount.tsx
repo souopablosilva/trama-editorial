@@ -1,6 +1,5 @@
 import { t } from "@/lib/i18n";
 import { useAuth } from "@/_core/hooks/useAuth";
-import { startLogin } from "@/const";
 import { trpc } from "@/lib/trpc";
 import { ArrowLeft, BellRing, BookOpenCheck, Crown, Library, Settings2 } from "lucide-react";
 import { useLocation, useRoute } from "wouter";
@@ -10,13 +9,13 @@ export default function ReaderAccount() {
   const [, setLocation] = useLocation();
   const accountSlug = params?.accountSlug ?? "";
   const publicationSlug = params?.publicationSlug ?? "";
-  const { isAuthenticated, loading } = useAuth();
+  const { isAuthenticated, loading } = useAuth({ redirectOnUnauthenticated: true });
   const publication = trpc.publications.getBySlug.useQuery({ slug: publicationSlug }, { enabled: Boolean(publicationSlug) });
   const library = trpc.publications.library.useQuery({ publicationSlug }, { enabled: Boolean(isAuthenticated && publicationSlug) });
   const preferences = trpc.publications.readerNewsletterPreferences.useQuery({ publicationSlug }, { enabled: Boolean(isAuthenticated && publicationSlug) });
   const access = trpc.publications.readerAccess.useQuery({ publicationSlug }, { enabled: Boolean(isAuthenticated && publicationSlug) });
   if (loading) return <div className="min-h-screen bg-[#FFF9ED]" />;
-  if (!isAuthenticated) return <div className="grid min-h-screen place-items-center bg-[#172126] p-5 text-white"><section className="max-w-md rounded-[28px] border border-white/15 bg-white/[.06] p-8"><Library size={27} className="text-[#D7F052]" /><h1 className="font-display mt-4 text-4xl font-bold tracking-[-.06em]">{t("Sua conta neste blog.")}</h1><p className="mt-3 leading-7 text-[#C9DDDA]">{t("Entre para reunir biblioteca, preferências e acesso de")}{publication.data?.name ?? "esta publicação"}.</p><button onClick={() => startLogin(`/${accountSlug}/${publicationSlug}/account`)} className="mt-6 rounded-full bg-[#C64C31] px-5 py-3 font-semibold">Entrar</button></section></div>;
+  if (!isAuthenticated) return <div className="min-h-screen bg-[#FFF9ED]" />;
   const items = library.data ?? [];
   const reading = items.filter((item) => item.library.status === "reading").length;
   const completed = items.filter((item) => item.library.status === "completed").length;

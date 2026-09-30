@@ -19,12 +19,14 @@ function PlatformGate() {
 }
 
 export default function PlatformHealth() {
-  const { user, loading, isAuthenticated } = useAuth();
+  const { user, loading, isAuthenticated } = useAuth({ redirectOnUnauthenticated: true });
   const [, setLocation] = useLocation();
   const [days, setDays] = useState<7 | 30 | 90>(30);
   const snapshot = trpc.platform.operationsSnapshot.useQuery({ days }, { enabled: Boolean(isAuthenticated && user?.role === "admin") });
-  if (loading || snapshot.isLoading) return <div className="min-h-screen bg-[#F3F5F7]" />;
-  if (!isAuthenticated || user?.role !== "admin") return <PlatformGate />;
+  if (loading) return <div className="min-h-screen bg-[#F3F5F7]" />;
+  if (!isAuthenticated) return <div className="min-h-screen bg-[#F3F5F7]" />;
+  if (user?.role !== "admin") return <PlatformGate />;
+  if (snapshot.isLoading) return <div className="min-h-screen bg-[#F3F5F7]" />;
   const accounts = snapshot.data?.health ?? [];
   const counts = accounts.reduce((total, account) => ({ ...total, [account.health]: total[account.health] + 1 }), { healthy: 0, attention: 0, critical: 0 });
 

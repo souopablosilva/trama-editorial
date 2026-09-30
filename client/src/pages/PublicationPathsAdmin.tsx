@@ -1,6 +1,5 @@
 import { t } from "@/lib/i18n";
 import { useAuth } from "@/_core/hooks/useAuth";
-import { startLogin } from "@/const";
 import { trpc } from "@/lib/trpc";
 import { WorkspaceMobileNav } from "@/components/WorkspaceMobileNav";
 import { WorkspaceSidebar } from "@/pages/PublicationManager";
@@ -54,7 +53,7 @@ export default function PublicationPathsAdmin() {
   const [, setLocation] = useLocation();
   const accountSlug = params?.accountSlug ?? "";
   const publicationSlug = params?.publicationSlug ?? "";
-  const { loading, isAuthenticated } = useAuth();
+  const { loading, isAuthenticated } = useAuth({ redirectOnUnauthenticated: true });
   const canManage = Boolean(isAuthenticated);
   const utils = trpc.useUtils();
   const publication = trpc.publications.getBySlug.useQuery({ slug: publicationSlug }, { enabled: Boolean(publicationSlug) });
@@ -160,13 +159,7 @@ export default function PublicationPathsAdmin() {
     : [...current, { targetContentId, relationType: "next" }]);
 
   if (loading) return <div className="min-h-screen bg-[#F3F5F7]" />;
-  if (!isAuthenticated) {
-    return <PathsGate
-      title={t("Entre para cuidar das trilhas.")}
-      description={t("A curadoria editorial permanece separada em cada publicação.")}
-      onLogin={() => startLogin(`/${accountSlug}/${publicationSlug}/admin/paths`)}
-    />;
-  }
+  if (!isAuthenticated) return <div className="min-h-screen bg-[#F3F5F7]" />;
   if (publication.isLoading) return <div className="min-h-screen bg-[#F3F5F7]" />;
   if (!publication.data) {
     return <div className="grid min-h-screen place-items-center bg-[#F3F5F7] p-6 text-[#152133]"><div className="rounded-[28px] bg-white p-8 text-center shadow-sm"><h1 className="font-display text-3xl font-bold">{t("Publicação não encontrada")}</h1><button onClick={() => setLocation("/admin")} className="mt-5 rounded-xl bg-[#277E76] px-5 py-3 font-semibold text-white">{t("Voltar às publicações")}</button></div></div>;
@@ -178,10 +171,6 @@ export default function PublicationPathsAdmin() {
 
   <EditorialRelations allContent={allContent} relationSourceId={relationSourceId} relationDraft={relationDraft} loading={relations.isLoading} saving={saveRelations.isPending} onSourceChange={value => setRelationSourceId(value)} onToggleRelation={toggleRelation} onRelationTypeChange={(targetContentId, relationType) => setRelationDraft(current => current.map(item => item.targetContentId === targetContentId ? { ...item, relationType } : item))} onSave={() => { if (relationSourceId) saveRelations.mutate({ publicationSlug, relations: { sourceContentId: relationSourceId, targets: relationDraft } }); }} />
 </main></div></div></div>;
-}
-
-function PathsGate({ title, description, onLogin }: { title: string; description: string; onLogin?: () => void }) {
-  return <div className="grid min-h-screen place-items-center bg-[#101827] p-5 text-white"><div className="max-w-md rounded-[28px] border border-white/10 bg-white/[0.04] p-8"><div className="font-mono-brand text-[10px] uppercase tracking-[.16em] text-[#9FE7D7]">{t("Trama Editorial")}</div><h1 className="font-display mt-3 text-4xl font-bold tracking-[-.06em]">{title}</h1><p className="mt-3 leading-7 text-[#B9C5CF]">{description}</p>{onLogin && <button onClick={onLogin} className="mt-6 rounded-xl bg-[#5EE0C2] px-5 py-3 font-semibold text-[#0D1724]">{t("Entrar no Trama")}</button>}</div></div>;
 }
 
 function PathsHeader({ publicationName, accountSlug, publication, onBack }: { publicationName: string; accountSlug: string; publication: { name: string; slug: string }; onBack: () => void }) {

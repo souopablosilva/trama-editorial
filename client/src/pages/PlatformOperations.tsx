@@ -75,7 +75,7 @@ function Metric({ label, value }: { label: string; value: number }) {
 }
 
 export default function PlatformOperations() {
-  const { user, loading, isAuthenticated } = useAuth();
+  const { user, loading, isAuthenticated } = useAuth({ redirectOnUnauthenticated: true });
   const [, setLocation] = useLocation();
   const utils = trpc.useUtils();
   const accounts = trpc.platform.accounts.useQuery(undefined, {
@@ -155,7 +155,8 @@ export default function PlatformOperations() {
   };
 
   if (loading) return <div className="min-h-screen bg-[#F3F5F7]" />;
-  if (!isAuthenticated || user?.role !== "admin") return <PlatformGate />;
+  if (!isAuthenticated) return <div className="min-h-screen bg-[#F3F5F7]" />;
+  if (user?.role !== "admin") return <PlatformGate />;
 
   return (
     <div className="min-h-screen bg-[#F3F5F7] text-[#152133]"><PlatformSidebar active="Contas" />

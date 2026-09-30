@@ -1,6 +1,5 @@
 import { t } from "@/lib/i18n";
 import { useAuth } from "@/_core/hooks/useAuth";
-import { startLogin } from "@/const";
 import { trpc } from "@/lib/trpc";
 import { ArrowUpRight, Check, CirclePlus, ExternalLink, FolderKanban, Layers3, LockKeyhole, Plus, Sparkles, UsersRound } from "lucide-react";
 import { type FormEvent, useState } from "react";
@@ -12,16 +11,12 @@ type PublicationDraft = { name: string; slug: string; description: string; logoU
 const emptyDraft: PublicationDraft = { name: "", slug: "", description: "", logoUrl: "", coverImageUrl: "", theme: "" };
 const slugify = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
-function PortfolioAuthGate() {
-  return <div className="grid min-h-screen place-items-center bg-[#101827] p-5 text-white"><div className="max-w-md rounded-[28px] border border-white/10 bg-white/[0.04] p-8"><div className="font-mono-brand text-[10px] uppercase tracking-[0.16em] text-[#9FE7D7]">{t("Trama Editorial · portfólio")}</div><h1 className="mt-3 font-display text-4xl font-bold tracking-[-0.06em]">{t("Entre para escolher uma publicação.")}</h1><p className="mt-4 leading-7 text-[#B9C5CF]">{t("Sua conta do Trama reúne as publicações que você pode operar, sem misturar seus contextos editoriais.")}</p><button onClick={() => startLogin("/admin")} className="mt-6 rounded-xl bg-[#5EE0C2] px-5 py-3 font-semibold text-[#0D1724]">{t("Entrar no Trama")}</button></div></div>;
-}
-
 function roleLabel(role: "owner" | "editor" | "author") {
   return role === "owner" ? "Proprietária" : role === "editor" ? "Editora" : "Autora";
 }
 
 export default function AccountPortfolio() {
-  const { user, loading, isAuthenticated } = useAuth();
+  const { user, loading, isAuthenticated } = useAuth({ redirectOnUnauthenticated: true });
   const [, setLocation] = useLocation();
   const utils = trpc.useUtils();
   const canManagePortfolio = Boolean(isAuthenticated && user?.role === "admin");
@@ -49,7 +44,7 @@ export default function AccountPortfolio() {
   };
 
   if (loading) return <div className="min-h-screen bg-[#F3F5F7]" />;
-  if (!isAuthenticated) return <PortfolioAuthGate />;
+  if (!isAuthenticated) return <div className="min-h-screen bg-[#F3F5F7]" />;
   if (user?.role !== "admin") return <div className="grid min-h-screen place-items-center bg-[#101827] p-5 text-white"><div className="max-w-md rounded-[28px] border border-white/10 bg-white/[0.04] p-8"><div className="font-mono-brand text-[10px] uppercase tracking-[.16em] text-[#9FE7D7]">{t("Trama Editorial")}</div><h1 className="mt-3 font-display text-4xl font-bold tracking-[-.06em]">{t("Portfólio indisponível")}</h1><p className="mt-4 leading-7 text-[#B9C5CF]">{t("Esta conta ainda não possui acesso de administração a uma publicação.")}</p><button onClick={() => setLocation("/")} className="mt-6 rounded-xl bg-[#5EE0C2] px-5 py-3 font-semibold text-[#0D1724]">{t("Voltar ao Trama")}</button></div></div>;
 
   const entries = publications.data ?? [];

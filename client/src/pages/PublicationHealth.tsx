@@ -1,6 +1,5 @@
 import { t } from "@/lib/i18n";
 import { useAuth } from "@/_core/hooks/useAuth";
-import { startLogin } from "@/const";
 import { trpc } from "@/lib/trpc";
 import { WorkspaceMobileNav } from "@/components/WorkspaceMobileNav";
 import { WorkspaceSidebar } from "@/pages/PublicationManager";
@@ -12,12 +11,12 @@ export default function PublicationHealth() {
   const [, setLocation] = useLocation();
   const accountSlug = params?.accountSlug ?? "";
   const publicationSlug = params?.publicationSlug ?? "";
-  const { loading, isAuthenticated } = useAuth();
+  const { loading, isAuthenticated } = useAuth({ redirectOnUnauthenticated: true });
   const canManage = Boolean(isAuthenticated);
   const publication = trpc.publications.getBySlug.useQuery({ slug: publicationSlug }, { enabled: Boolean(publicationSlug) });
   const health = trpc.publications.healthSummary.useQuery({ publicationSlug }, { enabled: Boolean(publicationSlug && canManage) });
   if (loading) return <div className="min-h-screen bg-[#F3F5F7]" />;
-  if (!isAuthenticated) return <Gate title={t("Entre para ver os sinais do blog.")} description={t("Cada sinal é calculado apenas com dados da publicação atual.")} action={() => startLogin(`/${accountSlug}/${publicationSlug}/admin/health`)} />;
+  if (!isAuthenticated) return <div className="min-h-screen bg-[#F3F5F7]" />;
   const data = health.data;
   return <div className="min-h-screen bg-[#F3F5F7] text-[#152133]"><div className="flex">
     {publication.data && <WorkspaceSidebar publication={publication.data} active="Operação" />}
@@ -27,5 +26,4 @@ export default function PublicationHealth() {
     </div></div></div>;
 }
 
-function Gate({ title, description, action }: { title: string; description: string; action?: () => void }) { return <div className="grid min-h-screen place-items-center bg-[#152133] p-5 text-white"><div className="max-w-md rounded-[28px] border border-white/15 bg-white/[0.06] p-8"><h1 className="font-display text-4xl font-bold tracking-[-.06em]">{title}</h1><p className="mt-3 leading-7 text-[#C9DDDA]">{description}</p>{action && <button onClick={action} className="mt-6 rounded-xl bg-[#D7F052] px-5 py-3 font-semibold text-[#152133]">Entrar</button>}</div></div>; }
 function Metric({ icon, label, value, detail }: { icon: React.ReactNode; label: string; value: number; detail: string }) { return <article className="rounded-[24px] border border-[#152133]/10 bg-white p-5"><div className="grid size-9 place-items-center rounded-xl bg-[#E6F6F1] text-[#277E76]">{icon}</div><div className="mt-4 text-sm font-semibold text-[#617084]">{label}</div><div className="font-display mt-1 text-4xl font-bold">{value}</div><div className="mt-1 text-xs text-[#617084]">{detail}</div></article>; }

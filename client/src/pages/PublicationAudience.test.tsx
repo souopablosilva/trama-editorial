@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => ({
   archiveCampaign: vi.fn(),
   recipientQuery: { data: { campaign: { id: 9, title: "Fila do café", status: "queued" }, recipients: [{ email: "leitora@cafe.example", status: "pending", createdAt: new Date() }] }, isFetching: false, refetch: vi.fn() },
   auth: { user: { role: "admin" }, loading: false, isAuthenticated: true },
+  login: vi.fn(),
   audience: { data: {
     subscribers: [{ id: 1, email: "leitora@cafe.example", status: "active", source: "site" }],
     teamLeads: [{ id: 2, name: "Ana", company: "Café & Co.", email: "ana@cafe.example", teamSize: "2-10", challenge: "Organizar o caderno editorial." }],
@@ -47,7 +48,15 @@ vi.mock("@/lib/trpc", () => ({
     },
   },
 }));
-vi.mock("@/_core/hooks/useAuth", () => ({ useAuth: () => mocks.auth }));
+vi.mock("@/const", () => ({ startLogin: mocks.login }));
+vi.mock("@/_core/hooks/useAuth", () => ({
+  useAuth: (options?: { redirectOnUnauthenticated?: boolean }) => {
+    if (options?.redirectOnUnauthenticated && !mocks.auth.loading && !mocks.auth.isAuthenticated) {
+      mocks.login(`${window.location.pathname}${window.location.search}${window.location.hash}`);
+    }
+    return mocks.auth;
+  },
+}));
 
 import PublicationAudience from "./PublicationAudience";
 
@@ -128,11 +137,11 @@ describe("PublicationAudience", () => {
     expect(screen.getByText(/2 aberturas estimadas \(50%\).*1 cliques únicos \(25%\)/i)).toBeInTheDocument();
   });
 
-  it("não renderiza controles de audiência para uma sessão ausente", () => {
+  it("redireciona para login e não renderiza controles de audiência para uma sessão ausente", () => {
     mocks.auth = { user: null, loading: false, isAuthenticated: false } as any;
     render(<PublicationAudience />);
 
-    expect(screen.getByRole("heading", { name: /entre para administrar a audiência/i })).toBeInTheDocument();
+    expect(mocks.login).toHaveBeenCalledWith("/account/o-cafe-que-te-dei/admin/audience");
     expect(screen.queryByText("Leitoras de ensaios")).not.toBeInTheDocument();
   });
 });
