@@ -7,12 +7,20 @@ dist/
 build/
 *.dist
 
-# Environment variables
+# Environment variables and local secrets
 .env
-.env.local
-.env.development.local
-.env.test.local
-.env.production.local
+.env.*
+*.env
+local.env
+!.env.example
+!local.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa
+id_ed25519
+credentials.json
 
 # IDE and editor files
 .vscode/
